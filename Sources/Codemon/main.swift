@@ -398,11 +398,21 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
   let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   let popover = NSPopover()
   let monitor = Monitor()
+  private static func statusBarIcon() -> NSImage? {
+    if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
+      let image = NSImage(contentsOf: url)
+    {
+      image.size = NSSize(width: 18, height: 18)
+      image.isTemplate = false
+      image.accessibilityDescription = "Codemon"
+      return image
+    }
+    return NSImage(systemSymbolName: "waveform.path.ecg", accessibilityDescription: "Codemon")
+  }
   func applicationDidFinishLaunching(_ notification: Notification) {
     item.button?.target = self
     item.button?.action = #selector(toggle)
-    item.button?.image = NSImage(
-      systemSymbolName: "waveform.path.ecg", accessibilityDescription: "Codemon")
+    item.button?.image = Self.statusBarIcon()
     item.button?.imagePosition = .imageLeading
     popover.behavior = .transient
     let host = NSHostingController(rootView: Dashboard(monitor: monitor))
