@@ -28,6 +28,16 @@ open .build/Codemon.app
 
 The build script creates an ad hoc signed application for local use. Quit any running copy before installing a new build. To install, copy the app into ~/Applications. Launch the app bundle to register for macOS notifications. For a read-only console check, run `.build/Codemon.app/Contents/MacOS/Codemon --diagnose`.
 
+## Configure Codemon with Codex
+
+Codemon includes a local MCP server for changing the Mac app’s appearance, new-reply alerts, and five-minute reminders. After installing the app in `/Applications`, register it with Codex:
+
+```sh
+codex mcp add codemon -- /Applications/Codemon.app/Contents/MacOS/Codemon --mcp
+```
+
+If you installed it elsewhere, substitute the full path to its `Contents/MacOS/Codemon` executable. Restart Codex if needed, then ask, for example, “Turn off Codemon reminders” or “Set Codemon’s appearance to Linear.” The server runs locally over standard input and output; it does not read session data or credentials. It configures this Mac only. Notification permissions still need to be granted in macOS System Settings. iCloud sync is managed in the app.
+
 ## How counting works
 
 Codemon checks local data every five seconds while running. A running session means a turn in progress. An unread message means a completed reply, excluding individual streaming updates.

@@ -2,6 +2,92 @@ import AppKit
 import SwiftUI
 import UserNotifications
 
+// The MCP transport is line-delimited JSON-RPC over stdin/stdout. It runs before
+// the application is initialized and only exposes the settings below.
+enum SettingsMCP {
+  static let domain = "com.lingfei-li.Codemon"
+  static let changed = Notification.Name("com.lingfei-li.Codemon.settingsChanged")
+  static let appearances = AppearanceCatalog.all.map(\.id)
+
+  static func settings(_ defaults: UserDefaults) -> [String: Any] {
+    ["newAlerts": defaults.object(forKey: "newAlerts") as? Bool ?? true,
+     "reminders": defaults.object(forKey: "reminders") as? Bool ?? true,
+     "appearance": defaults.string(forKey: AppearanceStorage.key) ?? AppearanceStorage.defaultID,
+     "availableAppearances": appearances]
+  }
+
+  static func run() {
+    let defaults = UserDefaults(suiteName: domain)!
+    func send(_ object: [String: Any]) {
+      guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]),
+        let line = String(data: data, encoding: .utf8) else { return }
+      print(line); fflush(stdout)
+    }
+    func toolResult(_ value: [String: Any], error: Bool = false) -> [String: Any] {
+      let data = try! JSONSerialization.data(withJSONObject: value, options: [.sortedKeys])
+      return ["content": [["type": "text", "text": String(data: data, encoding: .utf8)!]], "isError": error]
+    }
+    let properties: [String: Any] = [
+      "newAlerts": ["type": "boolean", "description": "Notify on new replies"],
+      "reminders": ["type": "boolean", "description": "Remind after five minutes unread"],
+      "appearance": ["type": "string", "enum": appearances]]
+    while let line = readLine() {
+      guard let data = line.data(using: .utf8),
+        let request = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+        send(["jsonrpc": "2.0", "id": NSNull(), "error": ["code": -32700, "message": "Parse error"]]); continue
+      }
+      guard let id = request["id"] else { continue }
+      let method = request["method"] as? String ?? ""
+      let params = request["params"] as? [String: Any] ?? [:]
+      var result: [String: Any]
+      switch method {
+      case "initialize":
+        let requested = params["protocolVersion"] as? String ?? ""
+        let supported = ["2025-06-18", "2025-03-26", "2024-11-05"]
+        result = ["protocolVersion": supported.contains(requested) ? requested : "2025-06-18",
+                  "capabilities": ["tools": [:]], "serverInfo": ["name": "codemon", "version": "0.1.0"]]
+      case "ping": result = [:]
+      case "tools/list":
+        result = ["tools": [
+          ["name": "get_settings", "description": "Read Codemon's Mac settings and available appearances.",
+           "inputSchema": ["type": "object", "properties": [:], "additionalProperties": false]],
+          ["name": "update_settings", "description": "Update Codemon's Mac notification preferences or appearance.",
+           "inputSchema": ["type": "object", "properties": properties, "additionalProperties": false]]]]
+      case "tools/call":
+        let name = params["name"] as? String ?? ""
+        let args = params["arguments"] as? [String: Any] ?? [:]
+        if name == "get_settings", args.isEmpty {
+          result = toolResult(settings(defaults))
+        } else if name == "update_settings" {
+          var changes: [String: Any] = [:]
+          var invalid = args.isEmpty
+          for (key, value) in args {
+            switch key {
+            case "newAlerts", "reminders":
+              if CFGetTypeID(value as CFTypeRef) == CFBooleanGetTypeID() { changes[key] = value }
+              else { invalid = true }
+            case "appearance":
+              if let style = value as? String, appearances.contains(style) { changes[AppearanceStorage.key] = style }
+              else { invalid = true }
+            default: invalid = true
+            }
+          }
+          if invalid { result = toolResult(["error": "Provide valid settings; no changes were made."], error: true) }
+          else {
+            for (key, value) in changes { defaults.set(value, forKey: key) }
+            defaults.synchronize()
+            DistributedNotificationCenter.default().postNotificationName(changed, object: nil, userInfo: changes, deliverImmediately: true)
+            result = toolResult(settings(defaults))
+          }
+        } else { result = toolResult(["error": "Unknown tool or invalid arguments."], error: true) }
+      default:
+        send(["jsonrpc": "2.0", "id": id, "error": ["code": -32601, "message": "Method not found"]]); continue
+      }
+      send(["jsonrpc": "2.0", "id": id, "result": result])
+    }
+  }
+}
+
 extension Session {
   func notification(reminder: Bool) -> UNMutableNotificationContent {
     let content = UNMutableNotificationContent()
@@ -678,6 +764,14 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
     }
   }
   func applicationDidFinishLaunching(_ notification: Notification) {
+    DistributedNotificationCenter.default().addObserver(
+      forName: SettingsMCP.changed, object: nil, queue: .main
+    ) { notification in
+      guard let changes = notification.userInfo else { return }
+      for key in ["newAlerts", "reminders", AppearanceStorage.key] {
+        if let value = changes[key] { UserDefaults.standard.set(value, forKey: key) }
+      }
+    }
     item.button?.target = self
     item.button?.action = #selector(toggle)
     item.button?.image = NSImage(
@@ -758,7 +852,9 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
   }
 }
 
-if CommandLine.arguments.contains("--test-notification-icon") {
+if CommandLine.arguments.contains("--mcp") {
+  SettingsMCP.run()
+} else if CommandLine.arguments.contains("--test-notification-icon") {
   Task {
     let code = await NotificationIconDiagnostic.run()
     exit(code)
