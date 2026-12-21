@@ -30,6 +30,9 @@ targets:
         INFOPLIST_KEY_CFBundleIconFile: AppIcon
         CODE_SIGN_ENTITLEMENTS: Apple/Mac.entitlements
         ENABLE_HARDENED_RUNTIME: YES
+      configs:
+        Release:
+          CODE_SIGN_ENTITLEMENTS: Apple/MacRelease.entitlements
   CodemonPhone:
     type: application
     platform: iOS
