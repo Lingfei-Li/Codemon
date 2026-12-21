@@ -13,11 +13,65 @@ enum SettingsMCP {
     ["newAlerts": defaults.object(forKey: "newAlerts") as? Bool ?? true,
      "reminders": defaults.object(forKey: "reminders") as? Bool ?? true,
      "appearance": AppearanceCatalog.normalizedID(for: defaults.string(forKey: AppearanceStorage.key)),
-     "availableAppearances": appearances]
+     "availableAppearances": appearances,
+     "icloudSync": defaults.bool(forKey: SyncPublisher.enabledKey),
+     "icloudSyncAvailable": SyncStore.isLiveCloudKitAvailable,
+     "cpuWarningPercent": WarningThresholds.load(from: defaults).cpu,
+     "ramWarningPercent": WarningThresholds.load(from: defaults).ram,
+     "ssdWarningPercent": WarningThresholds.load(from: defaults).ssd]
+  }
+
+  // Validate the entire request before writing any settings.
+  static func update(_ args: [String: Any], defaults: UserDefaults, syncAvailable: Bool, notify: Bool = true) -> String? {
+    guard !args.isEmpty else { return "Provide at least one setting." }
+    var changes: [String: Any] = [:]
+    var thresholds = WarningThresholds.load(from: defaults)
+    var thresholdsChanged = false
+    for (key, value) in args {
+      switch key {
+      case "newAlerts", "reminders", "icloudSync":
+        guard CFGetTypeID(value as CFTypeRef) == CFBooleanGetTypeID(), let enabled = value as? Bool else {
+          return "\(key) must be a boolean; no changes were made."
+        }
+        if key == "icloudSync", enabled, !syncAvailable {
+          return "iCloud sync is unavailable in this build; no changes were made."
+        }
+        changes[key] = enabled
+      case "appearance":
+        guard let style = value as? String, appearances.contains(style) else {
+          return "Unknown appearance; no changes were made."
+        }
+        changes[AppearanceStorage.key] = style
+      case "cpuWarningPercent", "ramWarningPercent", "ssdWarningPercent":
+        guard let number = value as? NSNumber,
+          CFGetTypeID(number) != CFBooleanGetTypeID(),
+          number.doubleValue.rounded() == number.doubleValue,
+          (1...100).contains(number.doubleValue) else {
+          return "\(key) must be a whole number from 1 to 100; no changes were made."
+        }
+        switch key {
+        case "cpuWarningPercent": thresholds.cpu = number.intValue
+        case "ramWarningPercent": thresholds.ram = number.intValue
+        default: thresholds.ssd = number.intValue
+        }
+        thresholdsChanged = true
+      default: return "Unknown setting \(key); no changes were made."
+      }
+    }
+    if thresholdsChanged {
+      changes["resourceWarningPercent"] = ["cpu": thresholds.cpu, "ram": thresholds.ram, "ssd": thresholds.ssd]
+    }
+    for (key, value) in changes { defaults.set(value, forKey: key) }
+    defaults.synchronize()
+    if notify {
+      DistributedNotificationCenter.default().postNotificationName(changed, object: nil, userInfo: changes, deliverImmediately: true)
+    }
+    return nil
   }
 
   static func run() {
-    let defaults = UserDefaults(suiteName: domain)!
+    let defaults = Bundle.main.bundleIdentifier == domain
+      ? UserDefaults.standard : UserDefaults(suiteName: domain)!
     func send(_ object: [String: Any]) {
       guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]),
         let line = String(data: data, encoding: .utf8) else { return }
@@ -30,7 +84,11 @@ enum SettingsMCP {
     let properties: [String: Any] = [
       "newAlerts": ["type": "boolean", "description": "Notify on new replies"],
       "reminders": ["type": "boolean", "description": "Remind after five minutes unread"],
-      "appearance": ["type": "string", "enum": appearances]]
+      "appearance": ["type": "string", "enum": appearances],
+      "icloudSync": ["type": "boolean", "description": "Enable iCloud sync when available"],
+      "cpuWarningPercent": ["type": "integer", "minimum": 1, "maximum": 100],
+      "ramWarningPercent": ["type": "integer", "minimum": 1, "maximum": 100],
+      "ssdWarningPercent": ["type": "integer", "minimum": 1, "maximum": 100]]
     while let line = readLine() {
       guard let data = line.data(using: .utf8),
         let request = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
@@ -51,7 +109,7 @@ enum SettingsMCP {
         result = ["tools": [
           ["name": "get_settings", "description": "Read Codemon's Mac settings and available appearances.",
            "inputSchema": ["type": "object", "properties": [:], "additionalProperties": false]],
-          ["name": "update_settings", "description": "Update Codemon's Mac notification preferences or appearance.",
+          ["name": "update_settings", "description": "Update Codemon's Mac notification preferences, appearance, iCloud sync, or resource warning thresholds.",
            "inputSchema": ["type": "object", "properties": properties, "additionalProperties": false]]]]
       case "tools/call":
         let name = params["name"] as? String ?? ""
@@ -59,24 +117,9 @@ enum SettingsMCP {
         if name == "get_settings", args.isEmpty {
           result = toolResult(settings(defaults))
         } else if name == "update_settings" {
-          var changes: [String: Any] = [:]
-          var invalid = args.isEmpty
-          for (key, value) in args {
-            switch key {
-            case "newAlerts", "reminders":
-              if CFGetTypeID(value as CFTypeRef) == CFBooleanGetTypeID() { changes[key] = value }
-              else { invalid = true }
-            case "appearance":
-              if let style = value as? String, appearances.contains(style) { changes[AppearanceStorage.key] = style }
-              else { invalid = true }
-            default: invalid = true
-            }
-          }
-          if invalid { result = toolResult(["error": "Provide valid settings; no changes were made."], error: true) }
-          else {
-            for (key, value) in changes { defaults.set(value, forKey: key) }
-            defaults.synchronize()
-            DistributedNotificationCenter.default().postNotificationName(changed, object: nil, userInfo: changes, deliverImmediately: true)
+          if let error = update(args, defaults: defaults, syncAvailable: SyncStore.isLiveCloudKitAvailable) {
+            result = toolResult(["error": error], error: true)
+          } else {
             result = toolResult(settings(defaults))
           }
         } else { result = toolResult(["error": "Unknown tool or invalid arguments."], error: true) }
@@ -766,10 +809,22 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
   func applicationDidFinishLaunching(_ notification: Notification) {
     DistributedNotificationCenter.default().addObserver(
       forName: SettingsMCP.changed, object: nil, queue: .main
-    ) { notification in
+    ) { [weak self] notification in
       guard let changes = notification.userInfo else { return }
+      MainActor.assumeIsolated {
       for key in ["newAlerts", "reminders", AppearanceStorage.key] {
         if let value = changes[key] { UserDefaults.standard.set(value, forKey: key) }
+      }
+      if let values = changes["resourceWarningPercent"] as? [String: Int] {
+        let current = self?.monitor.thresholds ?? WarningThresholds()
+        self?.monitor.thresholds = WarningThresholds(
+          cpu: values["cpu"] ?? current.cpu, ram: values["ram"] ?? current.ram,
+          ssd: values["ssd"] ?? current.ssd)
+      }
+      if let enabled = changes[SyncPublisher.enabledKey] as? Bool {
+        UserDefaults.standard.set(enabled, forKey: SyncPublisher.enabledKey)
+        self?.monitor.setSyncEnabled(enabled)
+      }
       }
     }
     item.button?.target = self

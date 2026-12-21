@@ -681,6 +681,19 @@
           </details>
 
           <details class="pixel-card faq-item">
+            <summary>How to customize Codemon with MCP?</summary>
+            <div class="faq-answer">
+              <p>By default <code>Codemon.app</code> is installed at <code>~/Applications</code>. With the Codex CLI installed, run this command in Terminal:</p>
+              <pre style="overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere;"><code>codex mcp add codemon -- "$HOME/Applications/Codemon.app/Contents/MacOS/Codemon" --mcp</code></pre>
+              <p>For Claude Code, run:</p>
+              <pre style="overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere;"><code>claude mcp add --scope user codemon -- "$HOME/Applications/Codemon.app/Contents/MacOS/Codemon" --mcp</code></pre>
+              <p>For Gemini CLI, run:</p>
+              <pre style="overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere;"><code>gemini mcp add --scope user codemon "$HOME/Applications/Codemon.app/Contents/MacOS/Codemon" -- --mcp</code></pre>
+              <p>If the app is elsewhere, use the full path to its <code>Contents/MacOS/Codemon</code> executable instead. Restart your coding assistant if needed, then ask it to change Codemon’s appearance, reply alerts, or five-minute reminders. The MCP server runs locally and configures this Mac.</p>
+            </div>
+          </details>
+
+          <details class="pixel-card faq-item">
             <summary>Why do I need a signed Xcode build for iCloud sync?</summary>
             <div class="faq-answer">
               <p>Apple requires signed builds to use private iCloud containers. The quick <code>./build.sh</code> build works for local Mac monitoring without an Apple Developer account. To turn on iCloud sync, build <code>CodemonMac</code> in <code>Codemon.xcodeproj</code> signed with your Apple Developer team, as shown in <code>Apple/README.md</code>.</p>

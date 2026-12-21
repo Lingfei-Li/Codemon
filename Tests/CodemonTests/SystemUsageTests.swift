@@ -47,6 +47,24 @@ final class SystemUsageTests: XCTestCase {
     XCTAssertEqual(WarningThresholds.load(from: defaults), WarningThresholds())
   }
 
+  func testMCPSettingsValidateAndPreserveOtherThresholds() throws {
+    let name = "CodemonMCPTests.\(UUID().uuidString)"
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    XCTAssertNil(SettingsMCP.update(["cpuWarningPercent": 75, "ramWarningPercent": 80], defaults: defaults, syncAvailable: false, notify: false))
+    XCTAssertEqual(WarningThresholds.load(from: defaults), WarningThresholds(cpu: 75, ram: 80))
+    XCTAssertNil(SettingsMCP.update(["ssdWarningPercent": 95], defaults: defaults, syncAvailable: false, notify: false))
+    XCTAssertEqual(WarningThresholds.load(from: defaults), WarningThresholds(cpu: 75, ram: 80, ssd: 95))
+    XCTAssertNotNil(SettingsMCP.update(["cpuWarningPercent": 0, "reminders": false], defaults: defaults, syncAvailable: false, notify: false))
+    XCTAssertNil(defaults.object(forKey: "reminders"))
+    XCTAssertNotNil(SettingsMCP.update(["ramWarningPercent": 75.5], defaults: defaults, syncAvailable: false, notify: false))
+    XCTAssertNotNil(SettingsMCP.update(["cpuWarningPercent": true], defaults: defaults, syncAvailable: false, notify: false))
+    XCTAssertNotNil(SettingsMCP.update(["icloudSync": true], defaults: defaults, syncAvailable: false, notify: false))
+    XCTAssertNil(SettingsMCP.update(["icloudSync": true], defaults: defaults, syncAvailable: true, notify: false))
+    XCTAssertEqual(SettingsMCP.settings(defaults)["cpuWarningPercent"] as? Int, 75)
+    XCTAssertTrue(defaults.bool(forKey: "icloudSync"))
+  }
+
   func testIndependentWarnings() {
     XCTAssertEqual(warnings(0.92, 0.91, 0.93), "CPU 92%  RAM 91%  SSD 93%")
     XCTAssertEqual(warnings(0.9, 0.91, 0.93), "RAM 91%  SSD 93%")
