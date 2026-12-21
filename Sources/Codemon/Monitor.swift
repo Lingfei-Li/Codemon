@@ -2,6 +2,8 @@ import Foundation
 
 enum Provider: String, Codable, CaseIterable {
   case codex = "Codex"
+  case mini = "Codex · Mac mini"
+  var nativeReceipts: Bool { self == .codex || self == .mini }
   case gravity = "Antigravity"
   case claude = "Claude"
 }
@@ -49,19 +51,19 @@ struct Ledger: Codable {
     unread.removeAll { item in
       guard available(item.session) else { return false }
       guard let row = sessions[item.session] else { return true }
-      return row.provider == .codex && !row.markers.contains(item.marker)
+      return row.provider.nativeReceipts && !row.markers.contains(item.marker)
     }
     seen = seen.filter { sessions[$0.key] != nil || !available($0.key) }
     for row in snapshot.sessions where ready.contains(row.provider) {
       let live = initialized.contains(row.provider)
-      if live || row.provider == .codex {
+      if live || row.provider.nativeReceipts {
         for marker in row.markers where !(seen[row.id] ?? []).contains(marker) {
           let item = Reply(session: row.id, marker: marker, since: now)
           unread.append(item)
           if live { alerts.append(Alert(reply: item, reminder: false)) }
         }
       }
-      if row.provider == .codex || !row.markers.isEmpty { seen[row.id] = row.markers }
+      if row.provider.nativeReceipts || !row.markers.isEmpty { seen[row.id] = row.markers }
     }
     initialized.formUnion(ready)
     for i in unread.indices

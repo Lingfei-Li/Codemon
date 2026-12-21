@@ -54,6 +54,7 @@ final class Scanner {
     for p in Provider.allCases {
       do {
         switch p {
+        case .mini: result.errors[p] = "Connecting…"
         case .codex: result.sessions += try codex()
         case .gravity: result.sessions += try gravity()
         case .claude: result.sessions += try claude()
@@ -72,7 +73,8 @@ final class Scanner {
       { $0[0] })
     let rows = try state.rows(
       """
-      SELECT id,rollout_path,coalesce(nullif(trim(name),''),nullif(title,first_user_message)),first_unread_turn,last_published_turn
+      SELECT id,rollout_path,coalesce(nullif(trim(name),''),nullif(title,first_user_message)),
+        CASE WHEN first_unread_turn='' THEN coalesce(last_published_turn,revision) ELSE first_unread_turn END,last_published_turn
       FROM threads LEFT JOIN thread_read_receipts ON thread_id=id
       WHERE archived=0 AND source NOT LIKE '%subagent%' AND agent_role IS NULL
       """)

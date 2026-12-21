@@ -6,6 +6,7 @@ struct UsageReading {
   let label: String
   let fraction: Double?
   let detail: String
+  var breakdown: MemoryBreakdown?
 
   init(_ label: String, fraction: Double?, detail: String = "") {
     self.label = label
@@ -49,6 +50,30 @@ struct CPUTicks {
       + Double(nice &- previous.nice)
     let total = busy + Double(idle &- previous.idle)
     return total > 0 ? busy / total : nil
+  }
+}
+
+struct MemoryBreakdown {
+  let app, wired, compressed, total: UInt64
+  var used: UInt64 { min(total, app + wired + compressed) }
+  var pressure: Int {
+    total == 0 ? 0 : Int((100 * Double(wired + compressed) / Double(total)).rounded())
+  }
+  var summary: String {
+    let gib = 1_073_741_824.0
+    return String(
+      format: "App %.1f · Wired %.1f · Compressed %.1f · Free %.1f GiB",
+      Double(app) / gib, Double(wired) / gib, Double(compressed) / gib, Double(total - used) / gib)
+  }
+}
+
+extension UsageReading {
+  static func storage(total: UInt64, volumeUsed: UInt64, free: UInt64, available: UInt64)
+    -> UsageReading
+  {
+    let reclaimable = max(free, available) - free
+    let used = volumeUsed - min(volumeUsed, reclaimable)
+    return UsageReading("SSD", used: used, total: total)
   }
 }
 
@@ -99,23 +124,38 @@ final class SystemSampler {
       }
     }
     guard status == KERN_SUCCESS else { return UsageReading("RAM", fraction: nil) }
-    let pages =
-      Int64(info.internal_page_count) - Int64(info.purgeable_count)
-      + Int64(info.wire_count) + Int64(info.compressor_page_count)
-    return UsageReading(
-      "RAM", used: UInt64(max(0, pages)) * UInt64(getpagesize()),
+    let page = UInt64(getpagesize())
+    let appPages = max(info.internal_page_count, info.purgeable_count) - info.purgeable_count
+    let parts = MemoryBreakdown(
+      app: UInt64(appPages) * page, wired: UInt64(info.wire_count) * page,
+      compressed: UInt64(info.compressor_page_count) * page,
       total: ProcessInfo.processInfo.physicalMemory)
+    var reading = UsageReading("RAM", used: parts.used, total: parts.total)
+    reading.breakdown = parts
+    return reading
   }
 
   private static func disk() -> UsageReading {
-    var fs = statfs()
-    guard statfs("/System/Volumes/Data", &fs) == 0, fs.f_blocks > 0, fs.f_bavail <= fs.f_blocks
-    else {
-      return UsageReading("SSD", fraction: nil)
-    }
-    let block = UInt64(fs.f_bsize)
-    return UsageReading(
-      "SSD", used: (fs.f_blocks - fs.f_bavail) * block, total: fs.f_blocks * block)
+    let path = "/System/Volumes/Data"
+    let url = URL(fileURLWithPath: path)
+    // APFS shares free space across volumes. ATTR_VOL_SPACEUSED isolates Data allocations.
+    var attrs = attrlist()
+    attrs.bitmapcount = UInt16(ATTR_BIT_MAP_COUNT)
+    attrs.volattr = ATTR_VOL_INFO | UInt32(ATTR_VOL_SPACEUSED)
+    var bytes = [UInt8](repeating: 0, count: 12)
+    guard getattrlist(path, &attrs, &bytes, 12, 0) == 0,
+      bytes.withUnsafeBytes({ $0.loadUnaligned(as: UInt32.self) }) == 12,
+      let values = try? url.resourceValues(forKeys: [
+        .volumeTotalCapacityKey, .volumeAvailableCapacityKey,
+        .volumeAvailableCapacityForImportantUsageKey,
+      ]),
+      let total = values.volumeTotalCapacity, total > 0,
+      let free = values.volumeAvailableCapacity, free >= 0,
+      let available = values.volumeAvailableCapacityForImportantUsage, available >= 0
+    else { return UsageReading("SSD", fraction: nil) }
+    let used = bytes.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 4, as: UInt64.self) }
+    return .storage(
+      total: UInt64(total), volumeUsed: used, free: UInt64(free), available: UInt64(available))
   }
 }
 
@@ -134,6 +174,13 @@ struct UsagePanel: View {
             .frame(width: 45, alignment: .trailing)
           Text(reading.detail).foregroundStyle(.secondary)
             .frame(width: 112, alignment: .trailing)
+        }
+        if let parts = reading.breakdown {
+          VStack(alignment: .leading, spacing: 3) {
+            Text(parts.summary)
+            Text("Estimated pressure · \(parts.pressure)%")
+          }.font(.caption2).foregroundStyle(.secondary).frame(
+            maxWidth: .infinity, alignment: .leading)
         }
       }
     }.font(.caption).monospacedDigit().lineLimit(1).minimumScaleFactor(0.85)

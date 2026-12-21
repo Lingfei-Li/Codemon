@@ -1,12 +1,14 @@
 # Codemon
 
-A native macOS 14+ menu-bar monitor for local AI coding sessions. The waveform shows the number of running sessions, followed by a circle and the unread reply count. Click it for a breakdown by app, recent activity, and notification settings.
+A native macOS 14+ menu-bar monitor for local AI coding sessions and Mac mini Codex sessions. The waveform shows the number of running sessions, followed by a circle and the unread reply count. Click it for a breakdown by app, recent activity, and notification settings.
 
 ## System usage
 
-The panel shows CPU utilization across all cores since the previous sample, estimated physical RAM in use (non-purgeable internal pages, wired memory and compressed storage), and occupied space on the startup SSD (total capacity less available space on the Data volume). CPU needs two samples and may briefly show a dash at launch. RAM uses GiB and disk capacity uses decimal GB.
+The panel shows CPU utilization across all cores since the previous sample, estimated physical RAM in use (non-purgeable internal pages, wired memory and compressed storage), and startup SSD usage (Data volume allocations less reclaimable space, divided by total APFS capacity). CPU needs two samples and may briefly show a dash at launch. RAM uses GiB and disk capacity uses decimal GB.
 
-Every metric strictly above 80% appears beside the session counts in the menu bar. Each clears independently at 80% or below. These warnings are visual only.
+Estimated memory pressure is wired plus compressed memory as a share of total RAM. This approximation can differ from iStat. RAM usage includes app memory as well. The SSD estimate subtracts the difference between available capacity for important usage and physically free space.
+
+Each CPU, RAM usage or SSD reading strictly above 80% appears beside the session counts in the menu bar. Each clears independently at 80% or below. These warnings are visual only.
 
 ## Build and run
 
@@ -27,8 +29,11 @@ Codemon checks local data every five seconds while running. A running session me
 | Source | Session detection | Unread behavior |
 | --- | --- | --- |
 | Codex | Active turns from ~/.codex/thread_history_1.sqlite mapped to unarchived top-level threads in state_5.sqlite | Uses native read receipts and completed turns. Falls back to one per unread thread if turn history cannot be matched. |
+| Codex · Mac mini | Read-only SSH query of the mini’s Codex databases via the executable ~/.local/bin/mini-run helper when present | Independent native receipts, included in the combined menu-bar totals. |
 | Antigravity | Top-level running or non-idle sessions in ~/.gemini/antigravity/conversation_summaries.db | A changed idle step count after user input signals a possible reply. |
 | Claude Code | Top-level UUID transcripts in ~/.claude/projects. Activity without a final assistant response expires after 30 minutes of inactivity. | Detects a new final assistant response in the last 256 KiB of a transcript. |
+
+The mini is checked about every 15 seconds independently of local scans. A failed check preserves unread state, pauses remote reminders and excludes unverified running sessions. Only session IDs, titles, running flags and turn identifiers return over SSH. No project files or credentials are copied.
 
 Claude Code and Antigravity use local acknowledgements. Click the checkmark beside a session to clear it, or use **Mark all read**. These controls only change Codemon. Reading a Codex reply in its original app also clears the corresponding item here. Cloud-only chats, including regular Claude chats, are outside coverage. The local file formats can change. Interrupted work, background steps, and multiple completions between scans may affect counts.
 
@@ -36,4 +41,4 @@ Claude Code and Antigravity use local acknowledgements. Click the checkmark besi
 
 Allow notifications when macOS asks. The gear menu independently controls alerts for new replies and one reminder per reply still unread five minutes after detection. The initial scan quietly imports existing Codex unread items and establishes a baseline for other apps. Reminders resume after sleep or relaunch on the next successful check. Dismissing a banner leaves the reply unread.
 
-The app uses read-only SQLite connections and reads Claude transcript tails locally. It keeps identifiers, completion markers, and reminder state in user defaults. Both new-reply and five-minute reminder banners show the coding agent and the session title. Untitled sessions use a short ID. Notification previews can expose session titles on the lock screen depending on macOS settings. No network service, API keys, or accessibility permissions are required.
+The app uses read-only SQLite connections and reads Claude transcript tails locally. It keeps identifiers, completion markers, and reminder state in user defaults. Both new-reply and five-minute reminder banners show the coding agent and the session title. Untitled sessions use a short ID. Notification previews can expose session titles on the lock screen depending on macOS settings. Remote monitoring needs the configured SSH helper. Local monitoring works offline.

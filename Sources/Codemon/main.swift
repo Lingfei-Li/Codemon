@@ -23,6 +23,11 @@ final class Monitor: ObservableObject {
   @Published var denied = false
   @Published var updated: Date?
   private var busy = false
+  private var miniBusy = false
+  private var lastMiniCheck = Date.distantPast
+  private var local = Snapshot()
+  private var remote: [Session]?
+  private var miniStatus = "Connecting…"
   private let scanner = Scanner()
   private let defaults = UserDefaults.standard
   private let center = UNUserNotificationCenter.current()
@@ -37,6 +42,19 @@ final class Monitor: ObservableObject {
     }
   }
   func refresh() {
+    if Mini.installed, !miniBusy, Date().timeIntervalSince(lastMiniCheck) >= 15 {
+      miniBusy = true
+      lastMiniCheck = Date()
+      DispatchQueue.global(qos: .utility).async {
+        let result = try? Mini.scan()
+        DispatchQueue.main.async {
+          self.miniBusy = false
+          self.remote = result
+          self.miniStatus = "Offline"
+          if self.updated != nil { self.combine() }
+        }
+      }
+    }
     guard !busy else { return }
     busy = true
     DispatchQueue.global(qos: .utility).async {
@@ -45,23 +63,34 @@ final class Monitor: ObservableObject {
       DispatchQueue.main.async {
         self.busy = false
         self.usage = usage
-        self.snapshot = value
-        let previous = self.ledger.unread
-        let alerts = self.ledger.update(value, at: Date())
+        self.local = value
         self.updated = Date()
-        self.save(previous)
-        for alert in alerts
-        where self.defaults.bool(forKey: alert.reminder ? "reminders" : "newAlerts") {
-          guard let row = value.sessions.first(where: { $0.id == alert.reply.session }) else {
-            continue
-          }
-          let content = row.notification(reminder: alert.reminder)
-          self.center.add(
-            UNNotificationRequest(identifier: alert.reply.id, content: content, trigger: nil)
-          ) { error in
-            if let error { NSLog("Notification failed: %@", error.localizedDescription) }
-          }
-        }
+        self.combine()
+      }
+    }
+  }
+  private func combine() {
+    var value = local
+    if let remote {
+      value.sessions += remote
+      value.errors[.mini] = nil
+    } else {
+      value.errors[.mini] = miniStatus
+    }
+    self.snapshot = value
+    let previous = self.ledger.unread
+    let alerts = self.ledger.update(value, at: Date())
+    self.save(previous)
+    for alert in alerts
+    where self.defaults.bool(forKey: alert.reminder ? "reminders" : "newAlerts") {
+      guard let row = value.sessions.first(where: { $0.id == alert.reply.session }) else {
+        continue
+      }
+      let content = row.notification(reminder: alert.reminder)
+      self.center.add(
+        UNNotificationRequest(identifier: alert.reply.id, content: content, trigger: nil)
+      ) { error in
+        if let error { NSLog("Notification failed: %@", error.localizedDescription) }
       }
     }
   }
@@ -87,6 +116,7 @@ final class Monitor: ObservableObject {
 extension Provider {
   var tint: Color {
     switch self {
+    case .mini: return .blue
     case .codex: return .teal
     case .gravity: return .indigo
     case .claude: return .orange
@@ -94,6 +124,7 @@ extension Provider {
   }
   var symbol: String {
     switch self {
+    case .mini: return "macmini.fill"
     case .codex: return "terminal.fill"
     case .gravity: return "triangle.fill"
     case .claude: return "sun.max.fill"
@@ -145,7 +176,7 @@ struct Dashboard: View {
             Text("Running").gridColumnAlignment(.trailing)
             Text("Unread").gridColumnAlignment(.trailing)
           }.font(.caption.weight(.medium)).foregroundStyle(.secondary)
-          ForEach(Provider.allCases, id: \.self) { p in
+          ForEach(Provider.allCases.filter { $0 != .mini || Mini.installed }, id: \.self) { p in
             GridRow {
               HStack {
                 Image(systemName: p.symbol).foregroundStyle(p.tint).frame(width: 19)
@@ -287,17 +318,26 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
 
 if CommandLine.arguments.contains("--diagnose") {
   let sampler = SystemSampler()
-  let snapshot = Scanner().scan()
+  var snapshot = Scanner().scan()
+  if Mini.installed {
+    do {
+      snapshot.sessions += try Mini.scan()
+      snapshot.errors[.mini] = nil
+    } catch { snapshot.errors[.mini] = "Remote read failed: " + String(describing: error) }
+  }
   Thread.sleep(forTimeInterval: 1)
   let usage = sampler.sample()
-  for reading in usage.readings { print(reading.label, reading.percent, reading.detail) }
+  for reading in usage.readings {
+    print(reading.label, reading.percent, reading.detail)
+    if let parts = reading.breakdown { print(parts.summary, "Estimated pressure", parts.pressure) }
+  }
   print("Menu warnings:", usage.warnings)
   for p in Provider.allCases {
     let rows = snapshot.sessions.filter { $0.provider == p }
     print(
       p.rawValue,
       snapshot.errors[p]
-        ?? "\(rows.count) tracked, \(rows.filter(\.running).count) running, \(p == .codex ? String(rows.flatMap(\.markers).count) : "local") unread"
+        ?? "\(rows.count) tracked, \(rows.filter(\.running).count) running, \(p.nativeReceipts ? String(rows.flatMap(\.markers).count) : "local") unread"
     )
   }
 } else {

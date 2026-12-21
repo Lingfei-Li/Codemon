@@ -28,4 +28,20 @@ final class SystemUsageTests: XCTestCase {
     XCTAssertEqual(end.utilization(since: start), 0.4)
     XCTAssertNil(end.utilization(since: end))
   }
+
+  func testDataVolumeExcludesPurgeableStorage() {
+    let disk = UsageReading.storage(total: 4943, volumeUsed: 3762, free: 848, available: 1347)
+    XCTAssertEqual(disk.percent, "66%")
+    XCTAssertFalse(disk.high)
+    XCTAssertEqual(
+      UsageReading.storage(total: 100, volumeUsed: 90, free: 10, available: 9).percent, "90%")
+    XCTAssertEqual(
+      UsageReading.storage(total: 100, volumeUsed: 1, free: 90, available: 95).percent, "0%")
+  }
+  func testMemoryAndPressureAreSeparate() {
+    let parts = MemoryBreakdown(app: 141, wired: 57, compressed: 34, total: 320)
+    XCTAssertEqual(parts.pressure, 28)
+    XCTAssertEqual(parts.used, 232)
+    XCTAssertEqual(UsageReading("RAM", used: 231, total: 320).percent, "72%")
+  }
 }
