@@ -1,0 +1,68 @@
+import XCTest
+
+@testable import Codemon
+
+final class MonitorTests: XCTestCase {
+  let start = Date(timeIntervalSince1970: 1000)
+  func snapshot(_ markers: [String], _ p: Provider = .codex) -> Snapshot {
+    Snapshot(sessions: [
+      Session(provider: p, key: "id", title: "session", running: markers.isEmpty, markers: markers)
+    ])
+  }
+  func testReminderAndRestart() throws {
+    var ledger = Ledger()
+    XCTAssertTrue(ledger.update(snapshot([]), at: start).isEmpty)
+    let new = ledger.update(snapshot(["a"]), at: start)
+    XCTAssertEqual(new.map(\.reminder), [false])
+    XCTAssertTrue(ledger.update(snapshot(["a"]), at: start.addingTimeInterval(299)).isEmpty)
+    ledger = try JSONDecoder().decode(Ledger.self, from: JSONEncoder().encode(ledger))
+    XCTAssertEqual(
+      ledger.update(snapshot(["a"]), at: start.addingTimeInterval(300)).map(\.reminder), [true])
+    XCTAssertTrue(ledger.update(snapshot(["a"]), at: start.addingTimeInterval(601)).isEmpty)
+  }
+  func testReceiptsAndLocalDismissal() {
+    var ledger = Ledger()
+    XCTAssertTrue(ledger.update(snapshot(["a"]), at: start).isEmpty)
+    XCTAssertEqual(ledger.unread.count, 1)
+    ledger.unread.removeAll()
+    XCTAssertEqual(ledger.update(snapshot(["a", "b"]), at: start).map(\.reply.marker), ["b"])
+    XCTAssertTrue(ledger.update(snapshot([]), at: start.addingTimeInterval(301)).isEmpty)
+    XCTAssertTrue(ledger.unread.isEmpty)
+  }
+  func testLocalCompletions() {
+    for p in [Provider.gravity, .claude] {
+      var ledger = Ledger()
+      _ = ledger.update(snapshot(["old"], p), at: start)
+      XCTAssertTrue(ledger.unread.isEmpty)
+      _ = ledger.update(snapshot([], p), at: start)
+      XCTAssertTrue(ledger.update(snapshot(["old"], p), at: start).isEmpty)
+      _ = ledger.update(snapshot(["next"], p), at: start)
+      _ = ledger.update(snapshot(["last"], p), at: start)
+      XCTAssertEqual(ledger.unread.map(\.marker), ["next", "last"])
+    }
+  }
+  func testUnavailableSource() {
+    var ledger = Ledger()
+    _ = ledger.update(snapshot(["a"]), at: start)
+    _ = ledger.update(Snapshot(errors: [.codex: "offline"]), at: start.addingTimeInterval(301))
+    XCTAssertEqual(ledger.unread.count, 1)
+    XCTAssertFalse(ledger.unread[0].reminded)
+    XCTAssertEqual(
+      ledger.update(snapshot(["a"]), at: start.addingTimeInterval(302)).map(\.reminder), [true])
+  }
+  func testClaudeTranscript() throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let folder = root.appendingPathComponent(".claude/projects/test")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let file = folder.appendingPathComponent(UUID().uuidString + ".jsonl")
+    let input = #"{"type":"user"}"# + "\n"
+    try input.write(to: file, atomically: true, encoding: .utf8)
+    let scanner = Codemon.Scanner(home: root)
+    XCTAssertEqual(try scanner.claude().first?.running, true)
+    let reply = #"{"type":"assistant","uuid":"reply","message":{"stop_reason":"end_turn"}}"#
+    try (input + reply).write(to: file, atomically: true, encoding: .utf8)
+    XCTAssertEqual(try scanner.claude().first?.markers, ["reply"])
+    XCTAssertEqual(try scanner.claude().first?.running, false)
+  }
+}

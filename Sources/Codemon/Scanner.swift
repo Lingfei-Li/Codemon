@@ -1,0 +1,174 @@
+import Foundation
+import SQLite3
+
+private enum ReadFailure: Error { case missing, database, format }
+
+private final class DB {
+  private var db: OpaquePointer?
+  init(_ url: URL) throws {
+    guard FileManager.default.fileExists(atPath: url.path) else { throw ReadFailure.missing }
+    let immutable =
+      !FileManager.default.fileExists(atPath: url.path + "-wal")
+      && !FileManager.default.fileExists(atPath: url.path + "-shm")
+    let path = url.absoluteString + (immutable ? "?immutable=1" : "")
+    guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil) == SQLITE_OK
+    else {
+      sqlite3_close(db)
+      db = nil
+      throw ReadFailure.database
+    }
+    sqlite3_busy_timeout(db, 500)
+  }
+  deinit { sqlite3_close(db) }
+  func rows(_ sql: String, _ args: [String] = []) throws -> [[String]] {
+    var s: OpaquePointer?
+    guard sqlite3_prepare_v2(db, sql, -1, &s, nil) == SQLITE_OK else { throw ReadFailure.database }
+    defer { sqlite3_finalize(s) }
+    for (i, arg) in args.enumerated() {
+      sqlite3_bind_text(
+        s, Int32(i + 1), arg, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+    }
+    var result = [[String]]()
+    while true {
+      switch sqlite3_step(s) {
+      case SQLITE_ROW:
+        result.append(
+          (0..<sqlite3_column_count(s)).map {
+            sqlite3_column_text(s, $0).map { String(cString: $0) } ?? ""
+          })
+      case SQLITE_DONE: return result
+      default: throw ReadFailure.database
+      }
+    }
+  }
+}
+
+final class Scanner {
+  let home: URL
+  init(home: URL = FileManager.default.homeDirectoryForCurrentUser) { self.home = home }
+  // Only the serial scan worker accesses this cache.
+  private var transcripts = [URL: (Date, Session)]()
+  private let fm = FileManager.default
+  func scan() -> Snapshot {
+    var result = Snapshot()
+    for p in Provider.allCases {
+      do {
+        switch p {
+        case .codex: result.sessions += try codex()
+        case .gravity: result.sessions += try gravity()
+        case .claude: result.sessions += try claude()
+        }
+      } catch ReadFailure.missing { result.errors[p] = "No local data" } catch {
+        result.errors[p] = "Read failed"
+      }
+    }
+    return result
+  }
+  func codex() throws -> [Session] {
+    let state = try DB(home.appendingPathComponent(".codex/state_5.sqlite"))
+    let history = try DB(home.appendingPathComponent(".codex/thread_history_1.sqlite"))
+    let active = Set(
+      try history.rows("SELECT DISTINCT thread_id FROM thread_turns WHERE status='inProgress'").map
+      { $0[0] })
+    let rows = try state.rows(
+      """
+      SELECT id,rollout_path,substr(coalesce(nullif(name,''),title),1,90),first_unread_turn,last_published_turn
+      FROM threads LEFT JOIN thread_read_receipts ON thread_id=id
+      WHERE archived=0 AND source NOT LIKE '%subagent%' AND agent_role IS NULL
+      """)
+    return try rows.compactMap { r in
+      // A continued thread can have a different history UUID.
+      let fileID = String(
+        URL(fileURLWithPath: r[1]).deletingPathExtension().lastPathComponent.suffix(36))
+      let key = UUID(uuidString: fileID) == nil ? r[0] : fileID
+      let running = active.contains(key) || active.contains(r[0])
+      guard running || !r[3].isEmpty else { return nil }
+      var markers = [String]()
+      if !r[3].isEmpty {
+        markers = try history.rows(
+          """
+          SELECT turn_id FROM thread_turns WHERE thread_id=?1 AND status='completed'
+          AND rollout_ordinal BETWEEN (SELECT rollout_ordinal FROM thread_turns WHERE thread_id=?1 AND turn_id=?2)
+          AND (SELECT rollout_ordinal FROM thread_turns WHERE thread_id=?1 AND turn_id=?3)
+          ORDER BY rollout_ordinal
+          """, [key, r[3], r[4]]
+        ).map { $0[0] }
+        if markers.isEmpty { markers = [r[3]] }
+      }
+      return Session(provider: .codex, key: r[0], title: r[2], running: running, markers: markers)
+    }
+  }
+  func gravity() throws -> [Session] {
+    let db = try DB(home.appendingPathComponent(".gemini/antigravity/conversation_summaries.db"))
+    return try db.rows(
+      """
+      SELECT conversation_id,title,status,not_fully_idle,step_count,last_user_input_step_index,killed
+      FROM conversation_summaries WHERE nesting_depth=0
+      """
+    ).map { r in
+      let busy = r[6] == "0" && (r[3] == "1" || r[2].hasSuffix("_RUNNING"))
+      let done =
+        !busy && r[6] == "0" && r[2].hasSuffix("_IDLE") && (Int(r[4]) ?? 0) > (Int(r[5]) ?? 0) + 1
+      return Session(
+        provider: .gravity, key: r[0], title: r[1], running: busy, markers: done ? [r[4]] : [])
+    }
+  }
+
+  func claude() throws -> [Session] {
+    let root = home.appendingPathComponent(".claude/projects")
+    guard fm.fileExists(atPath: root.path) else { throw ReadFailure.missing }
+    var result = [String: Session]()
+    var current = Set<URL>()
+    for folder in try fm.contentsOfDirectory(
+      at: root, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles)
+    where try folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true {
+      for file in try fm.contentsOfDirectory(
+        at: folder, includingPropertiesForKeys: [.contentModificationDateKey])
+      where file.pathExtension == "jsonl" {
+        let id = file.deletingPathExtension().lastPathComponent
+        guard UUID(uuidString: id) != nil else { continue }
+        let modified =
+          try file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+          ?? .distantPast
+        current.insert(file)
+        if let (date, session) = transcripts[file], date == modified,
+          !session.running || modified.timeIntervalSinceNow > -1800
+        {
+          result[id] = session
+          continue
+        }
+        let handle = try FileHandle(forReadingFrom: file)
+        defer { try? handle.close() }
+        let size = try handle.seekToEnd()
+        try handle.seek(toOffset: size > 262144 ? size - 262144 : 0)
+        let data = try handle.readToEnd() ?? Data()
+        var busy = false
+        var marker = ""
+        var title = ""
+        for line in data.split(separator: 10).reversed() {
+          guard let item = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any],
+            let type = item["type"] as? String
+          else { continue }
+          if type == "ai-title" { title = item["aiTitle"] as? String ?? title }
+          let message = item["message"] as? [String: Any]
+          if type == "assistant", let reason = message?["stop_reason"] as? String,
+            ["end_turn", "stop_sequence", "max_tokens"].contains(reason)
+          {
+            marker = item["uuid"] as? String ?? item["timestamp"] as? String ?? ""
+            break
+          }
+          if type == "user" || type == "assistant" { busy = true }
+        }
+        let session = Session(
+          provider: .claude, key: id,
+          title: title.isEmpty ? "Claude Code · " + String(id.prefix(8)) : title,
+          running: busy && modified.timeIntervalSinceNow > -1800,
+          markers: marker.isEmpty ? [] : [marker])
+        transcripts[file] = (modified, session)
+        result[id] = session
+      }
+    }
+    transcripts = transcripts.filter { current.contains($0.key) }
+    return Array(result.values)
+  }
+}

@@ -1,0 +1,290 @@
+import AppKit
+import SwiftUI
+import UserNotifications
+
+final class Monitor: ObservableObject {
+  @Published var snapshot = Snapshot()
+  @Published var ledger = Ledger()
+  @Published var denied = false
+  @Published var updated: Date?
+  private var busy = false
+  private let scanner = Scanner()
+  private let defaults = UserDefaults.standard
+  private let center = UNUserNotificationCenter.current()
+  var changed: (() -> Void)?
+
+  init() {
+    defaults.register(defaults: ["newAlerts": true, "reminders": true])
+    if let data = defaults.data(forKey: "ledger"),
+      let saved = try? JSONDecoder().decode(Ledger.self, from: data)
+    {
+      ledger = saved
+    }
+  }
+  func refresh() {
+    guard !busy else { return }
+    busy = true
+    DispatchQueue.global(qos: .utility).async {
+      let value = self.scanner.scan()
+      DispatchQueue.main.async {
+        self.busy = false
+        self.snapshot = value
+        let previous = self.ledger.unread
+        let alerts = self.ledger.update(value, at: Date())
+        self.updated = Date()
+        self.save(previous)
+        for alert in alerts
+        where self.defaults.bool(forKey: alert.reminder ? "reminders" : "newAlerts") {
+          guard let row = value.sessions.first(where: { $0.id == alert.reply.session }) else {
+            continue
+          }
+          let content = UNMutableNotificationContent()
+          content.title =
+            row.provider.rawValue + (alert.reminder ? " · Still unread" : " · New reply")
+          content.body =
+            alert.reminder
+            ? "A reply has been unread for 5 minutes." : "A reply is ready in Codemon."
+          content.sound = .default
+          content.threadIdentifier = row.id
+          self.center.add(
+            UNNotificationRequest(identifier: alert.reply.id, content: content, trigger: nil)
+          ) { error in
+            if let error { NSLog("Notification failed: %@", error.localizedDescription) }
+          }
+        }
+      }
+    }
+  }
+  func permission() {
+    center.getNotificationSettings { settings in
+      DispatchQueue.main.async { self.denied = settings.authorizationStatus == .denied }
+    }
+  }
+  func clear(_ session: String? = nil) {
+    let previous = ledger.unread
+    ledger.unread.removeAll { session == nil || $0.session == session }
+    save(previous)
+  }
+  private func save(_ previous: [Reply]) {
+    let ids = Set(ledger.unread.map(\.id))
+    let removed = previous.map(\.id).filter { !ids.contains($0) }
+    if !removed.isEmpty { center.removeDeliveredNotifications(withIdentifiers: removed) }
+    if let data = try? JSONEncoder().encode(ledger) { defaults.set(data, forKey: "ledger") }
+    changed?()
+  }
+}
+
+extension Provider {
+  var tint: Color {
+    switch self {
+    case .codex: return .teal
+    case .gravity: return .indigo
+    case .claude: return .orange
+    }
+  }
+  var symbol: String {
+    switch self {
+    case .codex: return "terminal.fill"
+    case .gravity: return "triangle.fill"
+    case .claude: return "sun.max.fill"
+    }
+  }
+}
+
+struct Dashboard: View {
+  @ObservedObject var monitor: Monitor
+  @AppStorage("newAlerts") var newAlerts = true
+  @AppStorage("reminders") var reminders = true
+  @State var preferences = false
+  var body: some View {
+    let unread = monitor.ledger.unread
+    let active = monitor.snapshot.sessions.filter(\.running)
+    let groups = Dictionary(grouping: unread, by: \.session)
+    let ids = Array(Set(groups.keys).union(active.map(\.id))).sorted {
+      (groups[$0]?.last?.since ?? .distantPast) > (groups[$1]?.last?.since ?? .distantPast)
+    }
+    VStack(spacing: 14) {
+      HStack {
+        Image(systemName: "waveform.path.ecg").font(.title2.bold()).foregroundStyle(.teal)
+        Text("Codemon").font(.title3.bold())
+        Spacer()
+        Button {
+          monitor.refresh()
+        } label: {
+          Image(systemName: "arrow.clockwise")
+        }.help("Refresh")
+        Button {
+          preferences.toggle()
+        } label: {
+          Image(systemName: preferences ? "xmark.circle.fill" : "gearshape")
+        }.help("Notification settings")
+      }.buttonStyle(.plain)
+      if preferences {
+        VStack(alignment: .leading, spacing: 12) {
+          Toggle("Notify on new replies", isOn: $newAlerts)
+          Toggle("Remind me after 5 minutes unread", isOn: $reminders)
+          Text(
+            "Codex syncs read receipts. Clear Claude Code and Antigravity replies here. Clearing a reply only affects Codemon."
+          ).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }.toggleStyle(.switch).controlSize(.small).frame(maxWidth: .infinity, alignment: .leading)
+      } else {
+        Grid(horizontalSpacing: 14, verticalSpacing: 11) {
+          GridRow {
+            Text("Sessions").gridColumnAlignment(.leading)
+            Text("Running").gridColumnAlignment(.trailing)
+            Text("Unread").gridColumnAlignment(.trailing)
+          }.font(.caption.weight(.medium)).foregroundStyle(.secondary)
+          ForEach(Provider.allCases, id: \.self) { p in
+            GridRow {
+              HStack {
+                Image(systemName: p.symbol).foregroundStyle(p.tint).frame(width: 19)
+                Text(p.rawValue).fontWeight(.medium)
+                Spacer()
+              }
+              if let error = monitor.snapshot.errors[p] {
+                Text(error).font(.caption).foregroundStyle(.secondary).gridCellColumns(2)
+              } else {
+                let count = active.filter { $0.provider == p }.count
+                let pending = unread.filter { $0.session.hasPrefix(p.rawValue + "/") }.count
+                Text("\(count)").foregroundStyle(count > 0 ? Color.primary : .secondary)
+                Text("\(pending)").foregroundStyle(pending > 0 ? Color.orange : .secondary)
+              }
+            }.monospacedDigit().fontWeight(.semibold)
+          }
+        }.padding(13).background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
+        HStack {
+          Text("Activity").fontWeight(.semibold)
+          Spacer()
+          if !unread.isEmpty {
+            Button("Mark all read") { monitor.clear() }.buttonStyle(.link).font(.callout)
+          }
+        }
+        if ids.isEmpty {
+          Label(
+            monitor.updated == nil ? "Checking sessions…" : "No activity to show",
+            systemImage: "checkmark.circle"
+          ).foregroundStyle(.secondary).padding(.vertical, 10)
+        } else {
+          ScrollView {
+            VStack(spacing: 0) {
+              ForEach(ids, id: \.self) { id in
+                let row = monitor.snapshot.sessions.first { $0.id == id }
+                let title = row?.title ?? ""
+                let items = groups[id] ?? []
+                HStack(spacing: 10) {
+                  Circle().fill(row?.provider.tint ?? .gray).frame(width: 7, height: 7)
+                  VStack(alignment: .leading, spacing: 3) {
+                    Text(title.isEmpty ? id : title).lineLimit(1).truncationMode(.middle)
+                    HStack(spacing: 4) {
+                      Text(String(id.prefix(while: { $0 != "/" })))
+                      if row?.running == true { Text("· Running") }
+                      if let first = items.first {
+                        Text("· \(items.count) unread ·")
+                        Text(first.since, style: .relative)
+                      }
+                    }.font(.caption).foregroundStyle(.secondary)
+                  }
+                  Spacer(minLength: 0)
+                  if !items.isEmpty {
+                    Button {
+                      monitor.clear(id)
+                    } label: {
+                      Image(systemName: "checkmark.circle").font(.title3)
+                    }.buttonStyle(.plain).help("Mark read in Codemon")
+                  }
+                }.frame(height: 46)
+              }
+            }
+          }.frame(height: CGFloat(min(ids.count, 5)) * 46)
+        }
+      }
+      if monitor.denied {
+        Button("Allow Codemon alerts in System Settings") {
+          NSWorkspace.shared.open(
+            URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")!)
+        }.buttonStyle(.link)
+      }
+      Divider()
+      HStack {
+        if let date = monitor.updated {
+          Text("Checked")
+          Text(date, style: .time)
+        }
+        Spacer()
+        Button("Quit Codemon") { NSApp.terminate(nil) }.buttonStyle(.plain)
+      }.font(.caption).foregroundStyle(.secondary)
+    }.padding(17).frame(width: 348).fixedSize(horizontal: false, vertical: true)
+  }
+}
+
+final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+  let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+  let popover = NSPopover()
+  let monitor = Monitor()
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    item.button?.target = self
+    item.button?.action = #selector(toggle)
+    item.button?.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+    item.button?.image = NSImage(
+      systemSymbolName: "waveform.path.ecg", accessibilityDescription: "Codemon")
+    item.button?.imagePosition = .imageLeading
+    popover.behavior = .transient
+    popover.contentViewController = NSHostingController(rootView: Dashboard(monitor: monitor))
+    monitor.changed = { [weak self] in
+      guard let self else { return }
+      let running = monitor.snapshot.sessions.filter(\.running).count
+      let unread = monitor.ledger.unread.count
+      item.button?.title = " \(running)  \(unread > 0 ? "●":"○") \(unread)"
+      item.button?.toolTip = "Codemon · \(running) running · \(unread) unread"
+    }
+    let center = UNUserNotificationCenter.current()
+    center.delegate = self
+    center.requestAuthorization(options: [.alert, .sound]) { _, _ in self.monitor.permission() }
+    monitor.refresh()
+    let timer = Timer(timeInterval: 5, repeats: true) { [weak self] _ in self?.monitor.refresh() }
+    timer.tolerance = 0.5
+    RunLoop.main.add(timer, forMode: .common)
+  }
+  @objc func toggle() {
+    if popover.isShown { popover.performClose(nil) } else { show() }
+  }
+  func show() {
+    guard let button = item.button else { return }
+    monitor.permission()
+    monitor.refresh()
+    NSApp.activate(ignoringOtherApps: true)
+    popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+  }
+  func userNotificationCenter(
+    _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
+    completionHandler([.banner, .sound, .list])
+  }
+  func userNotificationCenter(
+    _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
+    DispatchQueue.main.async {
+      self.show()
+      completionHandler()
+    }
+  }
+}
+
+if CommandLine.arguments.contains("--diagnose") {
+  let snapshot = Scanner().scan()
+  for p in Provider.allCases {
+    let rows = snapshot.sessions.filter { $0.provider == p }
+    print(
+      p.rawValue,
+      snapshot.errors[p]
+        ?? "\(rows.count) tracked, \(rows.filter(\.running).count) running, \(p == .codex ? String(rows.flatMap(\.markers).count) : "local") unread"
+    )
+  }
+} else {
+  let app = NSApplication.shared
+  let delegate = Delegate()
+  app.delegate = delegate
+  app.run()
+}
