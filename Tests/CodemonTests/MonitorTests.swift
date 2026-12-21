@@ -60,13 +60,15 @@ final class MonitorTests: XCTestCase {
     try input.write(to: file, atomically: true, encoding: .utf8)
     let scanner = Codemon.Scanner(home: root)
     XCTAssertEqual(try scanner.claude().first?.running, true)
-    let reply = #"{"type":"assistant","uuid":"reply","message":{"stop_reason":"end_turn"}}"#
+    let reply =
+      #"{"type":"assistant","uuid":"reply","message":{"stop_reason":"end_turn","content":[{"type":"thinking","thinking":"private"},{"type":"text","text":"Ready."}]}}"#
     let titles = """
       {"type":"ai-title","aiTitle":"First title"}
       {"type":"custom-title","customTitle":"My session"}
       {"type":"ai-title","aiTitle":"Later title"}
       """
     try (titles + "\n" + input + reply).write(to: file, atomically: true, encoding: .utf8)
+    XCTAssertEqual(try scanner.claude().first?.preview, "Ready.")
     XCTAssertEqual(try scanner.claude().first?.title, "My session")
     XCTAssertEqual(try scanner.claude().first?.markers, ["reply"])
     XCTAssertEqual(try scanner.claude().first?.running, false)

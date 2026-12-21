@@ -47,6 +47,7 @@ final class Scanner {
   let home: URL
   init(home: URL = FileManager.default.homeDirectoryForCurrentUser) { self.home = home }
   // Only the serial scan worker accesses this cache.
+  private var gravityCache: (versions: [[String]], sessions: [Session])?
   private var transcripts = [URL: (Date, Session)]()
   private let fm = FileManager.default
   func scan() -> Snapshot {
@@ -97,23 +98,62 @@ final class Scanner {
         ).map { $0[0] }
         if markers.isEmpty { markers = [r[3]] }
       }
-      return Session(provider: .codex, key: r[0], title: r[2], running: running, markers: markers)
+      let preview = try? history.rows(
+        """
+        SELECT substr(json_extract(i.item_json,'$.text'),1,1601)
+        FROM thread_turns t JOIN thread_items i ON i.thread_id=t.thread_id AND i.turn_id=t.turn_id
+        WHERE t.thread_id=?1 AND i.item_type='agentMessage'
+          AND ((t.turn_id=?2 AND i.item_id=t.final_agent_item_id)
+            OR (t.status='inProgress' AND json_extract(i.item_json,'$.phase') IN ('commentary','final_answer')))
+        ORDER BY (t.turn_id=?2) DESC,i.rollout_ordinal DESC LIMIT 1
+        """, [key, markers.isEmpty ? "" : r[4]]
+      ).first?.first
+      return Session(
+        provider: .codex, key: r[0], title: r[2], running: running, markers: markers,
+        preview: Session.excerpt(preview))
     }
   }
   func gravity() throws -> [Session] {
     let db = try DB(home.appendingPathComponent(".gemini/antigravity/conversation_summaries.db"))
-    return try db.rows(
+    let versions = try db.rows(
       """
-      SELECT conversation_id,title,status,not_fully_idle,step_count,last_user_input_step_index,killed
-      FROM conversation_summaries WHERE nesting_depth=0
+      SELECT conversation_id,title,status,not_fully_idle,step_count,last_user_input_step_index,killed,last_modified_time
+      FROM conversation_summaries WHERE nesting_depth=0 ORDER BY conversation_id
       """
-    ).map { r in
+    )
+    if let gravityCache, gravityCache.versions == versions { return gravityCache.sessions }
+    // Agent offsets are UTF-8 byte positions within each search chunk.
+    let excerpts =
+      (try? db.rows(
+        """
+        WITH messages AS (
+          SELECT f.conversation_id, f.chunk_index, f.agent_body,
+            json_extract(j.value,'$[0]') AS step,
+            json_extract(j.value,'$[1]') AS start,
+            lead(json_extract(j.value,'$[1]')) OVER (
+              PARTITION BY f.rowid ORDER BY j.key
+            ) AS stop
+          FROM conversations_fts f, json_each(cast(f.agent_step_byte_offsets AS text)) j
+          WHERE length(f.agent_body)>0
+        )
+        SELECT m.conversation_id, substr(cast(substr(cast(m.agent_body as blob),start+1,
+          coalesce(stop,length(cast(m.agent_body as blob)))-start) AS text),1,1601)
+        FROM messages m JOIN conversation_summaries c USING(conversation_id)
+        WHERE m.step > c.last_user_input_step_index AND c.nesting_depth=0
+        ORDER BY m.chunk_index DESC,m.step DESC
+        """)) ?? []
+    var latest = [String: String]()
+    for row in excerpts where latest[row[0]] == nil { latest[row[0]] = Session.excerpt(row[1]) }
+    let sessions = versions.map { r in
       let busy = r[6] == "0" && (r[3] == "1" || r[2].hasSuffix("_RUNNING"))
       let done =
         !busy && r[6] == "0" && r[2].hasSuffix("_IDLE") && (Int(r[4]) ?? 0) > (Int(r[5]) ?? 0) + 1
       return Session(
-        provider: .gravity, key: r[0], title: r[1], running: busy, markers: done ? [r[4]] : [])
+        provider: .gravity, key: r[0], title: r[1], running: busy, markers: done ? [r[4]] : [],
+        preview: latest[r[0]])
     }
+    gravityCache = (versions, sessions)
+    return sessions
   }
 
   func claude() throws -> [Session] {
@@ -146,6 +186,7 @@ final class Scanner {
         let data = try handle.readToEnd() ?? Data()
         var busy = false
         var marker = ""
+        var preview: String?
         var generatedTitle: String?
         var customTitle: String?
         for line in data.split(separator: 10).reversed() {
@@ -164,6 +205,13 @@ final class Scanner {
           if type == "assistant", let reason = message?["stop_reason"] as? String,
             ["end_turn", "stop_sequence", "max_tokens"].contains(reason)
           {
+            if let blocks = message?["content"] as? [[String: Any]] {
+              preview = Session.excerpt(
+                blocks.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }
+                  .joined(separator: "\n"))
+            } else {
+              preview = Session.excerpt(message?["content"] as? String)
+            }
             marker = item["uuid"] as? String ?? item["timestamp"] as? String ?? ""
             continue
           }
@@ -173,7 +221,7 @@ final class Scanner {
           provider: .claude, key: id,
           title: customTitle ?? generatedTitle ?? "",
           running: busy && modified.timeIntervalSinceNow > -1800,
-          markers: marker.isEmpty ? [] : [marker])
+          markers: marker.isEmpty ? [] : [marker], preview: preview)
         transcripts[file] = (modified, session)
         result[id] = session
       }

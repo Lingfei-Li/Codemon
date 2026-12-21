@@ -5,10 +5,19 @@ enum Mini {
     ".local/bin/mini-run")
   static var installed: Bool { FileManager.default.isExecutableFile(atPath: helper.path) }
 
-  // Only transfer status metadata. Send a fixed command without interpolating session data.
+  // SQLite may lack WAL sidecars when Codex is closed. Recheck on every scan.
   static let command = """
-    cd "$HOME/.codex" && /usr/bin/sqlite3 -batch -bail -readonly state_5.sqlite <<'SQL'
-    ATTACH DATABASE 'file:thread_history_1.sqlite?mode=ro' AS history;
+    cd "$HOME/.codex" || exit 1
+    readonly_db() {
+      if [[ -e "$1-wal" || -e "$1-shm" ]]; then
+        printf 'file:%s?mode=ro' "$1"
+      else
+        printf 'file:%s?mode=ro&immutable=1' "$1"
+      fi
+    }
+    history_uri=$(readonly_db thread_history_1.sqlite)
+    /usr/bin/sqlite3 -batch -bail -readonly "$(readonly_db state_5.sqlite)" <<SQL
+    ATTACH DATABASE '$history_uri' AS history;
     PRAGMA query_only=ON;
     WITH threads_to_check AS (
       SELECT id, coalesce(nullif(trim(name),''),nullif(title,first_user_message),'') AS label,
@@ -22,6 +31,15 @@ enum Mini {
       SELECT *, (id IN active OR history_id IN active) AS running FROM threads_to_check
     )
     SELECT json_group_array(json_object('key',id,'title',label,'running',running,
+      'preview',(
+        SELECT substr(json_extract(i.item_json,'$.text'),1,1601)
+        FROM history.thread_turns t JOIN history.thread_items i
+          ON i.thread_id=t.thread_id AND i.turn_id=t.turn_id
+        WHERE t.thread_id=history_id AND i.item_type='agentMessage'
+          AND ((t.turn_id=last_id AND i.item_id=t.final_agent_item_id AND length(first_id)>0)
+            OR (t.status='inProgress' AND json_extract(i.item_json,'$.phase') IN ('commentary','final_answer')))
+        ORDER BY (t.turn_id=last_id) DESC,i.rollout_ordinal DESC LIMIT 1
+      ),
       'first',first_id,'markers',(
         SELECT json_group_array(turn_id) FROM history.thread_turns
         WHERE thread_id=history_id AND status='completed' AND rollout_ordinal BETWEEN
@@ -36,6 +54,7 @@ enum Mini {
     let key, title: String
     let running: Int
     let first: String?
+    let preview: String?
     let markers: [String]
   }
 
@@ -45,7 +64,8 @@ enum Mini {
       let fallback = row.first.flatMap { $0.isEmpty ? nil : [$0] } ?? []
       return Session(
         provider: .mini, key: row.key, title: row.title, running: row.running != 0,
-        markers: row.markers.isEmpty ? fallback : row.markers)
+        markers: row.markers.isEmpty ? fallback : row.markers, preview: Session.excerpt(row.preview)
+      )
     }
   }
 

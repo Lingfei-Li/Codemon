@@ -17,6 +17,15 @@ struct Session: Identifiable {
   // Native unread IDs for Codex, latest completed turn marker otherwise.
   let markers: [String]
   var receiptsUnavailable = false
+  // Only the activity panel uses this text. Never add it to the ledger or sync payload.
+  var preview: String? = nil
+
+  static func excerpt(_ text: String?) -> String? {
+    guard let text else { return nil }
+    let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !clean.isEmpty else { return nil }
+    return clean.count > 1600 ? String(clean.prefix(1600)) + "…" : clean
+  }
   var id: String { provider.rawValue + "/" + key }
 }
 

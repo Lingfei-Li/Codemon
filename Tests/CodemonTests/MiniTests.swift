@@ -6,10 +6,11 @@ final class MiniTests: XCTestCase {
   func testRemoteStatusAndFallback() throws {
     let json = """
       [{"key":"a","title":"First","running":1,"first":null,"markers":[]},
-       {"key":"b","title":"Second","running":0,"first":"turn","markers":[]},
+       {"key":"b","title":"Second","preview":"  Build finished.  ","running":0,"first":"turn","markers":[]},
        {"key":"c","title":"Third","running":1,"first":"x","markers":["x","y"]}]
       """
     let sessions = try Mini.parse(Data(json.utf8))
+    XCTAssertEqual(sessions[1].preview, "Build finished.")
     XCTAssertEqual(sessions.filter(\.running).count, 2)
     XCTAssertEqual(sessions.flatMap(\.markers), ["turn", "x", "y"])
     XCTAssertTrue(sessions[0].notification(reminder: false).title.contains("Mac mini"))
@@ -34,5 +35,22 @@ final class MiniTests: XCTestCase {
       [true])
     _ = ledger.update(Snapshot(), at: now.addingTimeInterval(320))
     XCTAssertTrue(ledger.unread.isEmpty)
+  }
+
+  func testPreviewIsLocalAndBounded() throws {
+    let text = "Private reply"
+    let session = Session(
+      provider: .mini, key: "abc", title: "Build", running: true, markers: ["m"], preview: text)
+    let snapshot = Snapshot(sessions: [session])
+    var ledger = Ledger()
+    _ = ledger.update(snapshot, at: Date())
+    let report = ReportMapper.makeReport(
+      deviceID: "a", deviceName: "Mac", snapshot: snapshot, ledger: ledger, usage: nil,
+      includeMini: true)
+    XCTAssertFalse(String(decoding: try JSONEncoder().encode(report), as: UTF8.self).contains(text))
+    XCTAssertFalse(String(decoding: try JSONEncoder().encode(ledger), as: UTF8.self).contains(text))
+    XCTAssertEqual(session.notification(reminder: false).body, "Build")
+    XCTAssertNil(Session.excerpt("   "))
+    XCTAssertEqual(Session.excerpt(String(repeating: "x", count: 2000))?.count, 1601)
   }
 }

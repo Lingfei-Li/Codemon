@@ -2,6 +2,12 @@
 
 A native macOS 14+ menu-bar monitor for local AI coding sessions and Codex sessions on the Mac mini and in Codex Cloud. The waveform shows the number of running sessions, followed by a circle and the unread reply count. Click it for a breakdown by app, recent activity, and notification settings.
 
+## Activity previews
+
+The Mac panel keeps system readings above a scrolling Activity list. Click a message or its title to expand the latest available excerpt (up to 1,600 characters). Select text to copy it. Only the checkmark and **Mark all read** dismiss replies in the panel.
+
+Local and Mac mini Codex sessions show the latest unread final reply or a running progress update. Claude Code uses assistant text blocks, and Antigravity uses the latest indexed agent message. Codex Cloud remains status-only for previews. If a source goes offline, the panel can display the last preview from this run. Previews stay in memory and are excluded from notifications, saved unread state, and iCloud reports.
+
 ## System usage
 
 The panel shows CPU utilization across all cores since the previous sample, estimated physical RAM in use (non-purgeable internal pages, wired memory and compressed storage), and startup SSD usage (Data volume allocations less reclaimable space, divided by total APFS capacity). CPU needs two samples and may briefly show a dash at launch. RAM uses GiB and disk capacity uses decimal GB.
@@ -36,7 +42,7 @@ Codemon checks local data every five seconds while running. A running session me
 
 Codex Cloud uses the read-only ListThreads and ListTurns operations of the [Codex Cloud client protocol](https://github.com/openai/codex/tree/main/codex-rs/cloud-client). It checks about every 15 seconds, with a one-minute retry delay after an error. The app reads the existing Codex CLI access token and account ID from ~/.codex/auth.json for requests to codex-cloud-backend.chatgpt.com. It uses an ephemeral HTTPS session, rejects redirects, and does not save credentials or refresh tokens. Sign in again through Codex if that login expires. Cloud status and read receipt availability are independent. Missing receipts pause unread updates and reminders without blocking running counts. The protocol may change with Codex updates.
 
-The mini is checked about every 15 seconds independently of local scans. A failed check preserves unread state, pauses remote reminders and excludes unverified running sessions. Only session IDs, titles, running flags and turn identifiers return over SSH. No project files or credentials are copied.
+The mini is checked about every 15 seconds independently of local scans. A failed check preserves unread state, pauses remote reminders and excludes unverified running sessions. Session IDs, titles, running flags, turn identifiers and a bounded assistant message excerpt return over SSH. No project files or credentials are copied.
 
 Claude Code and Antigravity use local acknowledgements. Click the checkmark beside a session to clear it, or use **Mark all read**. These controls only change Codemon. Reading a Codex reply in its original app also clears the corresponding item here. Ordinary ChatGPT and Claude web chats are outside coverage. The local file formats can change. Interrupted work, background steps, and multiple completions between scans may affect counts.
 

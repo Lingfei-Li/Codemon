@@ -17,6 +17,8 @@ extension Session {
 
 @MainActor
 final class Monitor: ObservableObject {
+  @Published var panelHeight: CGFloat = 650
+  private(set) var cachedActivity = [String: Session]()
   @Published var usage: SystemUsage?
   nonisolated private let scanner = Scanner()
   nonisolated private let sampler = SystemSampler()
@@ -125,6 +127,8 @@ final class Monitor: ObservableObject {
     self.snapshot = value
     let previous = self.ledger.unread
     let alerts = self.ledger.update(value, at: Date())
+    let pending = Set(ledger.unread.map(\.session))
+    for row in value.sessions where pending.contains(row.id) { cachedActivity[row.id] = row }
     save(
       previous,
       alerts: alerts.filter {
@@ -149,6 +153,8 @@ final class Monitor: ObservableObject {
     save(previous)
   }
   private func save(_ previous: [Reply], alerts: [Alert] = []) {
+    let pending = Set(ledger.unread.map(\.session))
+    cachedActivity = cachedActivity.filter { pending.contains($0.key) }
     inbox.update(
       InboxNotification(unread: ledger.unread, sessions: snapshot.sessions, alerts: alerts),
       unreadChanged: previous.map(\.id) != ledger.unread.map(\.id))
@@ -187,6 +193,7 @@ struct Dashboard: View {
   @AppStorage("reminders") var reminders = true
   @AppStorage(SyncPublisher.enabledKey) var icloudSync = false
   @State var preferences = false
+  @State private var expanded: String?
   private func syncDotColor(_ status: SyncStatus) -> Color {
     switch status {
     case .off, .unavailable: return .secondary
@@ -200,9 +207,11 @@ struct Dashboard: View {
     let active = monitor.snapshot.sessions.filter(\.running)
     let groups = Dictionary(grouping: unread, by: \.session)
     let ids = Array(Set(groups.keys).union(active.map(\.id))).sorted {
-      (groups[$0]?.last?.since ?? .distantPast) > (groups[$1]?.last?.since ?? .distantPast)
+      let lhs = groups[$0]?.last?.since ?? .distantPast
+      let rhs = groups[$1]?.last?.since ?? .distantPast
+      return lhs == rhs ? $0 < $1 : lhs > rhs
     }
-    VStack(spacing: 14) {
+    VStack(spacing: 11) {
       HStack {
         Image(systemName: "waveform.path.ecg").font(.title2.bold()).foregroundStyle(.teal)
         Text("Codemon").font(.title3.bold())
@@ -244,6 +253,7 @@ struct Dashboard: View {
             "Codex syncs read receipts. Clear Claude Code and Antigravity replies here. Clearing a reply only affects Codemon. iCloud sync shares only session titles, counts, and system metrics via your private iCloud account."
           ).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }.toggleStyle(.switch).controlSize(.small).frame(maxWidth: .infinity, alignment: .leading)
+        Spacer(minLength: 0)
       } else {
         if let usage = monitor.usage { UsagePanel(usage: usage) }
         Grid(horizontalSpacing: 14, verticalSpacing: 11) {
@@ -287,39 +297,81 @@ struct Dashboard: View {
           Label(
             monitor.updated == nil ? "Checking sessions…" : "No activity to show",
             systemImage: "checkmark.circle"
-          ).foregroundStyle(.secondary).padding(.vertical, 10)
+          ).foregroundStyle(.secondary).frame(maxHeight: .infinity)
         } else {
           ScrollView {
-            VStack(spacing: 0) {
+            LazyVStack(spacing: 0) {
               ForEach(ids, id: \.self) { id in
-                let row = monitor.snapshot.sessions.first { $0.id == id }
-                let title = row?.title ?? ""
+                let live = monitor.snapshot.sessions.first { $0.id == id }
+                let row = live ?? monitor.cachedActivity[id]
+                let title = row?.title.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let agent = String(id.prefix(while: { $0 != "/" }))
                 let items = groups[id] ?? []
-                HStack(spacing: 10) {
-                  Circle().fill(row?.provider.tint ?? .gray).frame(width: 7, height: 7)
-                  VStack(alignment: .leading, spacing: 3) {
-                    Text(title.isEmpty ? id : title).lineLimit(1).truncationMode(.middle)
+                let open = expanded == id
+                if id != ids.first { Divider() }
+                HStack(alignment: .top, spacing: 9) {
+                  Image(systemName: row?.provider.symbol ?? "clock")
+                    .foregroundStyle(row?.provider.tint ?? .secondary).frame(width: 17, height: 18)
+                  VStack(alignment: .leading, spacing: 4) {
+                    Button {
+                      expanded = open ? nil : id
+                    } label: {
+                      HStack(spacing: 4) {
+                        Text(
+                          title.isEmpty
+                            ? (live == nil ? "Waiting for \(agent)" : "Untitled session") : title
+                        )
+                        .fontWeight(.semibold).lineLimit(open ? nil : 1)
+                        Spacer(minLength: 0)
+                        if row?.preview != nil {
+                          Image(systemName: open ? "chevron.up" : "chevron.down").font(.caption2)
+                            .foregroundStyle(.secondary)
+                        }
+                      }.contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                    if let message = row?.preview {
+                      if open {
+                        Text(verbatim: message).font(.callout).textSelection(.enabled)
+                          .fixedSize(horizontal: false, vertical: true)
+                      } else {
+                        Button {
+                          expanded = id
+                        } label: {
+                          Text(
+                            verbatim: message.split(whereSeparator: { $0.isWhitespace }).joined(
+                              separator: " ")
+                          )
+                          .font(.callout).lineLimit(2).multilineTextAlignment(.leading)
+                          .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                        }.buttonStyle(.plain).help("Expand message")
+                      }
+                    }
                     HStack(spacing: 4) {
-                      Text(String(id.prefix(while: { $0 != "/" })))
-                      if row?.running == true { Text("· Running") }
+                      Text(agent)
+                      if live == nil {
+                        Text("· Offline")
+                      } else if live?.running == true {
+                        Text("· Running").foregroundStyle(.teal)
+                      }
                       if let first = items.first {
                         Text("· \(items.count) unread ·")
                         Text(first.since, style: .relative)
                       }
-                    }.font(.caption).foregroundStyle(.secondary)
-                  }
-                  Spacer(minLength: 0)
+                    }.font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(
+                      0.85)
+                  }.frame(maxWidth: .infinity, alignment: .leading)
                   if !items.isEmpty {
                     Button {
                       monitor.clear(id)
                     } label: {
                       Image(systemName: "checkmark.circle").font(.title3)
-                    }.buttonStyle(.plain).help("Mark read in Codemon")
+                    }
+                    .buttonStyle(.plain).help("Mark read in Codemon")
                   }
-                }.frame(height: 46)
+                }.padding(.vertical, 9).padding(.trailing, 5)
               }
             }
-          }.frame(height: CGFloat(min(ids.count, 5)) * 46)
+          }.frame(maxHeight: .infinity)
         }
       }
       if monitor.denied {
@@ -337,7 +389,7 @@ struct Dashboard: View {
         Spacer()
         Button("Quit Codemon") { NSApp.terminate(nil) }.buttonStyle(.plain)
       }.font(.caption).foregroundStyle(.secondary)
-    }.padding(17).frame(width: 348).fixedSize(horizontal: false, vertical: true)
+    }.padding(16).frame(width: 392, height: monitor.panelHeight, alignment: .top)
   }
 }
 
@@ -353,16 +405,20 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
       systemSymbolName: "waveform.path.ecg", accessibilityDescription: "Codemon")
     item.button?.imagePosition = .imageLeading
     popover.behavior = .transient
-    popover.contentViewController = NSHostingController(rootView: Dashboard(monitor: monitor))
+    let host = NSHostingController(rootView: Dashboard(monitor: monitor))
+    host.sizingOptions = []
+    popover.contentViewController = host
     monitor.changed = { [weak self] in
       guard let self else { return }
       let running = monitor.snapshot.sessions.filter(\.running).count
       let unread = monitor.ledger.unread.count
-      let title = NSMutableAttributedString(string: " \(running)  \(unread > 0 ? "●":"○") \(unread)")
+      let title = NSMutableAttributedString(
+        string: " \(running)  \(unread > 0 ? "●":"○") \(unread)")
       let suffix = monitor.usage?.attributedWarnings ?? NSAttributedString(string: "")
       title.append(suffix)
-      title.addAttribute(.font, value: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium),
-                         range: NSRange(location: 0, length: title.length))
+      title.addAttribute(
+        .font, value: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium),
+        range: NSRange(location: 0, length: title.length))
       item.button?.attributedTitle = title
       item.button?.toolTip = "Codemon · \(running) running · \(unread) unread" + suffix.string
     }
@@ -378,6 +434,11 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
     timer.tolerance = 0.5
     RunLoop.main.add(timer, forMode: .common)
   }
+  func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
+  {
+    show()
+    return false
+  }
   @objc func toggle() {
     if popover.isShown { popover.performClose(nil) } else { show() }
   }
@@ -386,6 +447,10 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
     monitor.permission()
     monitor.refresh()
     NSApp.activate(ignoringOtherApps: true)
+    // Keep the top anchored as the activity list grows or replies expand.
+    let screen = button.window?.screen ?? NSScreen.main
+    monitor.panelHeight = min(650, (screen?.visibleFrame.height ?? 700) - 40)
+    popover.contentSize = NSSize(width: 392, height: monitor.panelHeight)
     popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
   }
   nonisolated func userNotificationCenter(
@@ -459,6 +524,7 @@ if CommandLine.arguments.contains("--notification-count") {
   done.wait()
   for p in Provider.allCases where p != .cloud {
     let rows = snapshot.sessions.filter { $0.provider == p }
+    print(p.rawValue, rows.filter { $0.preview != nil }.count, "previews")
     print(
       p.rawValue,
       snapshot.errors[p]
