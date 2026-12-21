@@ -917,9 +917,9 @@ code {
   background-color: rgba(26, 22, 56, 0.14);
 }
 
-.mac-status-pill img {
-  border-radius: 4px;
+.mac-status-pill svg {
   display: block;
+  flex: none;
 }
 
 .mac-status-warn {
