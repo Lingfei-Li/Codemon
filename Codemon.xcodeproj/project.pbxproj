@@ -1,0 +1,638 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		14E973FC2A72303E6E9F8480 /* LiveRoundTripSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1129F55CC4221E8C5A5A25D /* LiveRoundTripSupport.swift */; };
+		23F60B73138370511FCD1686 /* Mini.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA55509F223CA4ACA1092953 /* Mini.swift */; };
+		2A96FF96728E8E65FF05E486 /* CodemonWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = FC2F5D37069C5E27673B990D /* CodemonWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		2B0D0FA691A90F52945C8F10 /* PhoneSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D32698AD7876E31143B9A65F /* PhoneSettingsView.swift */; };
+		2D051357ECC52E978F58FA7E /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43349F027F6C79259A562164 /* main.swift */; };
+		2FCF23FEC138B6136128409E /* LiveRoundTripSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1129F55CC4221E8C5A5A25D /* LiveRoundTripSupport.swift */; };
+		420FC8B76D5390A1F5130D8F /* SyncStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B97CDA83807658A5163A65BC /* SyncStore.swift */; };
+		47E8DE854B7FF16A89E372B5 /* LiveRoundTripSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1129F55CC4221E8C5A5A25D /* LiveRoundTripSupport.swift */; };
+		4B0D042E123C30F4D98DDA91 /* SyncModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FED7932A9BA8A5766ED88A31 /* SyncModel.swift */; };
+		5069914B3240E295F0375AF1 /* SyncModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FED7932A9BA8A5766ED88A31 /* SyncModel.swift */; };
+		53999A9A96CEB8A5CE98FA53 /* Cloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = 209F602B784BFFDD269A0A7A /* Cloud.swift */; };
+		58A93125CC10791EEADBA975 /* PhoneNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD903337212FF95CF2F5EB60 /* PhoneNotifications.swift */; };
+		5E10F205E1F86A62CEAF4298 /* Monitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A098F80189DE3F7532EEE9 /* Monitor.swift */; };
+		6ABA4EFA165D2ADEA7E7EAF0 /* SyncPublisher.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4EE364239543EEC50698017 /* SyncPublisher.swift */; };
+		7013F489FC2C739C8E6E8FA0 /* Scanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = C29F73B2D29F6DC346EDAB5B /* Scanner.swift */; };
+		72C5629F0EBCFD8A62038A19 /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = 9C0476254B61D8F2E1519D49 /* AppIcon.icns */; };
+		89483B5EFA0D087A111F4677 /* SystemUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 737FB73C83DE92E23DAA32F6 /* SystemUsage.swift */; };
+		8FCB7ACA50C71F51692A223B /* CodemonPhoneApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 356ECED722FF5DF422CBE056 /* CodemonPhoneApp.swift */; };
+		93693576EBC90847BADD573A /* SyncModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FED7932A9BA8A5766ED88A31 /* SyncModel.swift */; };
+		9E54002A9E744D10644DACA2 /* PhoneRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98FF2324FD21B152ABBB886E /* PhoneRootView.swift */; };
+		A359C5C87C150396A7F582A9 /* Dashboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB55EAEC74B2101AAAB72BF9 /* Dashboard.swift */; };
+		A504F185D1BC8E4C9F5EF198 /* CodemonWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66AC9E796122B35AE8651AE5 /* CodemonWidget.swift */; };
+		C8906D6B32148355CD1E7203 /* InboxNotification.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5F8BEB92E49977B3C4A412A /* InboxNotification.swift */; };
+		CA79BF8D7F8D1F9AE28D2720 /* PhoneController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06B6B5237E93B447B75D898A /* PhoneController.swift */; };
+		CE03C1BB8BFCBC0ABF677894 /* SyncStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B97CDA83807658A5163A65BC /* SyncStore.swift */; };
+		D1B05FA5E2315177B86E16EF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8997724C1329F846BFF985CA /* Assets.xcassets */; };
+		D1FEC3AF5B83B1B3AA71048B /* SyncStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B97CDA83807658A5163A65BC /* SyncStore.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		D57BD614C01C99EFD38C07DE /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 44AB5D169BD3C4D6295F93FF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EE891BB37302D35FAE79811F;
+			remoteInfo = CodemonWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		C26DF2151A25B2E7967A25CF /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				2A96FF96728E8E65FF05E486 /* CodemonWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		06B6B5237E93B447B75D898A /* PhoneController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneController.swift; sourceTree = "<group>"; };
+		209F602B784BFFDD269A0A7A /* Cloud.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cloud.swift; sourceTree = "<group>"; };
+		356ECED722FF5DF422CBE056 /* CodemonPhoneApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodemonPhoneApp.swift; sourceTree = "<group>"; };
+		43349F027F6C79259A562164 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		43EFC0FD7EB84F0BA7333DC4 /* CodemonMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CodemonMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		66AC9E796122B35AE8651AE5 /* CodemonWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodemonWidget.swift; sourceTree = "<group>"; };
+		723BB1D94132B245D9EC2BDD /* CodemonPhone.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = CodemonPhone.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		737FB73C83DE92E23DAA32F6 /* SystemUsage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemUsage.swift; sourceTree = "<group>"; };
+		8997724C1329F846BFF985CA /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		98FF2324FD21B152ABBB886E /* PhoneRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneRootView.swift; sourceTree = "<group>"; };
+		9C0476254B61D8F2E1519D49 /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = AppIcon.icns; sourceTree = "<group>"; };
+		B97CDA83807658A5163A65BC /* SyncStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncStore.swift; sourceTree = "<group>"; };
+		C29F73B2D29F6DC346EDAB5B /* Scanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Scanner.swift; sourceTree = "<group>"; };
+		D2A098F80189DE3F7532EEE9 /* Monitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Monitor.swift; sourceTree = "<group>"; };
+		D32698AD7876E31143B9A65F /* PhoneSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneSettingsView.swift; sourceTree = "<group>"; };
+		DB55EAEC74B2101AAAB72BF9 /* Dashboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dashboard.swift; sourceTree = "<group>"; };
+		F1129F55CC4221E8C5A5A25D /* LiveRoundTripSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveRoundTripSupport.swift; sourceTree = "<group>"; };
+		F4EE364239543EEC50698017 /* SyncPublisher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncPublisher.swift; sourceTree = "<group>"; };
+		F5F8BEB92E49977B3C4A412A /* InboxNotification.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxNotification.swift; sourceTree = "<group>"; };
+		FA55509F223CA4ACA1092953 /* Mini.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mini.swift; sourceTree = "<group>"; };
+		FC2F5D37069C5E27673B990D /* CodemonWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = CodemonWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		FD903337212FF95CF2F5EB60 /* PhoneNotifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneNotifications.swift; sourceTree = "<group>"; };
+		FED7932A9BA8A5766ED88A31 /* SyncModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncModel.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		6ADE0E5E5468253A9BFEFF77 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				9C0476254B61D8F2E1519D49 /* AppIcon.icns */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		72304D1E23761F8AAE462A2A /* Widget */ = {
+			isa = PBXGroup;
+			children = (
+				66AC9E796122B35AE8651AE5 /* CodemonWidget.swift */,
+			);
+			path = Widget;
+			sourceTree = "<group>";
+		};
+		886391296A4114687FEC7265 /* Codemon */ = {
+			isa = PBXGroup;
+			children = (
+				209F602B784BFFDD269A0A7A /* Cloud.swift */,
+				F5F8BEB92E49977B3C4A412A /* InboxNotification.swift */,
+				43349F027F6C79259A562164 /* main.swift */,
+				FA55509F223CA4ACA1092953 /* Mini.swift */,
+				D2A098F80189DE3F7532EEE9 /* Monitor.swift */,
+				C29F73B2D29F6DC346EDAB5B /* Scanner.swift */,
+				F4EE364239543EEC50698017 /* SyncPublisher.swift */,
+				737FB73C83DE92E23DAA32F6 /* SystemUsage.swift */,
+				FFAD021A36AD60DA1015D438 /* Shared */,
+			);
+			name = Codemon;
+			path = Sources/Codemon;
+			sourceTree = "<group>";
+		};
+		9B016C95BE8E5B4FCAB507E0 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				43EFC0FD7EB84F0BA7333DC4 /* CodemonMac.app */,
+				723BB1D94132B245D9EC2BDD /* CodemonPhone.app */,
+				FC2F5D37069C5E27673B990D /* CodemonWidget.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		EF9DFCCBA48A8C994F977248 = {
+			isa = PBXGroup;
+			children = (
+				886391296A4114687FEC7265 /* Codemon */,
+				F89E8B397B4626F264130775 /* Phone */,
+				6ADE0E5E5468253A9BFEFF77 /* Resources */,
+				72304D1E23761F8AAE462A2A /* Widget */,
+				9B016C95BE8E5B4FCAB507E0 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		F89E8B397B4626F264130775 /* Phone */ = {
+			isa = PBXGroup;
+			children = (
+				8997724C1329F846BFF985CA /* Assets.xcassets */,
+				356ECED722FF5DF422CBE056 /* CodemonPhoneApp.swift */,
+				DB55EAEC74B2101AAAB72BF9 /* Dashboard.swift */,
+				06B6B5237E93B447B75D898A /* PhoneController.swift */,
+				FD903337212FF95CF2F5EB60 /* PhoneNotifications.swift */,
+				98FF2324FD21B152ABBB886E /* PhoneRootView.swift */,
+				D32698AD7876E31143B9A65F /* PhoneSettingsView.swift */,
+			);
+			path = Phone;
+			sourceTree = "<group>";
+		};
+		FFAD021A36AD60DA1015D438 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				F1129F55CC4221E8C5A5A25D /* LiveRoundTripSupport.swift */,
+				FED7932A9BA8A5766ED88A31 /* SyncModel.swift */,
+				B97CDA83807658A5163A65BC /* SyncStore.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0E4621B510EF7E59618D10C5 /* CodemonMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BDE2B932E1B4D26163B682A6 /* Build configuration list for PBXNativeTarget "CodemonMac" */;
+			buildPhases = (
+				11112B5C211E27671F111F1D /* Sources */,
+				6F37F9AF34FAF4DCDCA869A8 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CodemonMac;
+			packageProductDependencies = (
+			);
+			productName = CodemonMac;
+			productReference = 43EFC0FD7EB84F0BA7333DC4 /* CodemonMac.app */;
+			productType = "com.apple.product-type.application";
+		};
+		8476420942454FC337DCDD4C /* CodemonPhone */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8AB642E85AD398D9B78F3F60 /* Build configuration list for PBXNativeTarget "CodemonPhone" */;
+			buildPhases = (
+				99DC8AC8949C0833EE349D13 /* Sources */,
+				57AC775A17F58063118FE140 /* Resources */,
+				C26DF2151A25B2E7967A25CF /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				74CA0F60CF98089FC7A28AA7 /* PBXTargetDependency */,
+			);
+			name = CodemonPhone;
+			packageProductDependencies = (
+			);
+			productName = CodemonPhone;
+			productReference = 723BB1D94132B245D9EC2BDD /* CodemonPhone.app */;
+			productType = "com.apple.product-type.application";
+		};
+		EE891BB37302D35FAE79811F /* CodemonWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1EBABBC9AA56BC47CED90966 /* Build configuration list for PBXNativeTarget "CodemonWidget" */;
+			buildPhases = (
+				D4DDB3E7FD0C66A87D286B08 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CodemonWidget;
+			packageProductDependencies = (
+			);
+			productName = CodemonWidget;
+			productReference = FC2F5D37069C5E27673B990D /* CodemonWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		44AB5D169BD3C4D6295F93FF /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					0E4621B510EF7E59618D10C5 = {
+						DevelopmentTeam = 5672L74FQG;
+						ProvisioningStyle = Automatic;
+					};
+					8476420942454FC337DCDD4C = {
+						DevelopmentTeam = 5672L74FQG;
+						ProvisioningStyle = Automatic;
+					};
+					EE891BB37302D35FAE79811F = {
+						DevelopmentTeam = 5672L74FQG;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 992490EDF555809D20137D1A /* Build configuration list for PBXProject "Codemon" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = EF9DFCCBA48A8C994F977248;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 9B016C95BE8E5B4FCAB507E0 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				0E4621B510EF7E59618D10C5 /* CodemonMac */,
+				8476420942454FC337DCDD4C /* CodemonPhone */,
+				EE891BB37302D35FAE79811F /* CodemonWidget */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		57AC775A17F58063118FE140 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D1B05FA5E2315177B86E16EF /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6F37F9AF34FAF4DCDCA869A8 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				72C5629F0EBCFD8A62038A19 /* AppIcon.icns in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		11112B5C211E27671F111F1D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				53999A9A96CEB8A5CE98FA53 /* Cloud.swift in Sources */,
+				C8906D6B32148355CD1E7203 /* InboxNotification.swift in Sources */,
+				47E8DE854B7FF16A89E372B5 /* LiveRoundTripSupport.swift in Sources */,
+				23F60B73138370511FCD1686 /* Mini.swift in Sources */,
+				5E10F205E1F86A62CEAF4298 /* Monitor.swift in Sources */,
+				7013F489FC2C739C8E6E8FA0 /* Scanner.swift in Sources */,
+				5069914B3240E295F0375AF1 /* SyncModel.swift in Sources */,
+				6ABA4EFA165D2ADEA7E7EAF0 /* SyncPublisher.swift in Sources */,
+				420FC8B76D5390A1F5130D8F /* SyncStore.swift in Sources */,
+				89483B5EFA0D087A111F4677 /* SystemUsage.swift in Sources */,
+				2D051357ECC52E978F58FA7E /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		99DC8AC8949C0833EE349D13 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8FCB7ACA50C71F51692A223B /* CodemonPhoneApp.swift in Sources */,
+				A359C5C87C150396A7F582A9 /* Dashboard.swift in Sources */,
+				14E973FC2A72303E6E9F8480 /* LiveRoundTripSupport.swift in Sources */,
+				CA79BF8D7F8D1F9AE28D2720 /* PhoneController.swift in Sources */,
+				58A93125CC10791EEADBA975 /* PhoneNotifications.swift in Sources */,
+				9E54002A9E744D10644DACA2 /* PhoneRootView.swift in Sources */,
+				2B0D0FA691A90F52945C8F10 /* PhoneSettingsView.swift in Sources */,
+				4B0D042E123C30F4D98DDA91 /* SyncModel.swift in Sources */,
+				CE03C1BB8BFCBC0ABF677894 /* SyncStore.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D4DDB3E7FD0C66A87D286B08 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A504F185D1BC8E4C9F5EF198 /* CodemonWidget.swift in Sources */,
+				2FCF23FEC138B6136128409E /* LiveRoundTripSupport.swift in Sources */,
+				93693576EBC90847BADD573A /* SyncModel.swift in Sources */,
+				D1FEC3AF5B83B1B3AA71048B /* SyncStore.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		74CA0F60CF98089FC7A28AA7 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = EE891BB37302D35FAE79811F /* CodemonWidget */;
+			targetProxy = D57BD614C01C99EFD38C07DE /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		0237B766A096AA172E0680CF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Apple/Phone.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Apple/Phone.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.lingfei-li.Codemon.Phone";
+				PRODUCT_NAME = Codemon;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		31BF8B64915108FE627E8BFF /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = Apple/Mac.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_KEY_CFBundleIconFile = AppIcon;
+				INFOPLIST_KEY_LSUIElement = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.lingfei-li.Codemon";
+				PRODUCT_NAME = Codemon;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		A77339F03F389104C0F88293 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 2;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = 5672L74FQG;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.2.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) CLOUDKIT_BUILD";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		D28547D742B57D074D5A3641 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Apple/Widget.entitlements;
+				INFOPLIST_FILE = Apple/Widget.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.lingfei-li.Codemon.Phone.Widget";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		E8A9B9F78AE1D87F0F56DA7C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 2;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 5672L74FQG;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.2.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) CLOUDKIT_BUILD";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		EB15CFD5DE6DB6CDFAB7F251 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Apple/Widget.entitlements;
+				INFOPLIST_FILE = Apple/Widget.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.lingfei-li.Codemon.Phone.Widget";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		F2572ECCAF61B8D5243A95F8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Apple/Phone.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Apple/Phone.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.lingfei-li.Codemon.Phone";
+				PRODUCT_NAME = Codemon;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		FEF85F19909C195373E6A631 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = Apple/Mac.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_KEY_CFBundleIconFile = AppIcon;
+				INFOPLIST_KEY_LSUIElement = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.lingfei-li.Codemon";
+				PRODUCT_NAME = Codemon;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		1EBABBC9AA56BC47CED90966 /* Build configuration list for PBXNativeTarget "CodemonWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D28547D742B57D074D5A3641 /* Debug */,
+				EB15CFD5DE6DB6CDFAB7F251 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		8AB642E85AD398D9B78F3F60 /* Build configuration list for PBXNativeTarget "CodemonPhone" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0237B766A096AA172E0680CF /* Debug */,
+				F2572ECCAF61B8D5243A95F8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		992490EDF555809D20137D1A /* Build configuration list for PBXProject "Codemon" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A77339F03F389104C0F88293 /* Debug */,
+				E8A9B9F78AE1D87F0F56DA7C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		BDE2B932E1B4D26163B682A6 /* Build configuration list for PBXNativeTarget "CodemonMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FEF85F19909C195373E6A631 /* Debug */,
+				31BF8B64915108FE627E8BFF /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 44AB5D169BD3C4D6295F93FF /* Project object */;
+}

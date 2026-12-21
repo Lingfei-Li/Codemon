@@ -1,0 +1,75 @@
+name: Codemon
+options:
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+settings:
+  base:
+    DEVELOPMENT_TEAM: 5672L74FQG
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: 0.2.0
+    CURRENT_PROJECT_VERSION: 2
+    GENERATE_INFOPLIST_FILE: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) CLOUDKIT_BUILD"
+targets:
+  CodemonMac:
+    type: application
+    platform: macOS
+    sources:
+      - Sources/Codemon
+      - path: Resources/AppIcon.icns
+        optional: true
+    settings:
+      base:
+        PRODUCT_NAME: Codemon
+        PRODUCT_BUNDLE_IDENTIFIER: com.lingfei-li.Codemon
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        INFOPLIST_KEY_LSUIElement: YES
+        INFOPLIST_KEY_CFBundleIconFile: AppIcon
+        CODE_SIGN_ENTITLEMENTS: Apple/Mac.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+  CodemonPhone:
+    type: application
+    platform: iOS
+    sources:
+      - Phone
+      - Sources/Codemon/Shared
+    dependencies:
+      - target: CodemonWidget
+    settings:
+      base:
+        PRODUCT_NAME: Codemon
+        PRODUCT_BUNDLE_IDENTIFIER: com.lingfei-li.Codemon.Phone
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_ENTITLEMENTS: Apple/Phone.entitlements
+        INFOPLIST_FILE: Apple/Phone.plist
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+  CodemonWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widget
+      - Sources/Codemon/Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lingfei-li.Codemon.Phone.Widget
+        CODE_SIGN_ENTITLEMENTS: Apple/Widget.entitlements
+        INFOPLIST_FILE: Apple/Widget.plist
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+schemes:
+  CodemonMac:
+    build:
+      targets:
+        CodemonMac: all
+  CodemonPhone:
+    build:
+      targets:
+        CodemonPhone: all

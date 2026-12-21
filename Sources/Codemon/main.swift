@@ -15,13 +15,16 @@ extension Session {
   }
 }
 
+@MainActor
 final class Monitor: ObservableObject {
   @Published var usage: SystemUsage?
-  private let sampler = SystemSampler()
+  nonisolated private let scanner = Scanner()
+  nonisolated private let sampler = SystemSampler()
   @Published var snapshot = Snapshot()
   @Published var ledger = Ledger()
   @Published var denied = false
   @Published var updated: Date?
+  @Published var syncStatus: SyncStatus = .off
   private var busy = false
   private var cloudBusy = false
   private var cloudNext = Date.distantPast
@@ -32,21 +35,35 @@ final class Monitor: ObservableObject {
   private var local = Snapshot()
   private var remote: [Session]?
   private var miniStatus = "Connecting…"
-  private let scanner = Scanner()
   private let defaults = UserDefaults.standard
   private let center = UNUserNotificationCenter.current()
   private let inbox = InboxDelivery()
+  private let sync: SyncPublisher
   var changed: (() -> Void)?
 
   init() {
-    defaults.register(defaults: ["newAlerts": true, "reminders": true])
+    defaults.register(defaults: [
+      "newAlerts": true, "reminders": true, SyncPublisher.enabledKey: false,
+    ])
     if let data = defaults.data(forKey: "ledger"),
       let saved = try? JSONDecoder().decode(Ledger.self, from: data)
     {
       ledger = saved
     }
+    sync = SyncPublisher(defaults: defaults)
+    syncStatus = sync.status
+    sync.onStatusChange = { [weak self] status in
+      self?.syncStatus = status
+    }
+    sync.onAcknowledge = { [weak self] ids in
+      self?.applyRemoteAcknowledgments(ids)
+    }
   }
-  func refresh() {
+  func setSyncEnabled(_ enabled: Bool) {
+    sync.setEnabled(enabled)
+  }
+  func refresh(manual: Bool = false) {
+    if manual { sync.requestSync() }
     if !cloudBusy, Date() >= cloudNext {
       cloudBusy = true
       Task { @MainActor in
@@ -124,11 +141,21 @@ final class Monitor: ObservableObject {
     ledger.unread.removeAll { session == nil || $0.session == session }
     save(previous)
   }
+  func applyRemoteAcknowledgments(_ ids: Set<String>) {
+    guard !ids.isEmpty else { return }
+    let previous = ledger.unread
+    ledger.unread.removeAll { ids.contains($0.id) }
+    guard previous.map(\.id) != ledger.unread.map(\.id) else { return }
+    save(previous)
+  }
   private func save(_ previous: [Reply], alerts: [Alert] = []) {
     inbox.update(
       InboxNotification(unread: ledger.unread, sessions: snapshot.sessions, alerts: alerts),
       unreadChanged: previous.map(\.id) != ledger.unread.map(\.id))
     if let data = try? JSONEncoder().encode(ledger) { defaults.set(data, forKey: "ledger") }
+    if updated != nil {
+      sync.update(snapshot: snapshot, ledger: ledger, usage: usage)
+    }
     changed?()
   }
 }
@@ -158,7 +185,16 @@ struct Dashboard: View {
   @ObservedObject var monitor: Monitor
   @AppStorage("newAlerts") var newAlerts = true
   @AppStorage("reminders") var reminders = true
+  @AppStorage(SyncPublisher.enabledKey) var icloudSync = false
   @State var preferences = false
+  private func syncDotColor(_ status: SyncStatus) -> Color {
+    switch status {
+    case .off, .unavailable: return .secondary
+    case .syncing: return .blue
+    case .synced: return .green
+    case .error: return .orange
+    }
+  }
   var body: some View {
     let unread = monitor.ledger.unread
     let active = monitor.snapshot.sessions.filter(\.running)
@@ -172,7 +208,7 @@ struct Dashboard: View {
         Text("Codemon").font(.title3.bold())
         Spacer()
         Button {
-          monitor.refresh()
+          monitor.refresh(manual: true)
         } label: {
           Image(systemName: "arrow.clockwise")
         }.help("Refresh")
@@ -180,14 +216,32 @@ struct Dashboard: View {
           preferences.toggle()
         } label: {
           Image(systemName: preferences ? "xmark.circle.fill" : "gearshape")
-        }.help("Notification settings")
+        }.help("Settings")
       }.buttonStyle(.plain)
       if preferences {
         VStack(alignment: .leading, spacing: 12) {
           Toggle("Notify on new replies", isOn: $newAlerts)
           Toggle("Remind me after 5 minutes unread", isOn: $reminders)
+          Divider()
+          Toggle("Sync via iCloud", isOn: $icloudSync)
+            .disabled(!SyncStore.isLiveCloudKitAvailable && !icloudSync)
+            .onChange(of: icloudSync) { _, enabled in
+              monitor.setSyncEnabled(enabled)
+            }
+          HStack(spacing: 6) {
+            Circle().fill(syncDotColor(monitor.syncStatus)).frame(width: 7, height: 7)
+            switch monitor.syncStatus {
+            case .synced(let date):
+              Text("iCloud: Synced ·")
+              Text(date, style: .time)
+            case .off where !SyncStore.isLiveCloudKitAvailable:
+              Text("iCloud: Off (signed build required)")
+            default:
+              Text("iCloud: \(monitor.syncStatus.label)")
+            }
+          }.font(.caption).foregroundStyle(.secondary)
           Text(
-            "Codex syncs read receipts. Clear Claude Code and Antigravity replies here. Clearing a reply only affects Codemon."
+            "Codex syncs read receipts. Clear Claude Code and Antigravity replies here. Clearing a reply only affects Codemon. iCloud sync shares only session titles, counts, and system metrics via your private iCloud account."
           ).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }.toggleStyle(.switch).controlSize(.small).frame(maxWidth: .infinity, alignment: .leading)
       } else {
@@ -287,6 +341,7 @@ struct Dashboard: View {
   }
 }
 
+@MainActor
 final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
   let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   let popover = NSPopover()
@@ -313,9 +368,13 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
     }
     let center = UNUserNotificationCenter.current()
     center.delegate = self
-    center.requestAuthorization(options: [.alert, .sound]) { _, _ in self.monitor.permission() }
+    center.requestAuthorization(options: [.alert, .sound]) { _, _ in
+      Task { @MainActor in self.monitor.permission() }
+    }
     monitor.refresh()
-    let timer = Timer(timeInterval: 5, repeats: true) { [weak self] _ in self?.monitor.refresh() }
+    let timer = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
+      Task { @MainActor in self?.monitor.refresh() }
+    }
     timer.tolerance = 0.5
     RunLoop.main.add(timer, forMode: .common)
   }
@@ -329,7 +388,7 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
     NSApp.activate(ignoringOtherApps: true)
     popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
   }
-  func userNotificationCenter(
+  nonisolated func userNotificationCenter(
     _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
     withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
   ) {
@@ -337,11 +396,11 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
       notification.request.content.interruptionLevel == .passive
         ? [.list] : [.banner, .sound, .list])
   }
-  func userNotificationCenter(
+  nonisolated func userNotificationCenter(
     _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
-    DispatchQueue.main.async {
+    Task { @MainActor in
       self.show()
       completionHandler()
     }
@@ -356,6 +415,21 @@ if CommandLine.arguments.contains("--notification-count") {
     exit(0)
   }
   dispatchMain()
+} else if let idx = CommandLine.arguments.firstIndex(of: "--export-dashboard") {
+  guard idx + 1 < CommandLine.arguments.count else {
+    fputs("Usage: Codemon --export-dashboard PATH\n", stderr)
+    exit(2)
+  }
+  let path = CommandLine.arguments[idx + 1]
+  do {
+    let state = try DashboardExporter.exportCurrentLocal(to: path)
+    let count = state.devices.values.first?.activities.count ?? 0
+    print("Exported dashboard snapshot (\(count) activities) to \(path)")
+    exit(0)
+  } catch {
+    fputs("Export failed: \(error.localizedDescription)\n", stderr)
+    exit(1)
+  }
 } else if CommandLine.arguments.contains("--diagnose") {
   let done = DispatchSemaphore(value: 0)
   Task.detached {
@@ -392,8 +466,10 @@ if CommandLine.arguments.contains("--notification-count") {
     )
   }
 } else {
-  let app = NSApplication.shared
-  let delegate = Delegate()
-  app.delegate = delegate
-  app.run()
+  MainActor.assumeIsolated {
+    let app = NSApplication.shared
+    let delegate = Delegate()
+    app.delegate = delegate
+    app.run()
+  }
 }

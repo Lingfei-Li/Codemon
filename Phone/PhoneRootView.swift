@@ -1,0 +1,684 @@
+import SwiftUI
+import UIKit
+
+struct PhoneRootView: View {
+  @ObservedObject var controller: PhoneController
+  @State private var showingSettings = false
+
+  var body: some View {
+    NavigationStack {
+      ZStack {
+        Color(uiColor: .systemGroupedBackground)
+          .ignoresSafeArea()
+
+        if let report = controller.selectedReport {
+          dashboardScrollView(report: report)
+        } else {
+          statusScrollView
+        }
+      }
+      .navigationTitle("Codemon")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .principal) {
+          HStack(spacing: 6) {
+            Image(systemName: "waveform.path.ecg")
+              .font(.subheadline.weight(.bold))
+              .foregroundStyle(ShellPalette.teal)
+              .accessibilityHidden(true)
+            Text("Codemon")
+              .font(.headline)
+              .foregroundStyle(Color(uiColor: .label))
+          }
+          .accessibilityElement(children: .combine)
+          .accessibilityAddTraits(.isHeader)
+        }
+
+        ToolbarItemGroup(placement: .topBarTrailing) {
+          Button {
+            Task { await controller.refresh(reason: .manual) }
+          } label: {
+            if controller.isRefreshing {
+              ProgressView()
+                .controlSize(.small)
+            } else {
+              Image(systemName: "arrow.clockwise")
+            }
+          }
+          .disabled(controller.isRefreshing)
+          .accessibilityLabel("Refresh")
+          .accessibilityIdentifier("phone.refreshButton")
+
+          Button {
+            showingSettings = true
+          } label: {
+            Image(systemName: "gearshape")
+          }
+          .accessibilityLabel("Settings and notifications")
+          .accessibilityIdentifier("phone.settingsButton")
+        }
+      }
+      .sheet(isPresented: $showingSettings) {
+        PhoneSettingsView(controller: controller)
+      }
+    }
+    .tint(ShellPalette.teal)
+  }
+
+  // MARK: - Dashboard Content
+
+  private func dashboardScrollView(report: MacReport) -> some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 14) {
+        if controller.isFixtureMode {
+          FixtureModeBanner()
+        }
+
+        if let writeError = controller.writeError {
+          InlineAlertBanner(
+            systemImage: "exclamationmark.triangle.fill",
+            text: writeError,
+            tint: ShellPalette.orange,
+            ink: ShellPalette.orangeInk,
+            fill: ShellPalette.orangeTint,
+            actionTitle: "Dismiss",
+            action: { controller.dismissWriteError() }
+          )
+          .accessibilityIdentifier("phone.writeErrorBanner")
+        }
+
+        if let issue = controller.syncIssue {
+          InlineAlertBanner(
+            systemImage: issue.systemImage,
+            text: issue.compactBannerText,
+            tint: ShellPalette.orange,
+            ink: ShellPalette.orangeInk,
+            fill: ShellPalette.orangeTint,
+            actionTitle: "Retry",
+            action: {
+              Task { await controller.refresh(reason: .manual) }
+            }
+          )
+          .accessibilityIdentifier("phone.syncIssueBanner")
+        }
+
+        if controller.sortedDevices.count > 1 {
+          DevicePickerStrip(
+            devices: controller.sortedDevices,
+            selectedID: report.id,
+            onSelect: { controller.selectDevice($0) }
+          )
+        }
+
+        DeviceHeaderCard(
+          report: report,
+          devices: controller.sortedDevices,
+          isRefreshing: controller.isRefreshing,
+          onSelectDevice: { controller.selectDevice($0) }
+        )
+
+        PhoneDashboard(report: report) { ids in
+          controller.markRead(deviceID: report.id, ids: ids)
+        }
+      }
+      .padding(.horizontal, 16)
+      .padding(.vertical, 12)
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .refreshable {
+      await controller.refresh(reason: .manual)
+    }
+    .accessibilityIdentifier("phone.dashboardScrollView")
+  }
+
+  // MARK: - Empty / Account / Offline States
+
+  private var statusScrollView: some View {
+    GeometryReader { proxy in
+      ScrollView {
+        VStack(spacing: 14) {
+          if controller.isFixtureMode {
+            FixtureModeBanner()
+              .padding(.horizontal, 16)
+              .padding(.top, 12)
+          }
+
+          Spacer(minLength: 24)
+          emptyOrStatusContent
+            .padding(.horizontal, 20)
+          Spacer(minLength: 40)
+        }
+        .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+      }
+      .refreshable {
+        await controller.refresh(reason: .manual)
+      }
+    }
+  }
+
+  @ViewBuilder
+  private var emptyOrStatusContent: some View {
+    if controller.isLoading && controller.syncIssue == nil {
+      VStack(spacing: 12) {
+        ProgressView()
+          .controlSize(.large)
+        Text(controller.isFixtureMode ? "Loading fixture…" : "Checking iCloud…")
+          .font(.subheadline.weight(.medium))
+          .foregroundStyle(Color(uiColor: .secondaryLabel))
+      }
+      .accessibilityIdentifier("phone.loadingState")
+    } else if !controller.isFixtureMode && controller.accountStatus != .available
+      && controller.accountStatus != .checking
+    {
+      accountUnavailableView
+    } else if let issue = controller.syncIssue {
+      ContentUnavailableView {
+        Label(issue.title, systemImage: issue.systemImage)
+      } description: {
+        Text(issue.message)
+      } actions: {
+        Button("Try Again") {
+          Task { await controller.refresh(reason: .manual) }
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(controller.isRefreshing)
+      }
+      .accessibilityIdentifier("phone.syncIssueState")
+    } else {
+      ContentUnavailableView {
+        Label("No Macs Synced Yet", systemImage: "laptopcomputer.and.iphone")
+      } description: {
+        Text(
+          controller.isFixtureMode
+            ? "The fixture file has no Mac reports. Add a device report to Documents/dashboard.json and pull to refresh."
+            : "Open Codemon on a Mac signed in to the same iCloud account. Sessions, unread replies, and system usage will appear here."
+        )
+      } actions: {
+        Button("Refresh") {
+          Task { await controller.refresh(reason: .manual) }
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(controller.isRefreshing)
+      }
+      .accessibilityIdentifier("phone.emptyState")
+    }
+  }
+
+  private var accountUnavailableView: some View {
+    let info = accountStatusCopy(controller.accountStatus)
+    return ContentUnavailableView {
+      Label(info.title, systemImage: info.symbol)
+    } description: {
+      Text(info.description)
+    } actions: {
+      Button("Retry") {
+        Task { await controller.refresh(reason: .manual) }
+      }
+      .buttonStyle(.borderedProminent)
+      .disabled(controller.isRefreshing)
+    }
+    .accessibilityIdentifier("phone.accountUnavailableState")
+  }
+
+  private func accountStatusCopy(_ status: CloudAccountState) -> (
+    title: String, symbol: String, description: String
+  ) {
+    switch status {
+    case .noAccount:
+      return (
+        "Sign in to iCloud",
+        "icloud.slash",
+        "Codemon reads your private iCloud database to sync Mac status. Sign in to iCloud in Settings using the same Apple Account as your Mac."
+      )
+    case .restricted:
+      return (
+        "iCloud Restricted",
+        "lock.icloud",
+        "iCloud access is restricted on this iPhone by Screen Time or device management."
+      )
+    case .temporarilyUnavailable:
+      return (
+        "iCloud Temporarily Unavailable",
+        "exclamationmark.icloud",
+        "Apple iCloud is temporarily unavailable on this device. Pull to refresh in a moment."
+      )
+    case .couldNotDetermine:
+      return (
+        "iCloud Status Unavailable",
+        "exclamationmark.icloud",
+        "Codemon couldn't verify your iCloud account status. Check your connection and try again."
+      )
+    case .available, .checking, .fixture:
+      return ("Checking iCloud", "icloud", "Connecting to iCloud…")
+    }
+  }
+}
+
+// MARK: - Device Chooser & Header
+
+private struct DevicePickerStrip: View {
+  let devices: [MacReport]
+  let selectedID: String
+  let onSelect: (String) -> Void
+
+  var body: some View {
+    TimelineView(.periodic(from: .now, by: 15)) { context in
+      ScrollView(.horizontal, showsIndicators: false) {
+        HStack(spacing: 8) {
+          ForEach(devices) { device in
+            let isSelected = device.id == selectedID
+            let isStale = context.date.timeIntervalSince(device.updated) > 180
+            Button {
+              onSelect(device.id)
+            } label: {
+              HStack(spacing: 6) {
+                Image(systemName: DeviceIcon.symbol(for: device.name))
+                  .font(.caption.weight(.semibold))
+                  .accessibilityHidden(true)
+
+                Text(device.name)
+                  .font(.subheadline.weight(.semibold))
+                  .lineLimit(1)
+
+                if device.unread > 0 {
+                  Text("\(device.unread)")
+                    .font(.caption2.weight(.bold))
+                    .monospacedDigit()
+                    .foregroundStyle(isSelected ? ShellPalette.tealInk : ShellPalette.orangeInk)
+                    .padding(.horizontal, 5.5)
+                    .padding(.vertical, 1.5)
+                    .background(
+                      isSelected ? Color.white.opacity(0.92) : ShellPalette.orangeTint,
+                      in: Capsule()
+                    )
+                } else if isStale {
+                  Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.caption2)
+                    .foregroundStyle(isSelected ? Color.white.opacity(0.9) : ShellPalette.orange)
+                    .accessibilityLabel("Stale")
+                }
+              }
+              .foregroundStyle(isSelected ? Color.white : Color(uiColor: .label))
+              .padding(.horizontal, 12)
+              .padding(.vertical, 8)
+              .background(
+                isSelected ? ShellPalette.teal : Color(uiColor: .secondarySystemGroupedBackground),
+                in: Capsule()
+              )
+              .overlay(
+                Capsule()
+                  .strokeBorder(
+                    isSelected ? Color.clear : ShellPalette.cardBorder,
+                    lineWidth: 0.75
+                  )
+              )
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            .accessibilityIdentifier("phone.deviceChip.\(device.id)")
+          }
+        }
+        .padding(.vertical, 1)
+      }
+      .accessibilityIdentifier("phone.deviceChooser")
+    }
+  }
+}
+
+private struct DeviceHeaderCard: View {
+  let report: MacReport
+  let devices: [MacReport]
+  let isRefreshing: Bool
+  let onSelectDevice: (String) -> Void
+
+  var body: some View {
+    TimelineView(.periodic(from: .now, by: 15)) { context in
+      let isStale = context.date.timeIntervalSince(report.updated) > 180
+
+      VStack(alignment: .leading, spacing: 10) {
+        HStack(alignment: .center, spacing: 10) {
+          Image(systemName: DeviceIcon.symbol(for: report.name))
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(isStale ? ShellPalette.orangeInk : ShellPalette.tealInk)
+            .frame(width: 32, height: 32)
+            .background(
+              isStale ? ShellPalette.orangeTint : ShellPalette.tealTint,
+              in: RoundedRectangle(cornerRadius: 9, style: .continuous)
+            )
+            .accessibilityHidden(true)
+
+          VStack(alignment: .leading, spacing: 2) {
+            if devices.count > 1 {
+              Menu {
+                ForEach(devices) { device in
+                  Button {
+                    onSelectDevice(device.id)
+                  } label: {
+                    let deviceStale = context.date.timeIntervalSince(device.updated) > 180
+                    let detail =
+                      "\(device.running) running · \(device.unread) unread"
+                      + (deviceStale ? " · Stale" : "")
+                    Label {
+                      Text(device.name)
+                      Text(detail)
+                    } icon: {
+                      Image(systemName: device.id == report.id ? "checkmark" : DeviceIcon.symbol(for: device.name))
+                    }
+                  }
+                }
+              } label: {
+                HStack(spacing: 4) {
+                  Text(report.name)
+                    .font(.headline)
+                    .foregroundStyle(Color(uiColor: .label))
+                    .lineLimit(1)
+                  Image(systemName: "chevron.up.chevron.down")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Color(uiColor: .secondaryLabel))
+                }
+              }
+              .accessibilityLabel("Switch Mac, currently \(report.name)")
+              .accessibilityIdentifier("phone.deviceMenu")
+            } else {
+              Text(report.name)
+                .font(.headline)
+                .foregroundStyle(Color(uiColor: .label))
+                .lineLimit(1)
+                .accessibilityIdentifier("phone.deviceName")
+            }
+
+            HStack(spacing: 5) {
+              Text(FreshnessFormatter.summary(updated: report.updated, now: context.date))
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(isStale ? ShellPalette.orangeInk : Color(uiColor: .secondaryLabel))
+                .lineLimit(1)
+            }
+            .accessibilityIdentifier("phone.freshnessLabel")
+          }
+
+          Spacer(minLength: 8)
+
+          statusPill(isStale: isStale)
+        }
+
+        if isStale {
+          HStack(spacing: 7) {
+            Image(systemName: "clock.badge.exclamationmark")
+              .font(.caption.weight(.semibold))
+              .foregroundStyle(ShellPalette.orangeInk)
+              .accessibilityHidden(true)
+            Text(
+              "Last update was over 3 minutes ago. Check that Codemon is running on \(report.name)."
+            )
+            .font(.caption)
+            .foregroundStyle(ShellPalette.orangeInk)
+            .fixedSize(horizontal: false, vertical: true)
+          }
+          .padding(.horizontal, 10)
+          .padding(.vertical, 8)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .background(ShellPalette.orangeTint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+          .accessibilityIdentifier("phone.staleBanner")
+        }
+      }
+      .padding(.horizontal, 14)
+      .padding(.vertical, 12)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(
+        Color(uiColor: .secondarySystemGroupedBackground),
+        in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+      )
+      .overlay(
+        RoundedRectangle(cornerRadius: 16, style: .continuous)
+          .strokeBorder(
+            isStale ? ShellPalette.orange.opacity(0.32) : ShellPalette.cardBorder,
+            lineWidth: isStale ? 1 : 0.75
+          )
+      )
+      .accessibilityIdentifier("phone.deviceHeader")
+    }
+  }
+
+  @ViewBuilder
+  private func statusPill(isStale: Bool) -> some View {
+    if isRefreshing {
+      HStack(spacing: 5) {
+        ProgressView()
+          .controlSize(.mini)
+        Text("Refreshing")
+          .font(.caption.weight(.semibold))
+      }
+      .foregroundStyle(ShellPalette.tealInk)
+      .padding(.horizontal, 9)
+      .padding(.vertical, 4)
+      .background(ShellPalette.tealTint, in: Capsule())
+      .accessibilityIdentifier("phone.refreshingBadge")
+    } else if isStale {
+      HStack(spacing: 4) {
+        Image(systemName: "exclamationmark.triangle.fill")
+          .font(.caption2.weight(.bold))
+          .accessibilityHidden(true)
+        Text("Stale")
+          .font(.caption.weight(.semibold))
+      }
+      .foregroundStyle(ShellPalette.orangeInk)
+      .padding(.horizontal, 9)
+      .padding(.vertical, 4)
+      .background(ShellPalette.orangeTint, in: Capsule())
+      .accessibilityIdentifier("phone.staleBadge")
+    } else {
+      HStack(spacing: 5) {
+        Circle()
+          .fill(ShellPalette.teal)
+          .frame(width: 6, height: 6)
+          .accessibilityHidden(true)
+        Text("Live")
+          .font(.caption.weight(.semibold))
+      }
+      .foregroundStyle(ShellPalette.tealInk)
+      .padding(.horizontal, 9)
+      .padding(.vertical, 4)
+      .background(ShellPalette.tealTint, in: Capsule())
+      .accessibilityIdentifier("phone.liveBadge")
+    }
+  }
+}
+
+// MARK: - Banners & Helpers
+
+private struct FixtureModeBanner: View {
+  var body: some View {
+    HStack(spacing: 10) {
+      Image(systemName: "doc.badge.gearshape.fill")
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(ShellPalette.indigoInk)
+        .frame(width: 28, height: 28)
+        .background(ShellPalette.indigoTint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .accessibilityHidden(true)
+
+      VStack(alignment: .leading, spacing: 2) {
+        Text("Fixture Mode")
+          .font(.caption.weight(.bold))
+          .foregroundStyle(ShellPalette.indigoInk)
+        Text("Using local Documents/dashboard.json · iCloud & notifications skipped")
+          .font(.caption2)
+          .foregroundStyle(Color(uiColor: .secondaryLabel))
+          .fixedSize(horizontal: false, vertical: true)
+      }
+
+      Spacer(minLength: 0)
+    }
+    .padding(.horizontal, 12)
+    .padding(.vertical, 10)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(
+      Color(uiColor: .secondarySystemGroupedBackground),
+      in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+    )
+    .overlay(
+      RoundedRectangle(cornerRadius: 14, style: .continuous)
+        .strokeBorder(ShellPalette.indigo.opacity(0.32), lineWidth: 1)
+    )
+    .accessibilityElement(children: .combine)
+    .accessibilityIdentifier("phone.fixtureBanner")
+  }
+}
+
+private struct InlineAlertBanner: View {
+  let systemImage: String
+  let text: String
+  let tint: Color
+  let ink: Color
+  let fill: Color
+  let actionTitle: String
+  let action: () -> Void
+
+  var body: some View {
+    HStack(spacing: 10) {
+      Image(systemName: systemImage)
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(ink)
+        .accessibilityHidden(true)
+
+      Text(text)
+        .font(.caption.weight(.medium))
+        .foregroundStyle(ink)
+        .fixedSize(horizontal: false, vertical: true)
+
+      Spacer(minLength: 4)
+
+      Button(actionTitle, action: action)
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(ink)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 4)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
+        .buttonStyle(.plain)
+    }
+    .padding(.horizontal, 12)
+    .padding(.vertical, 10)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(fill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    .overlay(
+      RoundedRectangle(cornerRadius: 14, style: .continuous)
+        .strokeBorder(tint.opacity(0.28), lineWidth: 0.75)
+    )
+  }
+}
+
+enum DeviceIcon {
+  static func symbol(for name: String) -> String {
+    let lower = name.lowercased()
+    if lower.contains("mini") { return "macmini.fill" }
+    if lower.contains("studio") { return "macstudio.fill" }
+    if lower.contains("imac") { return "desktopcomputer" }
+    if lower.contains("mac pro") { return "macpro.gen3.fill" }
+    return "laptopcomputer"
+  }
+}
+
+enum FreshnessFormatter {
+  static func summary(updated: Date, now: Date) -> String {
+    let elapsed = max(0, now.timeIntervalSince(updated))
+    let clock = updated.formatted(date: .omitted, time: .shortened)
+    if elapsed < 15 {
+      return "Updated just now · \(clock)"
+    }
+    if elapsed < 60 {
+      return "Updated \(Int(elapsed))s ago · \(clock)"
+    }
+    if elapsed < 3_600 {
+      let mins = Int(elapsed / 60)
+      return "Updated \(mins)m ago · \(clock)"
+    }
+    if elapsed < 86_400 {
+      let hours = Int(elapsed / 3_600)
+      return "Updated \(hours)h ago · \(clock)"
+    }
+    let dateStamp = updated.formatted(.dateTime.month(.abbreviated).day().hour().minute())
+    return "Updated \(dateStamp)"
+  }
+}
+
+enum ShellPalette {
+  static let teal = Color(
+    uiColor: UIColor { traits in
+      traits.userInterfaceStyle == .dark
+        ? UIColor(red: 0.22, green: 0.78, blue: 0.85, alpha: 1)
+        : UIColor(red: 0.05, green: 0.58, blue: 0.65, alpha: 1)
+    }
+  )
+
+  static let tealInk = Color(
+    uiColor: UIColor { traits in
+      traits.userInterfaceStyle == .dark
+        ? UIColor(red: 0.35, green: 0.85, blue: 0.90, alpha: 1)
+        : UIColor(red: 0.00, green: 0.45, blue: 0.52, alpha: 1)
+    }
+  )
+
+  static let tealTint = Color(
+    uiColor: UIColor { traits in
+      traits.userInterfaceStyle == .dark
+        ? UIColor(red: 0.22, green: 0.78, blue: 0.85, alpha: 0.18)
+        : UIColor(red: 0.05, green: 0.58, blue: 0.65, alpha: 0.12)
+    }
+  )
+
+  static let orange = Color(
+    uiColor: UIColor { traits in
+      traits.userInterfaceStyle == .dark
+        ? UIColor(red: 1.00, green: 0.62, blue: 0.16, alpha: 1)
+        : UIColor(red: 0.92, green: 0.45, blue: 0.05, alpha: 1)
+    }
+  )
+
+  static let orangeInk = Color(
+    uiColor: UIColor { traits in
+      traits.userInterfaceStyle == .dark
+        ? UIColor(red: 1.00, green: 0.68, blue: 0.26, alpha: 1)
+        : UIColor(red: 0.74, green: 0.33, blue: 0.00, alpha: 1)
+    }
+  )
+
+  static let orangeTint = Color(
+    uiColor: UIColor { traits in
+      traits.userInterfaceStyle == .dark
+        ? UIColor(red: 1.00, green: 0.62, blue: 0.16, alpha: 0.20)
+        : UIColor(red: 0.92, green: 0.45, blue: 0.05, alpha: 0.13)
+    }
+  )
+
+  static let indigo = Color(
+    uiColor: UIColor { traits in
+      traits.userInterfaceStyle == .dark
+        ? UIColor(red: 0.56, green: 0.58, blue: 0.98, alpha: 1)
+        : UIColor(red: 0.32, green: 0.34, blue: 0.80, alpha: 1)
+    }
+  )
+
+  static let indigoInk = Color(
+    uiColor: UIColor { traits in
+      traits.userInterfaceStyle == .dark
+        ? UIColor(red: 0.68, green: 0.70, blue: 1.00, alpha: 1)
+        : UIColor(red: 0.24, green: 0.26, blue: 0.68, alpha: 1)
+    }
+  )
+
+  static let indigoTint = Color(
+    uiColor: UIColor { traits in
+      traits.userInterfaceStyle == .dark
+        ? UIColor(red: 0.56, green: 0.58, blue: 0.98, alpha: 0.20)
+        : UIColor(red: 0.32, green: 0.34, blue: 0.80, alpha: 0.12)
+    }
+  )
+
+  static let cardBorder = Color(
+    uiColor: UIColor { traits in
+      traits.userInterfaceStyle == .dark
+        ? UIColor.white.withAlphaComponent(0.08)
+        : UIColor.black.withAlphaComponent(0.05)
+    }
+  )
+}
