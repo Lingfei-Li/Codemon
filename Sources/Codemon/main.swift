@@ -2,6 +2,19 @@ import AppKit
 import SwiftUI
 import UserNotifications
 
+extension Session {
+  func notification(reminder: Bool) -> UNMutableNotificationContent {
+    let content = UNMutableNotificationContent()
+    let agent = provider == .claude ? "Claude Code" : provider.rawValue
+    content.title = agent + (reminder ? " · Unread for 5 min" : " · New reply")
+    let name = title.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+    content.body = name.isEmpty ? "Session " + key.prefix(8) : name
+    content.sound = .default
+    content.threadIdentifier = id
+    return content
+  }
+}
+
 final class Monitor: ObservableObject {
   @Published var snapshot = Snapshot()
   @Published var ledger = Ledger()
@@ -38,14 +51,7 @@ final class Monitor: ObservableObject {
           guard let row = value.sessions.first(where: { $0.id == alert.reply.session }) else {
             continue
           }
-          let content = UNMutableNotificationContent()
-          content.title =
-            row.provider.rawValue + (alert.reminder ? " · Still unread" : " · New reply")
-          content.body =
-            alert.reminder
-            ? "A reply has been unread for 5 minutes." : "A reply is ready in Codemon."
-          content.sound = .default
-          content.threadIdentifier = row.id
+          let content = row.notification(reminder: alert.reminder)
           self.center.add(
             UNNotificationRequest(identifier: alert.reply.id, content: content, trigger: nil)
           ) { error in

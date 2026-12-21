@@ -61,8 +61,35 @@ final class MonitorTests: XCTestCase {
     let scanner = Codemon.Scanner(home: root)
     XCTAssertEqual(try scanner.claude().first?.running, true)
     let reply = #"{"type":"assistant","uuid":"reply","message":{"stop_reason":"end_turn"}}"#
-    try (input + reply).write(to: file, atomically: true, encoding: .utf8)
+    let titles = """
+      {"type":"ai-title","aiTitle":"First title"}
+      {"type":"custom-title","customTitle":"My session"}
+      {"type":"ai-title","aiTitle":"Later title"}
+      """
+    try (titles + "\n" + input + reply).write(to: file, atomically: true, encoding: .utf8)
+    XCTAssertEqual(try scanner.claude().first?.title, "My session")
     XCTAssertEqual(try scanner.claude().first?.markers, ["reply"])
     XCTAssertEqual(try scanner.claude().first?.running, false)
+  }
+
+  func testBannersIdentifyAgentAndSession() {
+    for (provider, agent) in [
+      (Provider.codex, "Codex"), (.gravity, "Antigravity"), (.claude, "Claude Code"),
+    ] {
+      let session = Session(
+        provider: provider, key: "123456789", title: "  Fix\n layout ", running: false, markers: [])
+      for reminder in [true, false] {
+        let banner = session.notification(reminder: reminder)
+        XCTAssertEqual(banner.title, agent + (reminder ? " · Unread for 5 min" : " · New reply"))
+        XCTAssertEqual(banner.body, "Fix layout")
+        XCTAssertEqual(banner.threadIdentifier, session.id)
+      }
+    }
+  }
+
+  func testUntitledBanner() {
+    let session = Session(
+      provider: .codex, key: "123456789", title: " ", running: false, markers: [])
+    XCTAssertEqual(session.notification(reminder: true).body, "Session 12345678")
   }
 }

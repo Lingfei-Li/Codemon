@@ -72,7 +72,7 @@ final class Scanner {
       { $0[0] })
     let rows = try state.rows(
       """
-      SELECT id,rollout_path,substr(coalesce(nullif(name,''),title),1,90),first_unread_turn,last_published_turn
+      SELECT id,rollout_path,coalesce(nullif(trim(name),''),nullif(title,first_user_message)),first_unread_turn,last_published_turn
       FROM threads LEFT JOIN thread_read_receipts ON thread_id=id
       WHERE archived=0 AND source NOT LIKE '%subagent%' AND agent_role IS NULL
       """)
@@ -144,24 +144,32 @@ final class Scanner {
         let data = try handle.readToEnd() ?? Data()
         var busy = false
         var marker = ""
-        var title = ""
+        var generatedTitle: String?
+        var customTitle: String?
         for line in data.split(separator: 10).reversed() {
           guard let item = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any],
             let type = item["type"] as? String
           else { continue }
-          if type == "ai-title" { title = item["aiTitle"] as? String ?? title }
+          // Titles can precede the latest reply. Read newest first and prefer manual renames.
+          if type == "ai-title", generatedTitle == nil {
+            generatedTitle = item["aiTitle"] as? String
+          }
+          if type == "custom-title", customTitle == nil {
+            customTitle = item["customTitle"] as? String
+          }
+          guard marker.isEmpty else { continue }
           let message = item["message"] as? [String: Any]
           if type == "assistant", let reason = message?["stop_reason"] as? String,
             ["end_turn", "stop_sequence", "max_tokens"].contains(reason)
           {
             marker = item["uuid"] as? String ?? item["timestamp"] as? String ?? ""
-            break
+            continue
           }
           if type == "user" || type == "assistant" { busy = true }
         }
         let session = Session(
           provider: .claude, key: id,
-          title: title.isEmpty ? "Claude Code · " + String(id.prefix(8)) : title,
+          title: customTitle ?? generatedTitle ?? "",
           running: busy && modified.timeIntervalSinceNow > -1800,
           markers: marker.isEmpty ? [] : [marker])
         transcripts[file] = (modified, session)
