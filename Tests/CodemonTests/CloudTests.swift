@@ -66,14 +66,4 @@ final class CloudTests: XCTestCase {
     let bytes = Wire.text(1, "hello")
     XCTAssertEqual(try Wire.response(Wire.frame(bytes)).string(1), "hello")
   }
-
-  func testAlwaysVisiblePressure() {
-    let parts = MemoryBreakdown(app: 40, wired: 20, compressed: 8, total: 100)
-    var memory = UsageReading("RAM", fraction: 0.68)
-    memory.breakdown = parts
-    let usage = SystemUsage(
-      cpu: UsageReading("CPU", fraction: 0.5), memory: memory,
-      disk: UsageReading("SSD", fraction: 0.89))
-    XCTAssertEqual(usage.menuSuffix, "  Pressure 28%  SSD 89%")
-  }
 }

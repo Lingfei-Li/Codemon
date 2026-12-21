@@ -6,7 +6,6 @@ struct UsageReading {
   let label: String
   let fraction: Double?
   let detail: String
-  var breakdown: MemoryBreakdown?
 
   init(_ label: String, fraction: Double?, detail: String = "") {
     self.label = label
@@ -22,11 +21,11 @@ struct UsageReading {
     self.init(label, fraction: total > 0 ? Double(used) / Double(total) : nil, detail: detail)
   }
 
-  var high: Bool { (fraction ?? 0) > 0.8 }
+  var high: Bool { (fraction ?? 0) > 0.9 }
   var percent: String {
     guard let fraction else { return "—" }
     let rounded = Int((fraction * 100).rounded())
-    return high && rounded == 80 ? ">80%" : "\(rounded)%"
+    return high && rounded == 90 ? ">90%" : "\(rounded)%"
   }
 }
 
@@ -36,8 +35,7 @@ struct SystemUsage {
   let disk: UsageReading
   var readings: [UsageReading] { [cpu, memory, disk] }
   var menuSuffix: String {
-    let pressure = memory.breakdown.map { "Pressure \($0.pressure)%" } ?? "Pressure —"
-    return "  " + pressure + (warnings.isEmpty ? "" : "  " + warnings)
+    warnings.isEmpty ? "" : "  " + warnings
   }
   var warnings: String {
     readings.filter(\.high).map { "\($0.label) \($0.percent)" }.joined(separator: "  ")
@@ -54,20 +52,6 @@ struct CPUTicks {
       + Double(nice &- previous.nice)
     let total = busy + Double(idle &- previous.idle)
     return total > 0 ? busy / total : nil
-  }
-}
-
-struct MemoryBreakdown {
-  let app, wired, compressed, total: UInt64
-  var used: UInt64 { min(total, app + wired + compressed) }
-  var pressure: Int {
-    total == 0 ? 0 : Int((100 * Double(wired + compressed) / Double(total)).rounded())
-  }
-  var summary: String {
-    let gib = 1_073_741_824.0
-    return String(
-      format: "App %.1f · Wired %.1f · Compressed %.1f · Free %.1f GiB",
-      Double(app) / gib, Double(wired) / gib, Double(compressed) / gib, Double(total - used) / gib)
   }
 }
 
@@ -130,13 +114,9 @@ final class SystemSampler {
     guard status == KERN_SUCCESS else { return UsageReading("RAM", fraction: nil) }
     let page = UInt64(getpagesize())
     let appPages = max(info.internal_page_count, info.purgeable_count) - info.purgeable_count
-    let parts = MemoryBreakdown(
-      app: UInt64(appPages) * page, wired: UInt64(info.wire_count) * page,
-      compressed: UInt64(info.compressor_page_count) * page,
-      total: ProcessInfo.processInfo.physicalMemory)
-    var reading = UsageReading("RAM", used: parts.used, total: parts.total)
-    reading.breakdown = parts
-    return reading
+    let usedPages = UInt64(appPages) + UInt64(info.wire_count) + UInt64(info.compressor_page_count)
+    let total = ProcessInfo.processInfo.physicalMemory
+    return UsageReading("RAM", used: min(total, usedPages * page), total: total)
   }
 
   private static func disk() -> UsageReading {
@@ -170,23 +150,14 @@ struct UsagePanel: View {
       ForEach(usage.readings, id: \.label) { reading in
         HStack(spacing: 9) {
           Text(reading.label).fontWeight(.medium).frame(width: 34, alignment: .leading)
-          if let parts = reading.breakdown {
-            Text("Pressure \(parts.pressure)%").help("Estimated from wired and compressed memory")
-            Spacer(minLength: 0)
-          } else {
-            ProgressView(value: reading.fraction ?? 0).progressViewStyle(.linear)
-              .tint(reading.high ? .orange : .teal)
-              .accessibilityLabel(reading.label)
-          }
+          ProgressView(value: reading.fraction ?? 0).progressViewStyle(.linear)
+            .tint(reading.high ? .orange : .teal)
+            .accessibilityLabel(reading.label)
           Text(reading.percent).fontWeight(.semibold)
             .foregroundStyle(reading.high ? Color.orange : .primary)
             .frame(width: 45, alignment: .trailing)
           Text(reading.detail).foregroundStyle(.secondary)
             .frame(width: 112, alignment: .trailing)
-        }
-        if let parts = reading.breakdown {
-          Text(parts.summary).font(.caption2).foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
       }
     }.font(.caption).monospacedDigit().lineLimit(1).minimumScaleFactor(0.85)

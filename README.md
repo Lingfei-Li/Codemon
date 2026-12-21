@@ -6,9 +6,9 @@ A native macOS 14+ menu-bar monitor for local AI coding sessions and Codex sessi
 
 The panel shows CPU utilization across all cores since the previous sample, estimated physical RAM in use (non-purgeable internal pages, wired memory and compressed storage), and startup SSD usage (Data volume allocations less reclaimable space, divided by total APFS capacity). CPU needs two samples and may briefly show a dash at launch. RAM uses GiB and disk capacity uses decimal GB.
 
-The menu bar always shows estimated memory pressure. The RAM row pairs it with the percentage used and used/total GiB. Estimated memory pressure is wired plus compressed memory as a share of total RAM. This approximation can differ from iStat. RAM usage includes app memory as well. The SSD estimate subtracts the difference between available capacity for important usage and physically free space.
+The RAM row shows a usage bar, percentage used and used/total GiB. The SSD estimate subtracts the difference between available capacity for important usage and physically free space.
 
-Each CPU, RAM usage or SSD reading strictly above 80% appears beside the session counts in the menu bar. Each clears independently at 80% or below. These warnings are visual only.
+Each CPU, RAM usage or SSD reading strictly above 90% appears beside the session counts in the menu bar. Each clears independently at 90% or below. These warnings are visual only.
 
 ## Build and run
 

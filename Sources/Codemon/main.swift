@@ -374,7 +374,6 @@ if CommandLine.arguments.contains("--diagnose") {
   let usage = sampler.sample()
   for reading in usage.readings {
     print(reading.label, reading.percent, reading.detail)
-    if let parts = reading.breakdown { print(parts.summary, "Estimated pressure", parts.pressure) }
   }
   print("Menu metrics:", usage.menuSuffix)
   done.wait()

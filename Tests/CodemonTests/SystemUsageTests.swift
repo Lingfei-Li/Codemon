@@ -11,15 +11,15 @@ final class SystemUsageTests: XCTestCase {
   }
 
   func testThresholdAndUnavailableValues() {
-    XCTAssertEqual(warnings(nil, 0.8, 0.799), "")
-    XCTAssertEqual(warnings(0.8001, 0.8, nil), "CPU >80%")
+    XCTAssertEqual(warnings(nil, 0.9, 0.899), "")
+    XCTAssertEqual(warnings(0.9001, 0.9, nil), "CPU >90%")
   }
 
   func testIndependentWarnings() {
-    XCTAssertEqual(warnings(0.9, 0.91, 0.83), "CPU 90%  RAM 91%  SSD 83%")
-    XCTAssertEqual(warnings(0.8, 0.91, 0.83), "RAM 91%  SSD 83%")
-    XCTAssertEqual(warnings(0.1, 0.2, 0.83), "SSD 83%")
-    XCTAssertEqual(warnings(0.1, 0.2, 0.8), "")
+    XCTAssertEqual(warnings(0.92, 0.91, 0.93), "CPU 92%  RAM 91%  SSD 93%")
+    XCTAssertEqual(warnings(0.9, 0.91, 0.93), "RAM 91%  SSD 93%")
+    XCTAssertEqual(warnings(0.1, 0.2, 0.93), "SSD 93%")
+    XCTAssertEqual(warnings(0.1, 0.2, 0.9), "")
   }
 
   func testCPUDeltas() {
@@ -38,10 +38,19 @@ final class SystemUsageTests: XCTestCase {
     XCTAssertEqual(
       UsageReading.storage(total: 100, volumeUsed: 1, free: 90, available: 95).percent, "0%")
   }
-  func testMemoryAndPressureAreSeparate() {
-    let parts = MemoryBreakdown(app: 141, wired: 57, compressed: 34, total: 320)
-    XCTAssertEqual(parts.pressure, 28)
-    XCTAssertEqual(parts.used, 232)
-    XCTAssertEqual(UsageReading("RAM", used: 231, total: 320).percent, "72%")
+  func testRawRAM() {
+    let gib: UInt64 = 1 << 30
+    let memory = UsageReading("RAM", used: 23 * gib, total: 32 * gib)
+    XCTAssertEqual(memory.percent, "72%")
+    XCTAssertEqual(memory.detail, "23.0 / 32.0 GiB")
+  }
+
+  func testMenuSuffixOnlyAboveThreshold() {
+    let cpu = UsageReading("CPU", fraction: 0.90)
+    let disk = UsageReading("SSD", fraction: 0.89)
+    let normal = SystemUsage(cpu: cpu, memory: UsageReading("RAM", fraction: 0.90), disk: disk)
+    let high = SystemUsage(cpu: cpu, memory: UsageReading("RAM", fraction: 0.95), disk: disk)
+    XCTAssertEqual(normal.menuSuffix, "")
+    XCTAssertEqual(high.menuSuffix, "  RAM 95%")
   }
 }
