@@ -35,6 +35,7 @@ final class Monitor: ObservableObject {
   private let scanner = Scanner()
   private let defaults = UserDefaults.standard
   private let center = UNUserNotificationCenter.current()
+  private let inbox = InboxDelivery()
   var changed: (() -> Void)?
 
   init() {
@@ -107,19 +108,11 @@ final class Monitor: ObservableObject {
     self.snapshot = value
     let previous = self.ledger.unread
     let alerts = self.ledger.update(value, at: Date())
-    self.save(previous)
-    for alert in alerts
-    where self.defaults.bool(forKey: alert.reminder ? "reminders" : "newAlerts") {
-      guard let row = value.sessions.first(where: { $0.id == alert.reply.session }) else {
-        continue
-      }
-      let content = row.notification(reminder: alert.reminder)
-      self.center.add(
-        UNNotificationRequest(identifier: alert.reply.id, content: content, trigger: nil)
-      ) { error in
-        if let error { NSLog("Notification failed: %@", error.localizedDescription) }
-      }
-    }
+    save(
+      previous,
+      alerts: alerts.filter {
+        defaults.bool(forKey: $0.reminder ? "reminders" : "newAlerts")
+      })
   }
   func permission() {
     center.getNotificationSettings { settings in
@@ -131,10 +124,10 @@ final class Monitor: ObservableObject {
     ledger.unread.removeAll { session == nil || $0.session == session }
     save(previous)
   }
-  private func save(_ previous: [Reply]) {
-    let ids = Set(ledger.unread.map(\.id))
-    let removed = previous.map(\.id).filter { !ids.contains($0) }
-    if !removed.isEmpty { center.removeDeliveredNotifications(withIdentifiers: removed) }
+  private func save(_ previous: [Reply], alerts: [Alert] = []) {
+    inbox.update(
+      InboxNotification(unread: ledger.unread, sessions: snapshot.sessions, alerts: alerts),
+      unreadChanged: previous.map(\.id) != ledger.unread.map(\.id))
     if let data = try? JSONEncoder().encode(ledger) { defaults.set(data, forKey: "ledger") }
     changed?()
   }
@@ -337,7 +330,9 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
     _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
     withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
   ) {
-    completionHandler([.banner, .sound, .list])
+    completionHandler(
+      notification.request.content.interruptionLevel == .passive
+        ? [.list] : [.banner, .sound, .list])
   }
   func userNotificationCenter(
     _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
@@ -350,7 +345,15 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
   }
 }
 
-if CommandLine.arguments.contains("--diagnose") {
+if CommandLine.arguments.contains("--notification-count") {
+  UNUserNotificationCenter.current().getDeliveredNotifications { notifications in
+    print(
+      "Delivered:", notifications.count, "shared:",
+      notifications.filter { $0.request.identifier == InboxNotification.identifier }.count)
+    exit(0)
+  }
+  dispatchMain()
+} else if CommandLine.arguments.contains("--diagnose") {
   let done = DispatchSemaphore(value: 0)
   Task.detached {
     defer { done.signal() }
