@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Codemon — Monitoring your coding agents has never been easier</title>
+  <meta name="description" content="Native macOS menu-bar monitor and private iCloud iPhone companion for Codex, Claude Code, and Antigravity. Track coding sessions, unread replies, and Mac system stats with zero sign-up.">
+  <link rel="canonical" href="https://codemon.io/">
+  <meta name="theme-color" content="#fff9ed">
+  <script>
+    (function () {
+      var theme = "light";
+      try {
+        var saved = localStorage.getItem("codemon-theme");
+        if (saved === "light" || saved === "dark") theme = saved;
+      } catch (e) {}
+      document.documentElement.dataset.theme = theme;
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", theme === "light" ? "#fff9ed" : "#121024");
+    })();
+  </script>
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Codemon">
+  <meta property="og:title" content="Codemon — Monitoring your coding agents has never been easier">
+  <meta property="og:description" content="Track coding sessions, unread replies, and system stats from your Mac menu bar or iPhone. Free, native, and private.">
+  <meta property="og:url" content="https://codemon.io/">
+  <meta property="og:image" content="https://codemon.io/assets/app-icon.png">
+  <meta property="og:image:alt" content="Codemon app icon">
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Codemon — Monitoring your coding agents has never been easier">
+  <meta name="twitter:description" content="Track coding sessions, unread replies, and system stats from your Mac menu bar or iPhone.">
+  <meta name="twitter:image" content="https://codemon.io/assets/app-icon.png">
+
+  <!-- Icons (copied from Resources/AppIcon.png) -->
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon.png">
+  <link rel="icon" type="image/png" sizes="128x128" href="assets/app-icon-128.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+
+  <!-- Preload critical local fonts -->
+  <link rel="preload" href="fonts/jersey-10-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <!-- Header -->
+  <header class="site-header" id="top">
+    <div class="header-inner">
+      <a class="brand" href="#top" aria-label="Codemon home">
+        <img
+          class="brand-icon"
+          src="assets/app-icon-128.png"
+          alt=""
+          width="46"
+          height="46"
+          decoding="async"
+        >
+        <span class="brand-wordmark">Codemon</span>
+      </a>
+
+      <nav class="header-nav" aria-label="Primary navigation">
+        <a class="nav-link" href="#features">Features</a>
+        <a class="nav-link" href="#how-it-works">How it works</a>
+        <a class="nav-link" href="#faq">FAQ</a>
+        <a
+          class="github-btn"
+          href="https://github.com/Lingfei-Li/Codemon"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <svg class="icon-svg" viewBox="0 0 16 16" width="17" height="17" aria-hidden="true">
+            <path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+          </svg>
+          <span>GitHub</span>
+        </a>
+      </nav>
+
+      <div class="header-controls">
+        <button
+          class="theme-toggle"
+          type="button"
+          id="theme-toggle"
+          aria-pressed="false"
+          aria-label="Dark mode"
+          title="Toggle dark mode"
+        >
+          <svg class="icon-svg theme-icon-moon" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+            <path fill="currentColor" d="M6.2 1.2a6.8 6.8 0 1 0 8.6 8.6 5.6 5.6 0 0 1-8.6-8.6Z"/>
+          </svg>
+          <svg class="icon-svg theme-icon-sun" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+            <path fill="currentColor" d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.4 1.4M11.55 11.55l1.4 1.4M12.95 3.05l-1.4 1.4M4.45 11.55l-1.4 1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/>
+            <circle cx="8" cy="8" r="3" fill="currentColor"/>
+          </svg>
+          <span class="theme-toggle-text">Light</span>
+        </button>
+
+        <button
+          class="mobile-menu-btn"
+          type="button"
+          id="mobile-menu-toggle"
+          aria-expanded="false"
+          aria-controls="mobile-nav"
+          aria-label="Toggle navigation menu"
+        >
+          <svg class="menu-bars" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" shape-rendering="crispEdges">
+            <rect x="2" y="4" width="16" height="2.5" fill="currentColor"/>
+            <rect x="2" y="9" width="16" height="2.5" fill="currentColor"/>
+            <rect x="2" y="14" width="16" height="2.5" fill="currentColor"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile navigation" hidden>
+      <div class="mobile-nav-inner">
+        <a class="mobile-nav-link" href="#demo">Live demo</a>
+        <a class="mobile-nav-link" href="#features">Features</a>
+        <a class="mobile-nav-link" href="#how-it-works">How it works</a>
+        <a class="mobile-nav-link" href="#faq">FAQ</a>
+        <div class="mobile-nav-actions">
+          <button class="pixel-btn pixel-btn-primary" type="button" data-open-setup>
+            <svg class="icon-svg" viewBox="0 0 16 18" width="15" height="17" aria-hidden="true">
+              <path fill="currentColor" d="M13.35 9.54c-.02-2.06 1.68-3.06 1.76-3.11-.96-1.41-2.46-1.6-2.99-1.62-1.26-.13-2.49.75-3.13.75-.65 0-1.64-.73-2.7-.71-1.38.02-2.66.81-3.37 2.04-1.45 2.51-.37 6.22 1.03 8.26.69 1 1.51 2.11 2.59 2.07 1.04-.04 1.44-.67 2.7-.67 1.25 0 1.61.67 2.71.65 1.12-.02 1.83-1.01 2.51-2.01.79-1.15 1.12-2.27 1.13-2.33-.02-.01-2.12-.81-2.14-3.32ZM11.29 3.47c.57-.69.96-1.65.85-2.61-.82.03-1.83.55-2.42 1.24-.53.61-.99 1.59-.87 2.53.92.07 1.87-.47 2.44-1.16Z"/>
+            </svg>
+            <span>Get Codemon</span>
+          </button>
+          <a
+            class="github-btn"
+            href="https://github.com/Lingfei-Li/Codemon"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <svg class="icon-svg" viewBox="0 0 16 16" width="17" height="17" aria-hidden="true">
+              <path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+            </svg>
+            <span>GitHub</span>
+          </a>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- Hero Section -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <p class="hero-platform">
+            <span class="live-pixel-dot" aria-hidden="true"></span>
+            <span>MACOS + IOS</span>
+          </p>
+
+          <h1 class="hero-title" id="hero-title">
+            Monitoring your coding agents <span class="hero-title-accent">has never been easier.</span>
+          </h1>
+
+          <p class="hero-subtitle">
+            Track coding sessions, unread replies, and system stats from your Mac menu bar or iPhone.
+          </p>
+
+          <div class="hero-actions">
+            <button
+              class="pixel-btn pixel-btn-primary"
+              type="button"
+              data-open-setup
+              aria-label="Get Codemon for Mac"
+            >
+              <svg class="icon-svg" viewBox="0 0 16 18" width="16" height="18" aria-hidden="true">
+                <path fill="currentColor" d="M13.35 9.54c-.02-2.06 1.68-3.06 1.76-3.11-.96-1.41-2.46-1.6-2.99-1.62-1.26-.13-2.49.75-3.13.75-.65 0-1.64-.73-2.7-.71-1.38.02-2.66.81-3.37 2.04-1.45 2.51-.37 6.22 1.03 8.26.69 1 1.51 2.11 2.59 2.07 1.04-.04 1.44-.67 2.7-.67 1.25 0 1.61.67 2.71.65 1.12-.02 1.83-1.01 2.51-2.01.79-1.15 1.12-2.27 1.13-2.33-.02-.01-2.12-.81-2.14-3.32ZM11.29 3.47c.57-.69.96-1.65.85-2.61-.82.03-1.83.55-2.42 1.24-.53.61-.99 1.59-.87 2.53.92.07 1.87-.47 2.44-1.16Z"/>
+              </svg>
+              <span>macOS</span>
+            </button>
+
+            <button class="pixel-btn pixel-btn-ivory ios-download-placeholder" type="button" disabled>
+              <svg class="icon-svg" viewBox="0 0 14 20" width="14" height="20" aria-hidden="true">
+                <rect x="1.5" y="1" width="11" height="18" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+                <rect x="5" y="3" width="4" height="1.2" rx="0.6" fill="currentColor"/>
+                <rect x="5.2" y="16.4" width="3.6" height="1.1" rx="0.55" fill="currentColor"/>
+              </svg>
+              <span>iPhone · Coming soon</span>
+            </button>
+
+            <a class="pixel-btn pixel-btn-ivory" href="#demo" id="hero-demo-cta">
+              <svg class="icon-svg" viewBox="0 0 14 14" width="13" height="13" aria-hidden="true">
+                <path fill="currentColor" d="M3 1.8v10.4L12.2 7 3 1.8Z"/>
+              </svg>
+              <span>Try live demo</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="hero-art-col">
+          <div class="hero-caravan-stage">
+            <img
+              class="hero-caravan-img"
+              src="art/caravan.png"
+              alt="Codemon driving a wagon drawn by three horses representing Codex, Claude Code, and Antigravity"
+              decoding="async"
+            >
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Compatibility Strip -->
+    <section class="compat-strip" aria-label="Supported coding agents">
+      <div class="container compat-inner">
+        <span class="compat-label">WORKS WITH</span>
+        <ul class="compat-list">
+          <li class="compat-item">
+            <svg class="compat-logo compat-logo-codex" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+              <path fill="currentColor" d="M22.28 9.82a5.98 5.98 0 0 0-.52-4.91 6.05 6.05 0 0 0-6.51-2.9A6.07 6.07 0 0 0 4.98 4.18a5.98 5.98 0 0 0-4 2.9 6.05 6.05 0 0 0 .74 7.1 5.98 5.98 0 0 0 .51 4.91 6.05 6.05 0 0 0 6.51 2.9A5.98 5.98 0 0 0 13.26 24a6.06 6.06 0 0 0 5.77-4.2 5.99 5.99 0 0 0 4-2.9 6.06 6.06 0 0 0-.75-7.08Zm-9.02 12.6a4.48 4.48 0 0 1-2.88-1.04l.14-.08 4.78-2.76a.78.78 0 0 0 .39-.68v-6.74l2.02 1.17a.07.07 0 0 1 .04.05v5.58a4.5 4.5 0 0 1-4.49 4.5ZM3.6 18.3a4.47 4.47 0 0 1-.54-3.01l.14.09 4.78 2.75a.77.77 0 0 0 .78 0l5.84-3.37v2.33a.08.08 0 0 1-.03.06l-4.84 2.79a4.5 4.5 0 0 1-6.13-1.64ZM2.34 7.9a4.49 4.49 0 0 1 2.37-1.97V11.6a.77.77 0 0 0 .39.68l5.81 3.35-2.02 1.17a.08.08 0 0 1-.07 0l-4.83-2.79A4.5 4.5 0 0 1 2.34 7.9Zm16.6 3.85-5.84-3.38 2.02-1.16a.08.08 0 0 1 .07 0l4.83 2.79a4.5 4.5 0 0 1-.68 8.11v-5.68a.79.79 0 0 0-.4-.68Zm2.01-3.02-.14-.09-4.77-2.78a.78.78 0 0 0-.79 0L9.41 9.23V6.9a.07.07 0 0 1 .03-.06l4.83-2.79a4.5 4.5 0 0 1 6.68 4.68ZM8.31 12.86l-2.02-1.16a.08.08 0 0 1-.04-.06V6.07a4.5 4.5 0 0 1 7.38-3.45l-.14.08-4.78 2.76a.78.78 0 0 0-.4.68v6.72Zm1.1-2.37 2.6-1.5 2.6 1.5v3l-2.6 1.5-2.6-1.5v-3Z"/>
+            </svg>
+            <span class="compat-name">Codex</span>
+          </li>
+          <li class="compat-item">
+            <svg class="compat-logo compat-logo-claude" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+              <path fill="currentColor" d="M12 1.5a1.25 1.25 0 0 1 1.23 1.04l.83 5.2 3.83-3.65a1.25 1.25 0 1 1 1.73 1.81l-3.83 3.65 5.2.83a1.25 1.25 0 0 1 0 2.47l-5.2.83 3.83 3.65a1.25 1.25 0 1 1-1.73 1.81l-3.83-3.65-.83 5.2a1.25 1.25 0 0 1-2.47 0l-.83-5.2-3.83 3.65a1.25 1.25 0 1 1-1.73-1.81l3.83-3.65-5.2-.83a1.25 1.25 0 0 1 0-2.47l5.2-.83-3.83-3.65a1.25 1.25 0 1 1 1.73-1.81l3.83 3.65.83-5.2A1.25 1.25 0 0 1 12 1.5Z"/>
+            </svg>
+            <span class="compat-name">Claude Code</span>
+          </li>
+          <li class="compat-item">
+            <svg class="compat-logo compat-logo-antigravity" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+              <path fill="currentColor" d="M12 2.4c.74 0 1.41.43 1.73 1.1l7.15 15.17c.54 1.15-.53 2.41-1.74 2.02-2.66-.86-4.74-3.78-7.14-3.78s-4.48 2.92-7.14 3.78c-1.21.39-2.28-.87-1.74-2.02L10.27 3.5c.32-.67.99-1.1 1.73-1.1Zm0 5.45-3.15 6.72c1-.45 2.04-.77 3.15-.77s2.15.32 3.15.77L12 7.85Z"/>
+            </svg>
+            <span class="compat-name">Antigravity</span>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Features Section -->
+    <section class="section features-section" id="features" aria-labelledby="features-heading">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-kicker">WHY CODEMON</p>
+          <h2 class="section-title" id="features-heading">The most lightweight monitor for your coding agents</h2>
+        </div>
+
+        <div class="features-grid">
+          <article class="pixel-card feature-card">
+            <div class="feature-icon-box icon-green" aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="22" height="22" shape-rendering="crispEdges">
+                <rect x="3" y="7" width="10" height="7" fill="none" stroke="currentColor" stroke-width="2"/>
+                <path fill="none" stroke="currentColor" stroke-width="2" d="M5 7V5a3 3 0 0 1 6 0v2"/>
+                <rect x="7" y="9.5" width="2" height="2" fill="currentColor"/>
+              </svg>
+            </div>
+            <h3>No account, no server</h3>
+            <p>Works right away on your Mac. Codemon reads local agent files read-only, with no Codemon account and no servers to run.</p>
+          </article>
+
+          <article class="pixel-card feature-card">
+            <div class="feature-icon-box icon-gold" aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="22" height="22" shape-rendering="crispEdges">
+                <path fill="currentColor" d="M5 4 1 8l4 4 1.4-1.4L3.8 8l2.6-2.6L5 4Zm6 0-1.4 1.4L12.2 8l-2.6 2.6L11 12l4-4-4-4Z"/>
+              </svg>
+            </div>
+            <h3>Free and open source</h3>
+            <p>Free and open source under the MIT license. Browse, inspect, and build the full Mac, iPhone, and widget code on GitHub.</p>
+          </article>
+
+          <article class="pixel-card feature-card">
+            <div class="feature-icon-box icon-violet" aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="22" height="22" shape-rendering="crispEdges">
+                <rect x="1" y="2" width="14" height="10" fill="none" stroke="currentColor" stroke-width="2"/>
+                <rect x="5" y="13" width="6" height="2" fill="currentColor"/>
+                <rect x="4" y="6" width="2" height="3" fill="currentColor"/>
+                <rect x="7" y="4" width="2" height="5" fill="currentColor"/>
+                <rect x="10" y="5" width="2" height="4" fill="currentColor"/>
+              </svg>
+            </div>
+            <h3>Setup in 3 minutes</h3>
+            <p>With Xcode already installed, download the source, run the build script, and open Codemon. The lightweight app lives in your Mac menu bar.</p>
+          </article>
+
+          <article class="pixel-card feature-card">
+            <div class="feature-icon-box icon-blue" aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="22" height="22" shape-rendering="crispEdges">
+                <path fill="currentColor" d="M4.5 12h7.2a2.8 2.8 0 0 0 .4-5.57A4.2 4.2 0 0 0 4 5.8a3.2 3.2 0 0 0 .5 6.2Z"/>
+              </svg>
+            </div>
+            <h3>Optional private iCloud sync</h3>
+            <p>Turn on Apple iCloud sync to mirror session titles, counts, read status, and Mac stats to your iPhone. Message previews stay on your Mac.</p>
+          </article>
+
+          <article class="pixel-card feature-card">
+            <div class="feature-icon-box icon-red" aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="22" height="22" shape-rendering="crispEdges">
+                <path fill="currentColor" d="M8 1.5A4.2 4.2 0 0 0 3.8 5.7v3L2.3 10.6v1.2h11.4v-1.2L12.2 8.7v-3A4.2 4.2 0 0 0 8 1.5ZM6.5 12.8a1.5 1.5 0 0 0 3 0h-3Z"/>
+              </svg>
+            </div>
+            <h3>Mac and iOS push notifications</h3>
+            <p>Get one tidy notification that updates as agents finish, on both Mac and iPhone. Reading a reply updates or clears it automatically.</p>
+          </article>
+
+          <article class="pixel-card feature-card">
+            <div class="feature-icon-box icon-teal" aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="22" height="22" shape-rendering="crispEdges">
+                <rect x="1.5" y="1.5" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"/>
+                <rect x="7" y="4" width="2" height="5" fill="currentColor"/>
+                <rect x="7" y="7" width="4" height="2" fill="currentColor"/>
+              </svg>
+            </div>
+            <h3>Make it yours</h3>
+            <p>Try the panel in Native, Dark, or Paper mode in the demo. Set alerts for new replies and a reminder if one stays unread for five minutes.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Product Demo -->
+    <section class="section demo-section" id="demo" aria-labelledby="demo-heading">
+      <div class="container">
+        <div class="section-head demo-head">
+          <div>
+            <p class="demo-badge">
+              <span class="demo-badge-dot" aria-hidden="true"></span>
+              <span>Demo</span>
+            </p>
+            <h2 class="section-title" id="demo-heading">Try the menu-bar panel.</h2>
+            <p class="section-lead">
+              Expand a reply, mark it read, open Settings, or trigger an alert. Everything here is example data.
+            </p>
+          </div>
+          <div class="demo-head-actions">
+            <button class="pixel-btn pixel-btn-ivory pixel-btn-sm" type="button" id="demo-reset-top">
+              <svg class="icon-svg" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+                <path fill="currentColor" d="M8 2a6 6 0 1 0 5.65 8h-1.8A4.3 4.3 0 1 1 8 3.7c1.18 0 2.25.48 3.03 1.25L8.9 7.1H14V2l-1.77 1.77A5.97 5.97 0 0 0 8 2Z"/>
+              </svg>
+              <span>Reset demo</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="demo-layout">
+          <!-- Left: Simulated macOS Menu Bar + Popover Panel -->
+          <div class="mac-stage" aria-label="Simulated macOS menu bar and Codemon popover panel">
+            <!-- Simulated macOS Menu Bar -->
+            <div class="mac-menubar" role="region" aria-label="Simulated macOS menu bar">
+              <div class="mac-menubar-left" aria-hidden="true">
+                <svg viewBox="0 0 14 17" width="11" height="13">
+                  <path fill="currentColor" d="M11.68 8.99c-.02-1.8 1.47-2.67 1.54-2.71-.84-1.23-2.15-1.4-2.61-1.42-1.1-.11-2.18.66-2.74.66-.57 0-1.44-.64-2.37-.62-1.21.02-2.33.7-2.95 1.79-1.27 2.2-.32 5.45.9 7.23.6.87 1.32 1.85 2.27 1.81.91-.04 1.26-.59 2.36-.59 1.1 0 1.41.59 2.38.57.98-.02 1.6-.88 2.2-1.76.69-1.01.98-1.99.99-2.04-.02-.01-1.86-.71-1.87-2.92ZM9.88 3.68c.5-.61.84-1.45.74-2.29-.72.03-1.6.48-2.12 1.09-.46.53-.87 1.39-.76 2.21.81.06 1.64-.41 2.14-1.01Z"/>
+                </svg>
+                <span class="mac-menu-app">Xcode</span>
+                <span>File</span>
+                <span>Edit</span>
+                <span>View</span>
+              </div>
+              <div class="mac-menubar-right">
+                <button
+                  class="mac-status-pill"
+                  type="button"
+                  id="mac-status-item"
+                  aria-expanded="false"
+                  aria-controls="mac-popover"
+                  title="Codemon menu-bar status item"
+                >
+                  <img src="assets/favicon.png" alt="" width="16" height="16">
+                  <span class="mac-status-counts" id="menubar-counts">2 &nbsp;● 3</span>
+                  <span class="mac-status-warn" id="menubar-warn" hidden></span>
+                </button>
+                <span class="mac-menubar-clock" aria-hidden="true">4:52 PM</span>
+              </div>
+            </div>
+
+            <!-- Simulated single shared macOS notification banner -->
+            <div class="mac-toast-slot" aria-live="polite" aria-atomic="true">
+              <div class="mac-toast" id="mac-toast" hidden>
+                <img class="mac-toast-icon" src="assets/favicon.png" alt="" width="34" height="34">
+                <div class="mac-toast-body">
+                  <div class="mac-toast-top">
+                    <strong class="mac-toast-title" id="mac-toast-title">Claude Code · New reply</strong>
+                    <span class="mac-toast-time">now</span>
+                  </div>
+                  <p class="mac-toast-msg" id="mac-toast-msg">Add VoiceOver labels to iPhone metric cards</p>
+                </div>
+                <button class="mac-toast-close" type="button" id="mac-toast-close" aria-label="Dismiss notification banner">
+                  <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
+                    <path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M2 2l8 8M10 2l-8 8"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Simulated macOS Popover Panel (matches Sources/Codemon/main.swift) -->
+            <div class="mac-popover-wrap" id="mac-popover-wrap" data-appearance="native">
+              <div class="mac-demo-hint" aria-hidden="true">Try me</div>
+              <div class="mac-popover-caret" aria-hidden="true" hidden></div>
+              <div class="mac-popover is-collapsed" id="mac-popover">
+                <!-- Popover header -->
+                <div class="mac-panel-header">
+                  <div class="mac-panel-title-group">
+                    <svg class="mac-wave-icon" viewBox="0 0 22 18" width="21" height="17" aria-hidden="true">
+                      <path fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" d="M1.5 9.5H5l2.2-6.5 3.1 12 2.9-8 1.9 2.5h5.4"/>
+                    </svg>
+                    <span class="mac-panel-title">Codemon</span>
+                    <span class="mac-example-chip">Example data</span>
+                  </div>
+                  <div class="mac-panel-header-btns">
+                    <button class="mac-icon-btn" type="button" id="panel-refresh-btn" title="Refresh example snapshot" aria-label="Refresh example snapshot">
+                      <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+                        <path fill="currentColor" d="M8 2.2a5.8 5.8 0 1 0 5.45 7.75h-1.6A4.25 4.25 0 1 1 8 3.75c1.14 0 2.17.46 2.93 1.2L9 6.9h4.8V2.1l-1.72 1.72A5.78 5.78 0 0 0 8 2.2Z"/>
+                      </svg>
+                    </button>
+                    <button
+                      class="mac-icon-btn"
+                      type="button"
+                      id="panel-settings-btn"
+                      aria-pressed="false"
+                      title="Toggle Codemon settings"
+                      aria-label="Toggle Codemon settings"
+                    >
+                      <svg class="gear-icon" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+                        <path fill="currentColor" d="M9.4 1.2h-2.8l-.4 1.7a5 5 0 0 0-1.2.7l-1.7-.5-1.4 2.4 1.3 1.2a5 5 0 0 0 0 1.4L1.9 9.3l1.4 2.4 1.7-.5c.37.28.77.52 1.2.7l.4 1.7h2.8l.4-1.7c.43-.18.83-.42 1.2-.7l1.7.5 1.4-2.4-1.3-1.2a5 5 0 0 0 0-1.4l1.3-1.2-1.4-2.4-1.7.5a5 5 0 0 0-1.2-.7l-.4-1.7ZM8 10.3a2.3 2.3 0 1 1 0-4.6 2.3 2.3 0 0 1 0 4.6Z"/>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Panel View A: Dashboard -->
+                <div class="mac-panel-body" id="panel-dashboard-view">
+                  <!-- System Usage Panel -->
+                  <div class="mac-usage-panel" id="panel-usage-rows" aria-label="Example Mac system usage"></div>
+
+                  <!-- Sessions Summary Grid -->
+                  <div class="mac-sessions-card">
+                    <div class="mac-sessions-grid mac-sessions-head" aria-hidden="true">
+                      <span>Sessions</span>
+                      <span class="num-col">Running</span>
+                      <span class="num-col">Unread</span>
+                    </div>
+                    <div class="mac-sessions-rows" id="panel-sessions-rows"></div>
+                  </div>
+
+                  <!-- Activity Header -->
+                  <div class="mac-activity-head">
+                    <span class="mac-activity-label">Activity</span>
+                    <button class="mac-link-btn" type="button" id="panel-mark-all-btn">Mark all read</button>
+                  </div>
+
+                  <!-- Activity List -->
+                  <div class="mac-activity-list" id="panel-activity-list" role="list"></div>
+                </div>
+
+                <!-- Panel View B: Settings -->
+                <div class="mac-panel-settings" id="panel-settings-view" hidden>
+                  <div class="mac-setting-row">
+                    <label class="mac-setting-label" for="setting-new-alerts">Notify on new replies</label>
+                    <input class="mac-switch" type="checkbox" id="setting-new-alerts" checked>
+                  </div>
+                  <div class="mac-setting-row">
+                    <label class="mac-setting-label" for="setting-reminders">Remind me after 5 minutes unread</label>
+                    <input class="mac-switch" type="checkbox" id="setting-reminders" checked>
+                  </div>
+                  <hr class="mac-divider">
+                  <div class="mac-setting-row">
+                    <label class="mac-setting-label" for="setting-icloud">Sync via iCloud</label>
+                    <input class="mac-switch" type="checkbox" id="setting-icloud" checked>
+                  </div>
+                  <p class="mac-sync-status" id="panel-sync-status">
+                    <span class="sync-dot sync-dot-on" id="panel-sync-dot" aria-hidden="true"></span>
+                    <span id="panel-sync-text">iCloud: Synced · 4:52 PM</span>
+                  </p>
+                  <p class="mac-settings-note">
+                    Codex syncs read receipts. Clear Claude Code and Antigravity replies here. Clearing a reply only affects Codemon. iCloud sync shares only session titles, counts, and system metrics via your private iCloud account.
+                  </p>
+                </div>
+
+                <!-- Popover Footer -->
+                <div class="mac-panel-footer">
+                  <span id="panel-checked-time">Checked 4:52 PM</span>
+                  <button class="mac-footer-reset" type="button" id="panel-reset-inline">Reset demo</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Interactive Companion Controls + Mini iPhone Sync Mirror -->
+          <div class="demo-rail">
+              <!-- Compact iPhone Sync Mirror -->
+            <div class="pixel-card iphone-mirror-card" id="iphone-mirror-card">
+              <div class="iphone-mirror-head">
+                <div class="iphone-mirror-title-row">
+                  <svg class="icon-svg" viewBox="0 0 14 20" width="14" height="20" aria-hidden="true">
+                    <rect x="1.5" y="1" width="11" height="18" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+                    <rect x="5" y="3" width="4" height="1.2" rx="0.6" fill="currentColor"/>
+                    <rect x="5.2" y="16.4" width="3.6" height="1.1" rx="0.55" fill="currentColor"/>
+                  </svg>
+                  <span class="iphone-mirror-name">iPhone Companion</span>
+                </div>
+                <span class="iphone-sync-pill" id="iphone-sync-pill">iCloud Live</span>
+              </div>
+
+              <div class="iphone-mirror-stats">
+                <div class="iphone-stat">
+                  <span class="iphone-stat-num" id="iphone-running-num">2</span>
+                  <span class="iphone-stat-label">Running</span>
+                </div>
+                <div class="iphone-stat">
+                  <span class="iphone-stat-num iphone-stat-unread" id="iphone-unread-num">3</span>
+                  <span class="iphone-stat-label">Unread</span>
+                </div>
+                <div class="iphone-stat">
+                  <span class="iphone-stat-num" id="iphone-ram-num">67%</span>
+                  <span class="iphone-stat-label">Mac RAM</span>
+                </div>
+              </div>
+
+              <div class="iphone-mirror-foot">
+                <span class="iphone-mirror-note" id="iphone-mirror-note">
+                  Synced via private iCloud
+                </span>
+                <button class="mac-link-btn" type="button" id="iphone-mark-all-btn">Mark read</button>
+              </div>
+            </div>
+
+          <div class="pixel-card demo-controls-card">
+              <h3 class="demo-card-title">Play with the demo</h3>
+              <p class="demo-card-desc">
+                Test alerts, reminders, and system warnings.
+              </p>
+
+              <div class="demo-btn-stack">
+                <button class="pixel-btn pixel-btn-primary pixel-btn-sm" type="button" id="demo-simulate-reply">
+                  <svg class="icon-svg" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+                    <path fill="currentColor" d="M2 3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H6l-4 3V3Z"/>
+                  </svg>
+                  <span>Simulate new reply</span>
+                </button>
+
+                <button class="pixel-btn pixel-btn-ivory pixel-btn-sm" type="button" id="demo-simulate-reminder">
+                  <svg class="icon-svg" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+                    <path fill="currentColor" d="M8 1.5A4.5 4.5 0 0 0 3.5 6v3.1L2 11v1h12v-1l-1.5-1.9V6A4.5 4.5 0 0 0 8 1.5ZM6.5 13a1.5 1.5 0 0 0 3 0h-3Z"/>
+                  </svg>
+                  <span>Preview 5-min reminder</span>
+                </button>
+
+                <button class="pixel-btn pixel-btn-ivory pixel-btn-sm" type="button" id="demo-toggle-load" aria-pressed="false">
+                  <svg class="icon-svg" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+                    <path fill="currentColor" d="M8 1.5 1.2 13.5h13.6L8 1.5Zm0 3.7 1 4.6H7l1-4.6Zm0 6.8a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/>
+                  </svg>
+                  <span id="demo-load-label">Simulate &gt;90% RAM spike</span>
+                </button>
+              </div>
+
+              <fieldset class="appearance-switch" id="appearance-switch">
+                <legend class="appearance-legend">Appearance <span>demo styles</span></legend>
+                <div class="appearance-options">
+                  <label class="appearance-opt"><input type="radio" name="demo-appearance" value="native" checked><span class="appearance-chip"><i class="appearance-swatch sw-native" aria-hidden="true"></i>Native</span></label>
+                  <label class="appearance-opt"><input type="radio" name="demo-appearance" value="dark"><span class="appearance-chip"><i class="appearance-swatch sw-dark" aria-hidden="true"></i>Dark</span></label>
+                  <label class="appearance-opt"><input type="radio" name="demo-appearance" value="paper"><span class="appearance-chip"><i class="appearance-swatch sw-paper" aria-hidden="true"></i>Paper</span></label>
+                </div>
+              </fieldset>
+
+              <div class="demo-quick-toggles">
+                <label class="pixel-check-row">
+                  <input type="checkbox" id="rail-new-alerts" checked>
+                  <span>New reply alerts</span>
+                </label>
+                <label class="pixel-check-row">
+                  <input type="checkbox" id="rail-reminders" checked>
+                  <span>5-minute unread reminders</span>
+                </label>
+                <label class="pixel-check-row">
+                  <input type="checkbox" id="rail-icloud" checked>
+                  <span>Private iCloud sync to iPhone</span>
+                </label>
+              </div>
+
+              <p class="demo-live-log" id="demo-live-log" aria-live="polite">
+                Click the Codemon menu-bar item to open the panel.
+              </p>
+            </div>
+
+
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How It Works Section -->
+    <section class="section how-section" id="how-it-works" aria-labelledby="how-heading">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-kicker">HOW IT WORKS</p>
+          <h2 class="section-title" id="how-heading">From setup to first reply.</h2>
+        </div>
+
+        <ol class="steps-grid">
+          <li class="pixel-card step-card">
+            <span class="step-num">01</span>
+            <h3>Build and open on Mac</h3>
+            <p>Clone the repo, run the local build script, and open Codemon. It reads local Codex, Claude Code, and Antigravity files every five seconds.</p>
+          </li>
+
+          <li class="pixel-card step-card">
+            <span class="step-num">02</span>
+            <h3>Pick your alerts and sources</h3>
+            <p>Allow macOS notifications and choose your alert settings. Codex Cloud works with your existing local auth, and optional SSH checks (e.g., a separately connected Mac mini) require your own SSH setup.</p>
+          </li>
+
+          <li class="pixel-card step-card">
+            <span class="step-num">03</span>
+            <h3>Add iPhone sync when ready</h3>
+            <p>Build a signed copy in Xcode to turn on optional Apple iCloud sync for your iPhone and Home Screen widget.</p>
+          </li>
+        </ol>
+
+        <div class="pixel-card source-table-wrap">
+          <div class="source-table-head">
+            <h3>What Codemon checks per agent</h3>
+            <button class="pixel-btn pixel-btn-primary pixel-btn-sm" type="button" data-open-setup>
+              <span>Get Codemon for Mac</span>
+            </button>
+          </div>
+          <div class="table-scroll">
+            <table class="source-table">
+              <thead>
+                <tr>
+                  <th scope="col">Source</th>
+                  <th scope="col">Session detection</th>
+                  <th scope="col">Unread tracking</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Codex</th>
+                  <td>Active turns in <code>~/.codex/thread_history_1.sqlite</code> mapped to unarchived threads</td>
+                  <td>Native read receipts. Reading in Codex clears Codemon automatically</td>
+                </tr>
+                <tr>
+                  <th scope="row">Codex · Mac mini (example)</th>
+                  <td>Optional read-only SSH query via a user-supplied custom <code>mini-run</code> helper (not included with macOS or Codemon)</td>
+                  <td>Independent native receipts combined into menu-bar totals</td>
+                </tr>
+                <tr>
+                  <th scope="row">Codex · Cloud</th>
+                  <td>Read-only ListThreads &amp; ListTurns via ephemeral HTTPS using existing Codex auth</td>
+                  <td>Native first-unread positions with status-only previews</td>
+                </tr>
+                <tr>
+                  <th scope="row">Claude Code</th>
+                  <td>Top-level UUID transcripts in <code>~/.claude/projects</code> (last 256 KiB)</td>
+                  <td>Detects new final replies. Clear locally in Codemon</td>
+                </tr>
+                <tr>
+                  <th scope="row">Antigravity</th>
+                  <td>Top-level running sessions in <code>~/.gemini/antigravity/conversation_summaries.db</code></td>
+                  <td>Tracks idle step changes after your input. Clear locally in Codemon</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ Section -->
+    <section class="section faq-section" id="faq" aria-labelledby="faq-heading">
+      <div class="container faq-container">
+        <div class="section-head">
+          <p class="section-kicker">FAQ</p>
+          <h2 class="section-title" id="faq-heading">Common questions.</h2>
+        </div>
+
+        <div class="faq-list">
+          <details class="pixel-card faq-item" open>
+            <summary>How do I install Codemon on my Mac?</summary>
+            <div class="faq-answer">
+              <p>There is no packaged installer yet. Clone the GitHub repo with Xcode installed, run <code>swift test</code> and <code>./build.sh</code>, then open <code>.build/Codemon.app</code> or copy it to <code>~/Applications</code>. Click <button class="inline-link-btn" type="button" data-open-setup>Get Codemon</button> for copy-ready commands.</p>
+            </div>
+          </details>
+
+          <details class="pixel-card faq-item">
+            <summary>Why do I need a signed Xcode build for iCloud sync?</summary>
+            <div class="faq-answer">
+              <p>Apple requires signed builds to use private iCloud containers. The quick <code>./build.sh</code> build works for local Mac monitoring without an Apple Developer account. To turn on iCloud sync, build <code>CodemonMac</code> in <code>Codemon.xcodeproj</code> signed with your Apple Developer team, as shown in <code>Apple/README.md</code>.</p>
+            </div>
+          </details>
+
+          <details class="pixel-card faq-item" id="faq-ios" open>
+            <summary>How do I get the iPhone app and widget?</summary>
+            <div class="faq-answer">
+              <p>There is no public App Store release or public Codemon beta link yet. Invited testers can install Apple's <a href="https://apps.apple.com/app/testflight/id899247664" target="_blank" rel="noopener noreferrer">TestFlight app</a> to redeem an internal invite, or you can build <code>CodemonPhone</code> and <code>CodemonWidget</code> from source onto your own iPhone or Simulator from <code>Codemon.xcodeproj</code> with a signed Xcode build.</p>
+            </div>
+          </details>
+
+          <details class="pixel-card faq-item">
+            <summary>Does Codemon send my code or chats anywhere?</summary>
+            <div class="faq-answer">
+              <p>No. Codemon needs no account and runs no servers. Message previews stay in memory on your Mac and are never sent in notifications or iCloud. Optional iCloud sync only shares session titles, counts, read status, and Mac system stats through your private Apple iCloud account.</p>
+            </div>
+          </details>
+
+          <details class="pixel-card faq-item">
+            <summary>Does marking a reply read change Claude Code or Antigravity?</summary>
+            <div class="faq-answer">
+              <p>No. Clicking the checkmark or <strong>Mark all read</strong> only clears the item inside Codemon and never edits those apps' files. For Codex, Codemon reads native read receipts, so reading a reply in Codex clears it here too.</p>
+            </div>
+          </details>
+
+          <details class="pixel-card faq-item">
+            <summary>Is Codemon free and open source?</summary>
+            <div class="faq-answer">
+              <p>Yes. Codemon is free and open source under the <a href="https://github.com/Lingfei-Li/Codemon/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT license</a>. You can read and build the full source code at <a href="https://github.com/Lingfei-Li/Codemon" target="_blank" rel="noopener noreferrer">github.com/Lingfei-Li/Codemon</a>.</p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom CTA Band -->
+    <section class="cta-band" aria-labelledby="cta-heading">
+      <div class="container cta-inner">
+        <div>
+          <h2 class="cta-title" id="cta-heading">Try Codemon on your Mac.</h2>
+          <p class="cta-desc">macOS 14+ · Xcode required · Free and open source (MIT license).</p>
+        </div>
+        <div class="cta-actions">
+          <button class="pixel-btn pixel-btn-primary" type="button" data-open-setup>
+            <svg class="icon-svg" viewBox="0 0 16 18" width="15" height="17" aria-hidden="true">
+              <path fill="currentColor" d="M13.35 9.54c-.02-2.06 1.68-3.06 1.76-3.11-.96-1.41-2.46-1.6-2.99-1.62-1.26-.13-2.49.75-3.13.75-.65 0-1.64-.73-2.7-.71-1.38.02-2.66.81-3.37 2.04-1.45 2.51-.37 6.22 1.03 8.26.69 1 1.51 2.11 2.59 2.07 1.04-.04 1.44-.67 2.7-.67 1.25 0 1.61.67 2.71.65 1.12-.02 1.83-1.01 2.51-2.01.79-1.15 1.12-2.27 1.13-2.33-.02-.01-2.12-.81-2.14-3.32ZM11.29 3.47c.57-.69.96-1.65.85-2.61-.82.03-1.83.55-2.42 1.24-.53.61-.99 1.59-.87 2.53.92.07 1.87-.47 2.44-1.16Z"/>
+            </svg>
+            <span>Get Codemon for Mac</span>
+          </button>
+          <a
+            class="pixel-btn pixel-btn-ivory"
+            href="https://github.com/Lingfei-Li/Codemon"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <svg class="icon-svg" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+            </svg>
+            <span>Browse source</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <a class="brand" href="#top" aria-label="Back to top">
+          <img class="brand-icon brand-icon-sm" src="assets/app-icon-128.png" alt="" width="34" height="34" decoding="async">
+          <span class="brand-wordmark brand-wordmark-sm">Codemon</span>
+        </a>
+        <p class="footer-note">
+          Native macOS 14+ menu-bar monitor and iPhone companion. Free and open source under the <a href="https://github.com/Lingfei-Li/Codemon/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT license</a>. No analytics on this site.
+        </p>
+      </div>
+
+      <div class="footer-links">
+        <a href="#demo">Live demo</a>
+        <a href="#features">Features</a>
+        <a href="#how-it-works">How it works</a>
+        <a href="#faq">FAQ</a>
+        <a href="https://github.com/Lingfei-Li/Codemon" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/Lingfei-Li/Codemon/blob/main/Apple/README.md" target="_blank" rel="noopener noreferrer">Apple/README.md</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Accessible Setup Dialog -->
+  <dialog class="setup-dialog" id="setup-dialog" aria-labelledby="setup-dialog-title">
+    <div class="setup-dialog-box">
+      <div class="setup-dialog-head">
+        <div class="setup-dialog-brand">
+          <img src="assets/favicon.png" alt="" width="30" height="30">
+          <div>
+            <h2 class="setup-dialog-title" id="setup-dialog-title">Get Codemon</h2>
+            <p class="setup-dialog-sub">Build from source with Xcode · No packaged installer yet</p>
+          </div>
+        </div>
+        <button class="dialog-close-btn" type="button" id="setup-dialog-close" aria-label="Close setup dialog">
+          <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true">
+            <path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" d="M2 2l10 10M12 2 2 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="setup-dialog-body">
+        <!-- Tab 1 / Block 1: Quick Local Mac Build -->
+        <section class="setup-block" aria-labelledby="setup-local-heading">
+          <div class="setup-block-head">
+            <h3 id="setup-local-heading">1. Local Mac build (no Apple signing needed)</h3>
+            <span class="setup-pill">macOS 14+ &amp; Xcode</span>
+          </div>
+          <p class="setup-block-desc">
+            Builds a local <code>Codemon.app</code> for Codex, Claude Code, Antigravity, Codex Cloud, and optional user-configured SSH Mac checks (e.g., a separate Mac mini). Copy <code>.build/Codemon.app</code> into <code>~/Applications</code> to keep it.
+          </p>
+          <div class="code-box">
+            <pre><code id="cmd-local">git clone https://github.com/Lingfei-Li/Codemon.git
+cd Codemon
+swift test
+./build.sh
+open .build/Codemon.app</code></pre>
+            <button class="copy-btn" type="button" data-copy-target="cmd-local">Copy</button>
+          </div>
+          <p class="setup-mini-tip">
+            Optional read-only console check
+            <code>.build/Codemon.app/Contents/MacOS/Codemon --diagnose</code>
+            <button class="copy-inline-btn" type="button" data-copy-text=".build/Codemon.app/Contents/MacOS/Codemon --diagnose">Copy</button>
+          </p>
+        </section>
+
+        <!-- Block 2: Signed Xcode Build for iCloud Sync -->
+        <section class="setup-block" aria-labelledby="setup-icloud-heading">
+          <div class="setup-block-head">
+            <h3 id="setup-icloud-heading">2. Signed Xcode build (for iCloud sync)</h3>
+            <span class="setup-pill setup-pill-violet">CLOUDKIT_BUILD</span>
+          </div>
+          <p class="setup-block-desc">
+            SwiftPM builds do not include iCloud sync. To mirror status to your iPhone via private Apple iCloud, sign in under <strong>Xcode → Settings → Accounts</strong>, enable automatic signing for your team, and run <code>CodemonMac</code> from Xcode.
+          </p>
+          <div class="code-box">
+            <pre><code id="cmd-xcode">xcodegen generate
+open Codemon.xcodeproj</code></pre>
+            <button class="copy-btn" type="button" data-copy-target="cmd-xcode">Copy</button>
+          </div>
+        </section>
+
+        <!-- Block 3: iPhone Companion Note -->
+        <section class="setup-callout" aria-labelledby="setup-ios-heading">
+          <h3 id="setup-ios-heading">iPhone app and Home Screen widget</h3>
+          <p>
+            There is no public App Store release or public Codemon beta link yet. Invited testers can use Apple's <a href="https://apps.apple.com/app/testflight/id899247664" target="_blank" rel="noopener noreferrer">TestFlight app</a>, or with an Apple Developer account you can build <code>CodemonPhone</code> and <code>CodemonWidget</code> onto your own iPhone or Simulator from <code>Codemon.xcodeproj</code>.
+          </p>
+        </section>
+      </div>
+
+      <div class="setup-dialog-foot">
+        <a
+          class="pixel-btn pixel-btn-primary pixel-btn-sm"
+          href="https://github.com/Lingfei-Li/Codemon/archive/refs/heads/main.zip"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <span>Download Mac source</span>
+        </a>
+        <a
+          class="github-btn"
+          href="https://github.com/Lingfei-Li/Codemon"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <svg class="icon-svg" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+          </svg>
+          <span>Open GitHub repo</span>
+        </a>
+        <a
+          class="setup-doc-link"
+          href="https://github.com/Lingfei-Li/Codemon/blob/main/Apple/README.md"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Read Apple/README.md →
+        </a>
+        <span class="sr-only" id="copy-live-region" aria-live="polite"></span>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
