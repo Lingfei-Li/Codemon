@@ -90,7 +90,7 @@ struct PhoneSettingsView: View {
     } header: {
       sectionHeader("Appearance")
     } footer: {
-      Text("Applies instantly on this iPhone. Codemon follows system Light and Dark Mode.")
+      Text("Applies instantly on this iPhone. System follows your iPhone’s Light and Dark setting.")
         .foregroundStyle(style.isSystemDefault ? Color(uiColor: .secondaryLabel) : style.text.secondary.color)
     }
     .accessibilityIdentifier("settings.appearanceSection")

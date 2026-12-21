@@ -44,9 +44,9 @@ struct PhoneDashboard: View {
   var body: some View {
     VStack(alignment: .leading, spacing: CGFloat(style.typography.sectionSpacing)) {
       summarySection
+      activitySection
       agentsSection
       metricsSection
-      activitySection
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .accessibilityElement(children: .contain)
@@ -354,18 +354,10 @@ private struct SummaryMetricTile: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: style.elevation == .crisp ? 6 : 8) {
-      HStack(spacing: 7) {
+      HStack(spacing: 6) {
         Image(systemName: systemImage)
-          .font(.caption.weight(.bold))
+          .font(.caption.weight(.semibold))
           .foregroundStyle(isActive ? ink : style.text.secondary.color)
-          .frame(width: 24, height: 24)
-          .background(
-            isActive ? tint : style.surfaces.barTrack.color,
-            in: RoundedRectangle(
-              cornerRadius: style.typography.usePillIndicators ? 8 : CGFloat(style.radii.control) - 1,
-              style: .continuous
-            )
-          )
           .accessibilityHidden(true)
 
         Text(style.headingText(title))
@@ -385,11 +377,7 @@ private struct SummaryMetricTile: View {
         if isActive {
           Circle()
             .fill(accent)
-            .frame(width: 7, height: 7)
-            .overlay(
-              Circle()
-                .stroke(accent.opacity(0.32), lineWidth: style.elevation == .flat ? 0 : 3)
-            )
+            .frame(width: 6, height: 6)
             .accessibilityHidden(true)
         }
       }
@@ -501,24 +489,29 @@ private struct AgentRow: View {
 
       Spacer(minLength: 8)
 
-      HStack(spacing: 6) {
+      HStack(spacing: 8) {
         if agent.running > 0 {
-          StatusBadge(
-            text: "\(agent.running) running",
-            foreground: style.accents.primaryInk.color,
-            background: style.accents.primaryTint.color
-          )
+          Text("\(agent.running) running")
+            .font(.caption.weight(.semibold))
+            .monospacedDigit()
+            .foregroundStyle(style.accents.primaryInk.color)
+        }
+
+        if agent.running > 0 && resolvedUnreadCount > 0 {
+          Text("·")
+            .font(.caption)
+            .foregroundStyle(style.text.tertiary.color)
+            .accessibilityHidden(true)
         }
 
         if resolvedUnreadCount > 0 {
-          StatusBadge(
-            text: "\(resolvedUnreadCount) unread",
-            foreground: style.accents.warningInk.color,
-            background: style.accents.warningTint.color
-          )
+          Text("\(resolvedUnreadCount) unread")
+            .font(.caption.weight(.semibold))
+            .monospacedDigit()
+            .foregroundStyle(style.accents.warningInk.color)
         }
 
-        if agent.running == 0 && unreadCount == 0 && !hasIssue {
+        if agent.running == 0 && resolvedUnreadCount == 0 && !hasIssue {
           Text("Idle")
             .font(.caption.weight(.medium))
             .foregroundStyle(style.text.tertiary.color)
@@ -734,21 +727,25 @@ private struct ActivityRow: View {
 
           Spacer(minLength: 4)
 
-          HStack(spacing: 5) {
+          HStack(spacing: 6) {
             if activity.running {
-              StatusBadge(
-                text: "Running",
-                foreground: style.accents.primaryInk.color,
-                background: style.accents.primaryTint.color
-              )
+              Text("Running")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(style.accents.primaryInk.color)
+            }
+
+            if activity.running && hasUnread {
+              Text("·")
+                .font(.caption)
+                .foregroundStyle(style.text.tertiary.color)
+                .accessibilityHidden(true)
             }
 
             if hasUnread {
-              StatusBadge(
-                text: "\(activity.replies.count)",
-                foreground: style.accents.warningInk.color,
-                background: style.accents.warningTint.color
-              )
+              Text("\(activity.replies.count)")
+                .font(.caption.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(style.accents.warningInk.color)
             }
           }
           .fixedSize(horizontal: true, vertical: false)
@@ -788,7 +785,6 @@ private struct ActivityRow: View {
           Spacer(minLength: 6)
 
           if hasUnread {
-            let buttonCorner = style.badgeCornerRadius(height: 26)
             Button(action: markRead) {
               HStack(spacing: 4) {
                 Image(systemName: "checkmark")
@@ -798,23 +794,11 @@ private struct ActivityRow: View {
                   .font(.caption.weight(.semibold))
               }
               .foregroundStyle(style.accents.warningInk.color)
-              .padding(.horizontal, 9)
-              .padding(.vertical, 5)
-              .background(
-                style.accents.warningTint.color,
-                in: RoundedRectangle(cornerRadius: buttonCorner, style: .continuous)
-              )
-              .overlay(
-                RoundedRectangle(cornerRadius: buttonCorner, style: .continuous)
-                  .strokeBorder(
-                    style.accents.warning.color.opacity(0.28),
-                    lineWidth: CGFloat(style.borders.width)
-                  )
-              )
+              .padding(.vertical, 3)
             }
             .buttonStyle(.plain)
             .fixedSize(horizontal: true, vertical: false)
-            .contentShape(RoundedRectangle(cornerRadius: buttonCorner, style: .continuous))
+            .contentShape(Rectangle())
             .accessibilityHint("Marks \(activity.replies.count) replies in \(displayTitle) as read")
             .accessibilityIdentifier("dashboard.clearActivityButton.\(activity.id)")
           }
