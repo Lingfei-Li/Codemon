@@ -16,6 +16,37 @@ final class SystemUsageTests: XCTestCase {
     XCTAssertEqual(warnings(0.9001, 0.9, nil), "CPU >90%")
   }
 
+  func testCustomLimitsApplyImmediatelyToSameSample() {
+    let usage = SystemUsage(
+      cpu: UsageReading("CPU", fraction: 0.75001),
+      memory: UsageReading("RAM", fraction: 0.95),
+      disk: UsageReading("SSD", fraction: 1))
+    let custom = usage.applying(WarningThresholds(cpu: 75, ram: 95, ssd: 100))
+    XCTAssertEqual(custom.menuSuffix, "  CPU >75%")
+    XCTAssertEqual(custom.cpu.warningColor, .systemOrange)
+    XCTAssertNil(custom.memory.warningColor)
+    XCTAssertNil(custom.disk.warningColor)
+    XCTAssertEqual(custom.disk.percent, "100%")
+    let reset = custom.applying(WarningThresholds())
+    XCTAssertEqual(reset.warnings, "RAM 95%  SSD 100%")
+    XCTAssertEqual(reset.disk.warningColor, .systemRed)
+    XCTAssertEqual(reset.warnings, usage.warnings)
+  }
+
+  func testThresholdsPersistAndReset() throws {
+    let name = "CodemonThresholdTests.\(UUID().uuidString)"
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    XCTAssertEqual(WarningThresholds.load(from: defaults), WarningThresholds())
+    let custom = WarningThresholds(cpu: 1, ram: 84, ssd: 100)
+    custom.save(to: defaults)
+    XCTAssertEqual(WarningThresholds.load(from: defaults), custom)
+    WarningThresholds(cpu: 0, ram: 82, ssd: 101).save(to: defaults)
+    XCTAssertEqual(WarningThresholds.load(from: defaults), WarningThresholds(ram: 82))
+    WarningThresholds().save(to: defaults)
+    XCTAssertEqual(WarningThresholds.load(from: defaults), WarningThresholds())
+  }
+
   func testIndependentWarnings() {
     XCTAssertEqual(warnings(0.92, 0.91, 0.93), "CPU 92%  RAM 91%  SSD 93%")
     XCTAssertEqual(warnings(0.9, 0.91, 0.93), "RAM 91%  SSD 93%")

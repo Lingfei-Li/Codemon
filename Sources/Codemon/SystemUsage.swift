@@ -3,6 +3,28 @@ import Darwin
 import Foundation
 import SwiftUI
 
+struct WarningThresholds: Equatable {
+  static let standard = 90
+  static let range = 1...100
+  private static let key = "resourceWarningPercent"
+  var cpu = standard
+  var ram = standard
+  var ssd = standard
+
+  static func load(from defaults: UserDefaults) -> Self {
+    let values = defaults.dictionary(forKey: key)
+    func percent(_ key: String) -> Int {
+      guard let value = values?[key] as? Int, range.contains(value) else { return standard }
+      return value
+    }
+    return Self(cpu: percent("cpu"), ram: percent("ram"), ssd: percent("ssd"))
+  }
+
+  func save(to defaults: UserDefaults) {
+    defaults.set(["cpu": cpu, "ram": ram, "ssd": ssd], forKey: Self.key)
+  }
+}
+
 struct UsageReading {
   let label: String
   let fraction: Double?
@@ -22,7 +44,8 @@ struct UsageReading {
     self.init(label, fraction: total > 0 ? Double(used) / Double(total) : nil, detail: detail)
   }
 
-  var high: Bool { (fraction ?? 0) > 0.9 }
+  var threshold = WarningThresholds.standard
+  var high: Bool { (fraction ?? 0) > Double(threshold) / 100 }
   var warningColor: NSColor? {
     guard high else { return nil }
     return fraction == 1 ? .systemRed : .systemOrange
@@ -31,14 +54,23 @@ struct UsageReading {
     guard let fraction else { return "—" }
     let rounded = Int((fraction * 100).rounded())
     if rounded == 100 && fraction < 1 { return ">99%" }
-    return high && rounded == 90 ? ">90%" : "\(rounded)%"
+    return high && rounded == threshold ? ">\(threshold)%" : "\(rounded)%"
   }
 }
 
 struct SystemUsage {
-  let cpu: UsageReading
-  let memory: UsageReading
-  let disk: UsageReading
+  var cpu: UsageReading
+  var memory: UsageReading
+  var disk: UsageReading
+
+  func applying(_ thresholds: WarningThresholds) -> Self {
+    var result = self
+    result.cpu.threshold = thresholds.cpu
+    result.memory.threshold = thresholds.ram
+    result.disk.threshold = thresholds.ssd
+    return result
+  }
+
   var readings: [UsageReading] { [cpu, memory, disk] }
   var attributedWarnings: NSAttributedString {
     let result = NSMutableAttributedString(string: "")

@@ -19,7 +19,14 @@ extension Session {
 final class Monitor: ObservableObject {
   @Published var panelHeight: CGFloat = 650
   private(set) var cachedActivity = [String: Session]()
-  @Published var usage: SystemUsage?
+  @Published private var sample: SystemUsage?
+  @Published var thresholds = WarningThresholds.load(from: .standard) {
+    didSet {
+      thresholds.save(to: defaults)
+      changed?()
+    }
+  }
+  var usage: SystemUsage? { sample?.applying(thresholds) }
   nonisolated private let scanner = Scanner()
   nonisolated private let sampler = SystemSampler()
   @Published var snapshot = Snapshot()
@@ -103,7 +110,7 @@ final class Monitor: ObservableObject {
       let usage = self.sampler.sample()
       DispatchQueue.main.async {
         self.busy = false
-        self.usage = usage
+        self.sample = usage
         self.local = value
         self.updated = Date()
         self.combine()
@@ -160,7 +167,7 @@ final class Monitor: ObservableObject {
       unreadChanged: previous.map(\.id) != ledger.unread.map(\.id))
     if let data = try? JSONEncoder().encode(ledger) { defaults.set(data, forKey: "ledger") }
     if updated != nil {
-      sync.update(snapshot: snapshot, ledger: ledger, usage: usage)
+      sync.update(snapshot: snapshot, ledger: ledger, usage: sample)
     }
     changed?()
   }
@@ -242,6 +249,50 @@ struct Dashboard: View {
     CGFloat(style.radii.compactCard)
   }
 
+  private func thresholdRow(_ label: String, _ value: Binding<Int>) -> some View {
+    let limits = WarningThresholds.range
+    return HStack(spacing: 10) {
+      Text(label).font(.callout.weight(.medium)).frame(width: 36, alignment: .leading)
+      Slider(
+        value: Binding(
+          get: { Double(value.wrappedValue) },
+          set: {
+            let percent = Int($0.rounded())
+            if percent != value.wrappedValue { value.wrappedValue = percent }
+          }),
+        in: Double(limits.lowerBound)...Double(limits.upperBound)
+      )
+      .tint(style.isSystemDefault ? .teal : style.accents.primary.color)
+      .accessibilityLabel("\(label) warning threshold")
+      .accessibilityValue("\(value.wrappedValue)%")
+      .accessibilityIdentifier("mac.threshold.\(label)")
+      Text("\(value.wrappedValue)%")
+        .monospacedDigit().frame(width: 42, alignment: .trailing)
+      Stepper("\(label) warning threshold", value: value, in: limits)
+        .labelsHidden()
+        .accessibilityValue("\(value.wrappedValue)%")
+    }
+    .foregroundStyle(style.isSystemDefault ? .primary : style.text.primary.color)
+  }
+
+  private var resourceWarnings: some View {
+    VStack(alignment: .leading, spacing: 7) {
+      HStack {
+        sectionHeader("Resource warnings")
+        Spacer()
+        Button("Reset to \(WarningThresholds.standard)%") { monitor.thresholds = WarningThresholds() }
+          .disabled(monitor.thresholds == WarningThresholds())
+      }
+      thresholdRow("CPU", $monitor.thresholds.cpu)
+      thresholdRow("RAM", $monitor.thresholds.ram)
+      thresholdRow("SSD", $monitor.thresholds.ssd)
+      Text("Usage appears in the menu bar when it exceeds the limit. Set a limit to 100% to turn off that warning.")
+        .font(.caption)
+        .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+  }
+
   private var contentSpacing: CGFloat {
     switch style.elevation {
     case .crisp: return 9
@@ -299,6 +350,9 @@ struct Dashboard: View {
       if preferences {
         ScrollView {
           VStack(alignment: .leading, spacing: 11) {
+            resourceWarnings
+            styledDivider
+
             VStack(alignment: .leading, spacing: 7) {
               HStack {
                 sectionHeader("Appearance")
@@ -792,7 +846,7 @@ if CommandLine.arguments.contains("--test-notification-icon") {
     } catch { snapshot.errors[.mini] = "Remote read failed: " + String(describing: error) }
   }
   Thread.sleep(forTimeInterval: 1)
-  let usage = sampler.sample()
+  let usage = sampler.sample().applying(.load(from: .standard))
   for reading in usage.readings {
     print(reading.label, reading.percent, reading.detail)
   }
