@@ -55,6 +55,8 @@
 }
 
 :root {
+  zoom: 1.5;
+
   /* Core palette */
   --ivory: #fff9ed;
   --ivory-bright: #fffdf8;
