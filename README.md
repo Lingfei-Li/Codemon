@@ -8,7 +8,7 @@ The panel shows CPU utilization across all cores since the previous sample, esti
 
 The RAM row shows a usage bar, percentage used and used/total GiB. The SSD estimate subtracts the difference between available capacity for important usage and physically free space.
 
-Each CPU, RAM usage or SSD reading strictly above 90% appears beside the session counts in the menu bar. Each clears independently at 90% or below. These warnings are visual only.
+Each CPU, RAM usage or SSD reading strictly above 90% appears beside the session counts in the menu bar. Each clears independently at 90% or below. Warnings appear in orange above 90% and turn red at exactly 100%. The panel uses the same colors.
 
 ## Build and run
 

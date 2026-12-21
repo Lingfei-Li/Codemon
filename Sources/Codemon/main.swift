@@ -294,7 +294,6 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
   func applicationDidFinishLaunching(_ notification: Notification) {
     item.button?.target = self
     item.button?.action = #selector(toggle)
-    item.button?.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
     item.button?.image = NSImage(
       systemSymbolName: "waveform.path.ecg", accessibilityDescription: "Codemon")
     item.button?.imagePosition = .imageLeading
@@ -304,9 +303,13 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
       guard let self else { return }
       let running = monitor.snapshot.sessions.filter(\.running).count
       let unread = monitor.ledger.unread.count
-      let suffix = monitor.usage?.menuSuffix ?? ""
-      item.button?.title = " \(running)  \(unread > 0 ? "●":"○") \(unread)" + suffix
-      item.button?.toolTip = "Codemon · \(running) running · \(unread) unread" + suffix
+      let title = NSMutableAttributedString(string: " \(running)  \(unread > 0 ? "●":"○") \(unread)")
+      let suffix = monitor.usage?.attributedWarnings ?? NSAttributedString(string: "")
+      title.append(suffix)
+      title.addAttribute(.font, value: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium),
+                         range: NSRange(location: 0, length: title.length))
+      item.button?.attributedTitle = title
+      item.button?.toolTip = "Codemon · \(running) running · \(unread) unread" + suffix.string
     }
     let center = UNUserNotificationCenter.current()
     center.delegate = self

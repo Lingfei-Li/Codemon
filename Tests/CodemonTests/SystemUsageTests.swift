@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 
 @testable import Codemon
@@ -52,5 +53,23 @@ final class SystemUsageTests: XCTestCase {
     let high = SystemUsage(cpu: cpu, memory: UsageReading("RAM", fraction: 0.95), disk: disk)
     XCTAssertEqual(normal.menuSuffix, "")
     XCTAssertEqual(high.menuSuffix, "  RAM 95%")
+  }
+
+  func testMenuColorsAreIndependentAndRequireFullUsageForRed() {
+    let usage = SystemUsage(
+      cpu: UsageReading("CPU", fraction: 0.9999),
+      memory: UsageReading("RAM", fraction: 1), disk: UsageReading("SSD", fraction: 0.9))
+    let text = usage.attributedWarnings
+    XCTAssertEqual(text.string, "  CPU >99%  RAM 100%")
+    for (label, color) in [("CPU >99%", NSColor.systemOrange), ("RAM 100%", NSColor.systemRed)] {
+      let range = (text.string as NSString).range(of: label)
+      guard range.location != NSNotFound else { return XCTFail("Missing warning") }
+      for i in range.location..<NSMaxRange(range) {
+        XCTAssertEqual(
+          text.attribute(.foregroundColor, at: i, effectiveRange: nil) as? NSColor, color)
+      }
+    }
+    XCTAssertNil(usage.disk.warningColor)
+    XCTAssertEqual(UsageReading("SSD", fraction: 0.9001).warningColor, .systemOrange)
   }
 }

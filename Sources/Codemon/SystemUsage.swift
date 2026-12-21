@@ -1,3 +1,4 @@
+import AppKit
 import Darwin
 import Foundation
 import SwiftUI
@@ -22,9 +23,14 @@ struct UsageReading {
   }
 
   var high: Bool { (fraction ?? 0) > 0.9 }
+  var warningColor: NSColor? {
+    guard high else { return nil }
+    return fraction == 1 ? .systemRed : .systemOrange
+  }
   var percent: String {
     guard let fraction else { return "—" }
     let rounded = Int((fraction * 100).rounded())
+    if rounded == 100 && fraction < 1 { return ">99%" }
     return high && rounded == 90 ? ">90%" : "\(rounded)%"
   }
 }
@@ -34,12 +40,19 @@ struct SystemUsage {
   let memory: UsageReading
   let disk: UsageReading
   var readings: [UsageReading] { [cpu, memory, disk] }
-  var menuSuffix: String {
-    warnings.isEmpty ? "" : "  " + warnings
+  var attributedWarnings: NSAttributedString {
+    let result = NSMutableAttributedString(string: "")
+    for reading in readings {
+      guard let color = reading.warningColor else { continue }
+      result.append(
+        NSAttributedString(
+          string: "  \(reading.label) \(reading.percent)",
+          attributes: [.foregroundColor: color]))
+    }
+    return result
   }
-  var warnings: String {
-    readings.filter(\.high).map { "\($0.label) \($0.percent)" }.joined(separator: "  ")
-  }
+  var menuSuffix: String { attributedWarnings.string }
+  var warnings: String { menuSuffix.trimmingCharacters(in: .whitespaces) }
 }
 
 struct CPUTicks {
@@ -148,15 +161,17 @@ struct UsagePanel: View {
   var body: some View {
     VStack(spacing: 9) {
       ForEach(usage.readings, id: \.label) { reading in
+        let warning = reading.warningColor.map { Color(nsColor: $0) }
         HStack(spacing: 9) {
-          Text(reading.label).fontWeight(.medium).frame(width: 34, alignment: .leading)
+          Text(reading.label).fontWeight(.medium).foregroundStyle(warning ?? .primary).frame(
+            width: 34, alignment: .leading)
           ProgressView(value: reading.fraction ?? 0).progressViewStyle(.linear)
-            .tint(reading.high ? .orange : .teal)
+            .tint(warning ?? .teal)
             .accessibilityLabel(reading.label)
           Text(reading.percent).fontWeight(.semibold)
-            .foregroundStyle(reading.high ? Color.orange : .primary)
+            .foregroundStyle(warning ?? .primary)
             .frame(width: 45, alignment: .trailing)
-          Text(reading.detail).foregroundStyle(.secondary)
+          Text(reading.detail).foregroundStyle(warning ?? .secondary)
             .frame(width: 112, alignment: .trailing)
         }
       }
