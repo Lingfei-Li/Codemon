@@ -1,1 +1,1 @@
-[![Codemon homepage](website/assets/homepage-readme.png)](https://www.codemon.io/)
+[![Codemon homepage](website/assets/homepage-readme.jpg)](https://www.codemon.io/)
