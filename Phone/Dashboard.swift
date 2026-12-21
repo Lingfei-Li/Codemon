@@ -21,6 +21,25 @@ struct PhoneDashboard: View {
     report.activities.filter { !$0.replies.isEmpty }.count
   }
 
+  private var activityUnreadByAgent: [String: Int] {
+    report.activities.reduce(into: [:]) { counts, activity in
+      guard !activity.replies.isEmpty else { return }
+      counts[activity.agent, default: 0] += activity.replies.count
+    }
+  }
+
+  private var totalUnread: Int {
+    let activityTotal = activityUnreadByAgent.values.reduce(0, +)
+    return max(report.unread, activityTotal)
+  }
+
+  private func unreadCount(for agent: AgentCount) -> Int? {
+    if let activityUnread = activityUnreadByAgent[agent.name], activityUnread > 0 {
+      return max(agent.unread ?? 0, activityUnread)
+    }
+    return agent.unread
+  }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       summarySection
@@ -51,13 +70,13 @@ struct PhoneDashboard: View {
 
       SummaryMetricTile(
         title: "Unread",
-        count: report.unread,
+        count: totalUnread,
         subtitle: unreadSubtitle,
-        systemImage: report.unread > 0 ? "bell.badge.fill" : "checkmark.circle.fill",
+        systemImage: totalUnread > 0 ? "bell.badge.fill" : "checkmark.circle.fill",
         accent: Palette.orange,
         ink: Palette.orangeInk,
         tint: Palette.orangeTint,
-        isActive: report.unread > 0,
+        isActive: totalUnread > 0,
         accessibilityID: "dashboard.unreadCard"
       )
     }
@@ -70,7 +89,7 @@ struct PhoneDashboard: View {
   }
 
   private var unreadSubtitle: String {
-    guard report.unread > 0 else { return "All caught up" }
+    guard totalUnread > 0 else { return "All caught up" }
     return unreadActivityCount == 1 ? "1 thread" : "\(unreadActivityCount) threads"
   }
 
@@ -104,7 +123,7 @@ struct PhoneDashboard: View {
                 Divider()
                   .padding(.leading, 32)
               }
-              AgentRow(agent: agent)
+              AgentRow(agent: agent, unreadCount: unreadCount(for: agent))
             }
           }
         }
@@ -433,9 +452,10 @@ private struct SummaryMetricTile: View {
 
 private struct AgentRow: View {
   let agent: AgentCount
+  let unreadCount: Int?
 
-  private var unreadCount: Int {
-    agent.unread ?? 0
+  private var resolvedUnreadCount: Int {
+    unreadCount ?? 0
   }
 
   private var hasIssue: Bool {
@@ -445,7 +465,7 @@ private struct AgentRow: View {
 
   private var indicatorColor: Color {
     if agent.running > 0 { return Palette.teal }
-    if hasIssue || unreadCount > 0 { return Palette.orange }
+    if hasIssue || resolvedUnreadCount > 0 { return Palette.orange }
     return Palette.tertiaryText
   }
 
@@ -486,9 +506,9 @@ private struct AgentRow: View {
           )
         }
 
-        if unreadCount > 0 {
+        if resolvedUnreadCount > 0 {
           StatusBadge(
-            text: "\(unreadCount) unread",
+            text: "\(resolvedUnreadCount) unread",
             foreground: Palette.orangeInk,
             background: Palette.orangeTint
           )
