@@ -1,12 +1,12 @@
 # Codemon
 
-A native macOS 14+ menu-bar monitor for local AI coding sessions and Mac mini Codex sessions. The waveform shows the number of running sessions, followed by a circle and the unread reply count. Click it for a breakdown by app, recent activity, and notification settings.
+A native macOS 14+ menu-bar monitor for local AI coding sessions and Codex sessions on the Mac mini and in Codex Cloud. The waveform shows the number of running sessions, followed by a circle and the unread reply count. Click it for a breakdown by app, recent activity, and notification settings.
 
 ## System usage
 
 The panel shows CPU utilization across all cores since the previous sample, estimated physical RAM in use (non-purgeable internal pages, wired memory and compressed storage), and startup SSD usage (Data volume allocations less reclaimable space, divided by total APFS capacity). CPU needs two samples and may briefly show a dash at launch. RAM uses GiB and disk capacity uses decimal GB.
 
-Estimated memory pressure is wired plus compressed memory as a share of total RAM. This approximation can differ from iStat. RAM usage includes app memory as well. The SSD estimate subtracts the difference between available capacity for important usage and physically free space.
+The menu bar always shows estimated memory pressure. The RAM row pairs it with the percentage used and used/total GiB. Estimated memory pressure is wired plus compressed memory as a share of total RAM. This approximation can differ from iStat. RAM usage includes app memory as well. The SSD estimate subtracts the difference between available capacity for important usage and physically free space.
 
 Each CPU, RAM usage or SSD reading strictly above 80% appears beside the session counts in the menu bar. Each clears independently at 80% or below. These warnings are visual only.
 
@@ -30,15 +30,18 @@ Codemon checks local data every five seconds while running. A running session me
 | --- | --- | --- |
 | Codex | Active turns from ~/.codex/thread_history_1.sqlite mapped to unarchived top-level threads in state_5.sqlite | Uses native read receipts and completed turns. Falls back to one per unread thread if turn history cannot be matched. |
 | Codex · Mac mini | Read-only SSH query of the mini’s Codex databases via the executable ~/.local/bin/mini-run helper when present | Independent native receipts, included in the combined menu-bar totals. |
+| Codex · Cloud | Unarchived top-level Codex Cloud sessions with active status | Native first-unread positions and completed turn IDs when available. A dash means the service omitted read receipts. |
 | Antigravity | Top-level running or non-idle sessions in ~/.gemini/antigravity/conversation_summaries.db | A changed idle step count after user input signals a possible reply. |
 | Claude Code | Top-level UUID transcripts in ~/.claude/projects. Activity without a final assistant response expires after 30 minutes of inactivity. | Detects a new final assistant response in the last 256 KiB of a transcript. |
 
+Codex Cloud uses the read-only ListThreads and ListTurns operations of the [Codex Cloud client protocol](https://github.com/openai/codex/tree/main/codex-rs/cloud-client). It checks about every 15 seconds, with a one-minute retry delay after an error. The app reads the existing Codex CLI access token and account ID from ~/.codex/auth.json for requests to codex-cloud-backend.chatgpt.com. It uses an ephemeral HTTPS session, rejects redirects, and does not save credentials or refresh tokens. Sign in again through Codex if that login expires. Cloud status and read receipt availability are independent. Missing receipts pause unread updates and reminders without blocking running counts. The protocol may change with Codex updates.
+
 The mini is checked about every 15 seconds independently of local scans. A failed check preserves unread state, pauses remote reminders and excludes unverified running sessions. Only session IDs, titles, running flags and turn identifiers return over SSH. No project files or credentials are copied.
 
-Claude Code and Antigravity use local acknowledgements. Click the checkmark beside a session to clear it, or use **Mark all read**. These controls only change Codemon. Reading a Codex reply in its original app also clears the corresponding item here. Cloud-only chats, including regular Claude chats, are outside coverage. The local file formats can change. Interrupted work, background steps, and multiple completions between scans may affect counts.
+Claude Code and Antigravity use local acknowledgements. Click the checkmark beside a session to clear it, or use **Mark all read**. These controls only change Codemon. Reading a Codex reply in its original app also clears the corresponding item here. Ordinary ChatGPT and Claude web chats are outside coverage. The local file formats can change. Interrupted work, background steps, and multiple completions between scans may affect counts.
 
 ## Alerts and privacy
 
 Allow notifications when macOS asks. The gear menu independently controls alerts for new replies and one reminder per reply still unread five minutes after detection. The initial scan quietly imports existing Codex unread items and establishes a baseline for other apps. Reminders resume after sleep or relaunch on the next successful check. Dismissing a banner leaves the reply unread.
 
-The app uses read-only SQLite connections and reads Claude transcript tails locally. It keeps identifiers, completion markers, and reminder state in user defaults. Both new-reply and five-minute reminder banners show the coding agent and the session title. Untitled sessions use a short ID. Notification previews can expose session titles on the lock screen depending on macOS settings. Remote monitoring needs the configured SSH helper. Local monitoring works offline.
+The app uses read-only SQLite connections and reads Claude transcript tails locally. It keeps identifiers, completion markers, and reminder state in user defaults. Both new-reply and five-minute reminder banners show the coding agent and the session title. Untitled sessions use a short ID. Notification previews can expose session titles on the lock screen depending on macOS settings. Remote monitoring needs the configured SSH helper. Cloud checks require connectivity. Local monitoring works offline.

@@ -23,6 +23,10 @@ final class Monitor: ObservableObject {
   @Published var denied = false
   @Published var updated: Date?
   private var busy = false
+  private var cloudBusy = false
+  private var cloudNext = Date.distantPast
+  private var cloud: [Session]?
+  private var cloudStatus = "Connecting…"
   private var miniBusy = false
   private var lastMiniCheck = Date.distantPast
   private var local = Snapshot()
@@ -42,6 +46,23 @@ final class Monitor: ObservableObject {
     }
   }
   func refresh() {
+    if !cloudBusy, Date() >= cloudNext {
+      cloudBusy = true
+      Task { @MainActor in
+        defer {
+          cloudBusy = false
+          if updated != nil { combine() }
+        }
+        do {
+          cloud = try await Cloud.scan()
+          cloudNext = Date().addingTimeInterval(15)
+        } catch {
+          cloud = nil
+          cloudStatus = ((error as? CloudError) ?? .offline).rawValue
+          cloudNext = Date().addingTimeInterval(60)
+        }
+      }
+    }
     if Mini.installed, !miniBusy, Date().timeIntervalSince(lastMiniCheck) >= 15 {
       miniBusy = true
       lastMiniCheck = Date()
@@ -76,6 +97,12 @@ final class Monitor: ObservableObject {
       value.errors[.mini] = nil
     } else {
       value.errors[.mini] = miniStatus
+    }
+    if let cloud {
+      value.sessions += cloud
+      value.errors[.cloud] = nil
+    } else {
+      value.errors[.cloud] = cloudStatus
     }
     self.snapshot = value
     let previous = self.ledger.unread
@@ -116,6 +143,7 @@ final class Monitor: ObservableObject {
 extension Provider {
   var tint: Color {
     switch self {
+    case .cloud: return .cyan
     case .mini: return .blue
     case .codex: return .teal
     case .gravity: return .indigo
@@ -124,6 +152,7 @@ extension Provider {
   }
   var symbol: String {
     switch self {
+    case .cloud: return "cloud.fill"
     case .mini: return "macmini.fill"
     case .codex: return "terminal.fill"
     case .gravity: return "triangle.fill"
@@ -189,7 +218,13 @@ struct Dashboard: View {
                 let count = active.filter { $0.provider == p }.count
                 let pending = unread.filter { $0.session.hasPrefix(p.rawValue + "/") }.count
                 Text("\(count)").foregroundStyle(count > 0 ? Color.primary : .secondary)
-                Text("\(pending)").foregroundStyle(pending > 0 ? Color.orange : .secondary)
+                if p == .cloud
+                  && monitor.snapshot.sessions.contains(where: { $0.receiptsUnavailable })
+                {
+                  Text("—").foregroundStyle(.secondary).help("Cloud read receipts unavailable")
+                } else {
+                  Text("\(pending)").foregroundStyle(pending > 0 ? Color.orange : .secondary)
+                }
               }
             }.monospacedDigit().fontWeight(.semibold)
           }
@@ -276,8 +311,7 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
       guard let self else { return }
       let running = monitor.snapshot.sessions.filter(\.running).count
       let unread = monitor.ledger.unread.count
-      let warnings = monitor.usage?.warnings ?? ""
-      let suffix = warnings.isEmpty ? "" : "  " + warnings
+      let suffix = monitor.usage?.menuSuffix ?? ""
       item.button?.title = " \(running)  \(unread > 0 ? "●":"○") \(unread)" + suffix
       item.button?.toolTip = "Codemon · \(running) running · \(unread) unread" + suffix
     }
@@ -317,6 +351,17 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
 }
 
 if CommandLine.arguments.contains("--diagnose") {
+  let done = DispatchSemaphore(value: 0)
+  Task.detached {
+    defer { done.signal() }
+    do {
+      let rows = try await Cloud.scan()
+      print(
+        "Codex · Cloud", rows.count, "tracked,", rows.filter(\.running).count, "running,",
+        rows.contains(where: { $0.receiptsUnavailable })
+          ? "unread unavailable" : "\(rows.flatMap(\.markers).count) unread")
+    } catch { print("Codex · Cloud", ((error as? CloudError) ?? .offline).rawValue) }
+  }
   let sampler = SystemSampler()
   var snapshot = Scanner().scan()
   if Mini.installed {
@@ -331,8 +376,9 @@ if CommandLine.arguments.contains("--diagnose") {
     print(reading.label, reading.percent, reading.detail)
     if let parts = reading.breakdown { print(parts.summary, "Estimated pressure", parts.pressure) }
   }
-  print("Menu warnings:", usage.warnings)
-  for p in Provider.allCases {
+  print("Menu metrics:", usage.menuSuffix)
+  done.wait()
+  for p in Provider.allCases where p != .cloud {
     let rows = snapshot.sessions.filter { $0.provider == p }
     print(
       p.rawValue,

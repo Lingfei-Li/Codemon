@@ -54,7 +54,7 @@ final class Scanner {
     for p in Provider.allCases {
       do {
         switch p {
-        case .mini: result.errors[p] = "Connecting…"
+        case .mini, .cloud: result.errors[p] = "Connecting…"
         case .codex: result.sessions += try codex()
         case .gravity: result.sessions += try gravity()
         case .claude: result.sessions += try claude()

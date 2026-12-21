@@ -3,7 +3,8 @@ import Foundation
 enum Provider: String, Codable, CaseIterable {
   case codex = "Codex"
   case mini = "Codex · Mac mini"
-  var nativeReceipts: Bool { self == .codex || self == .mini }
+  case cloud = "Codex · Cloud"
+  var nativeReceipts: Bool { self == .codex || self == .mini || self == .cloud }
   case gravity = "Antigravity"
   case claude = "Claude"
 }
@@ -15,6 +16,7 @@ struct Session: Identifiable {
   let running: Bool
   // Native unread IDs for Codex, latest completed turn marker otherwise.
   let markers: [String]
+  var receiptsUnavailable = false
   var id: String { provider.rawValue + "/" + key }
 }
 
@@ -44,7 +46,8 @@ struct Ledger: Codable {
   mutating func update(_ snapshot: Snapshot, at now: Date) -> [Alert] {
     var alerts = [Alert]()
     let sessions = Dictionary(uniqueKeysWithValues: snapshot.sessions.map { ($0.id, $0) })
-    let ready = Set(Provider.allCases.filter { snapshot.errors[$0] == nil })
+    var ready = Set(Provider.allCases.filter { snapshot.errors[$0] == nil })
+    if snapshot.sessions.contains(where: { $0.receiptsUnavailable }) { ready.remove(.cloud) }
     func available(_ id: String) -> Bool {
       ready.contains { id.hasPrefix($0.rawValue + "/") }
     }

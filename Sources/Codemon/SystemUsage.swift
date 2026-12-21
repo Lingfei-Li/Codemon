@@ -35,6 +35,10 @@ struct SystemUsage {
   let memory: UsageReading
   let disk: UsageReading
   var readings: [UsageReading] { [cpu, memory, disk] }
+  var menuSuffix: String {
+    let pressure = memory.breakdown.map { "Pressure \($0.pressure)%" } ?? "Pressure —"
+    return "  " + pressure + (warnings.isEmpty ? "" : "  " + warnings)
+  }
   var warnings: String {
     readings.filter(\.high).map { "\($0.label) \($0.percent)" }.joined(separator: "  ")
   }
@@ -166,9 +170,14 @@ struct UsagePanel: View {
       ForEach(usage.readings, id: \.label) { reading in
         HStack(spacing: 9) {
           Text(reading.label).fontWeight(.medium).frame(width: 34, alignment: .leading)
-          ProgressView(value: reading.fraction ?? 0).progressViewStyle(.linear)
-            .tint(reading.high ? .orange : .teal)
-            .accessibilityLabel(reading.label)
+          if let parts = reading.breakdown {
+            Text("Pressure \(parts.pressure)%").help("Estimated from wired and compressed memory")
+            Spacer(minLength: 0)
+          } else {
+            ProgressView(value: reading.fraction ?? 0).progressViewStyle(.linear)
+              .tint(reading.high ? .orange : .teal)
+              .accessibilityLabel(reading.label)
+          }
           Text(reading.percent).fontWeight(.semibold)
             .foregroundStyle(reading.high ? Color.orange : .primary)
             .frame(width: 45, alignment: .trailing)
@@ -176,11 +185,8 @@ struct UsagePanel: View {
             .frame(width: 112, alignment: .trailing)
         }
         if let parts = reading.breakdown {
-          VStack(alignment: .leading, spacing: 3) {
-            Text(parts.summary)
-            Text("Estimated pressure · \(parts.pressure)%")
-          }.font(.caption2).foregroundStyle(.secondary).frame(
-            maxWidth: .infinity, alignment: .leading)
+          Text(parts.summary).font(.caption2).foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
       }
     }.font(.caption).monospacedDigit().lineLimit(1).minimumScaleFactor(0.85)
