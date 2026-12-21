@@ -78,3 +78,95 @@ final class InboxDelivery {
     }
   }
 }
+
+#if os(macOS)
+enum NotificationIconDiagnostic {
+  static let testMarkerKey = "codemon.iconTestToken"
+  static let cleanupDelayNanoseconds: UInt64 = 12_000_000_000
+
+  private final class BannerPresenter: NSObject, UNUserNotificationCenterDelegate {
+    func userNotificationCenter(
+      _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+      withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+      completionHandler([.banner, .list])
+    }
+  }
+
+  static func makeRequest(
+    existingContent: UNNotificationContent?, testToken: String = UUID().uuidString
+  ) -> (request: UNNotificationRequest, testToken: String?) {
+    let content = UNMutableNotificationContent()
+    content.sound = nil
+    content.interruptionLevel = .active
+    content.threadIdentifier = InboxNotification.identifier
+
+    if let existingContent {
+      content.title = existingContent.title
+      content.subtitle = existingContent.subtitle
+      content.body = existingContent.body
+      content.userInfo = existingContent.userInfo
+      content.categoryIdentifier = existingContent.categoryIdentifier
+      return (
+        UNNotificationRequest(
+          identifier: InboxNotification.identifier, content: content, trigger: nil),
+        nil
+      )
+    }
+
+    content.title = "Codemon"
+    content.body = "Notification icon diagnostic test"
+    content.userInfo = [testMarkerKey: testToken]
+    return (
+      UNNotificationRequest(
+        identifier: InboxNotification.identifier, content: content, trigger: nil),
+      testToken
+    )
+  }
+
+  static func matchesTestToken(_ content: UNNotificationContent?, token: String) -> Bool {
+    (content?.userInfo[testMarkerKey] as? String) == token
+  }
+
+  static func run() async -> Int32 {
+    let center = UNUserNotificationCenter.current()
+    let presenter = BannerPresenter()
+    center.delegate = presenter
+    let id = InboxNotification.identifier
+
+    let delivered = await center.deliveredNotifications()
+    let existing = delivered.first(where: { $0.request.identifier == id })
+    let (request, testToken) = makeRequest(existingContent: existing?.request.content)
+
+    // Remove the old delivered shared notification only immediately before reissuing
+    // so macOS presents a fresh banner under the same identifier.
+    center.removeDeliveredNotifications(withIdentifiers: [id])
+    do {
+      try await center.add(request)
+    } catch {
+      fputs("Notification icon diagnostic failed: \(error.localizedDescription)\n", stderr)
+      return 1
+    }
+
+    if let testToken {
+      print("Presented temporary Codemon icon test banner; cleaning up in 12s if unchanged.")
+      try? await Task.sleep(nanoseconds: cleanupDelayNanoseconds)
+      let current = await center.deliveredNotifications()
+      if matchesTestToken(
+        current.first(where: { $0.request.identifier == id })?.request.content, token: testToken)
+      {
+        center.removeDeliveredNotifications(withIdentifiers: [id])
+        center.removePendingNotificationRequests(withIdentifiers: [id])
+        print("Cleaned up temporary Codemon icon test banner.")
+      } else {
+        print("Skipped cleanup because delivered notification changed.")
+      }
+    } else {
+      print("Re-presented existing Codemon inbox banner silently.")
+    }
+
+    withExtendedLifetime(presenter) {}
+    return 0
+  }
+}
+#endif

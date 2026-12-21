@@ -19,13 +19,13 @@ targets:
     platform: macOS
     sources:
       - Sources/Codemon
-      - path: Resources/AppIcon.icns
-        optional: true
+      - Apple/MacAssets.xcassets
     settings:
       base:
         PRODUCT_NAME: Codemon
         PRODUCT_BUNDLE_IDENTIFIER: com.lingfei-li.Codemon
-        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        CURRENT_PROJECT_VERSION: 4
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_FILE: Apple/Mac.plist
         INFOPLIST_KEY_LSUIElement: YES
         CODE_SIGN_ENTITLEMENTS: Apple/Mac.entitlements

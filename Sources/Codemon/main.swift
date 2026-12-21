@@ -398,21 +398,11 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
   let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   let popover = NSPopover()
   let monitor = Monitor()
-  private static func statusBarIcon() -> NSImage? {
-    if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
-      let image = NSImage(contentsOf: url)
-    {
-      image.size = NSSize(width: 18, height: 18)
-      image.isTemplate = false
-      image.accessibilityDescription = "Codemon"
-      return image
-    }
-    return NSImage(systemSymbolName: "waveform.path.ecg", accessibilityDescription: "Codemon")
-  }
   func applicationDidFinishLaunching(_ notification: Notification) {
     item.button?.target = self
     item.button?.action = #selector(toggle)
-    item.button?.image = Self.statusBarIcon()
+    item.button?.image = NSImage(
+      systemSymbolName: "waveform.path.ecg", accessibilityDescription: "Codemon")
     item.button?.imagePosition = .imageLeading
     popover.behavior = .transient
     let host = NSHostingController(rootView: Dashboard(monitor: monitor))
@@ -482,7 +472,13 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
   }
 }
 
-if CommandLine.arguments.contains("--notification-count") {
+if CommandLine.arguments.contains("--test-notification-icon") {
+  Task {
+    let code = await NotificationIconDiagnostic.run()
+    exit(code)
+  }
+  dispatchMain()
+} else if CommandLine.arguments.contains("--notification-count") {
   UNUserNotificationCenter.current().getDeliveredNotifications { notifications in
     print(
       "Delivered:", notifications.count, "shared:",
