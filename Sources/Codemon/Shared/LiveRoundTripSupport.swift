@@ -84,9 +84,10 @@ import Foundation
         }
 
         var userPrefix: String?
-        if status == .available {
-          let userID = try await container.userRecordID()
-          userPrefix = String(userID.recordName.prefix(8))
+        if status == .available || status == .temporarilyUnavailable {
+          if let userID = try? await container.userRecordID() {
+            userPrefix = String(userID.recordName.prefix(8))
+          }
         }
 
         let state = try await SyncStore.fetch()
@@ -107,13 +108,13 @@ import Foundation
         let container = CKContainer(identifier: SyncStore.containerIdentifier)
         let status = try await container.accountStatus()
         switch status {
-        case .available:
-          break
+        case .available, .temporarilyUnavailable:
+          _ = try await container.userRecordID()
         case .noAccount:
           throw SyncError.noAccount
         case .restricted:
           throw SyncError.restricted
-        case .couldNotDetermine, .temporarilyUnavailable:
+        case .couldNotDetermine:
           throw SyncError.temporarilyUnavailable
         @unknown default:
           throw SyncError.temporarilyUnavailable
