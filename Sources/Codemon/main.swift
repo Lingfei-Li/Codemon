@@ -16,6 +16,8 @@ extension Session {
 }
 
 final class Monitor: ObservableObject {
+  @Published var usage: SystemUsage?
+  private let sampler = SystemSampler()
   @Published var snapshot = Snapshot()
   @Published var ledger = Ledger()
   @Published var denied = false
@@ -39,8 +41,10 @@ final class Monitor: ObservableObject {
     busy = true
     DispatchQueue.global(qos: .utility).async {
       let value = self.scanner.scan()
+      let usage = self.sampler.sample()
       DispatchQueue.main.async {
         self.busy = false
+        self.usage = usage
         self.snapshot = value
         let previous = self.ledger.unread
         let alerts = self.ledger.update(value, at: Date())
@@ -134,6 +138,7 @@ struct Dashboard: View {
           ).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }.toggleStyle(.switch).controlSize(.small).frame(maxWidth: .infinity, alignment: .leading)
       } else {
+        if let usage = monitor.usage { UsagePanel(usage: usage) }
         Grid(horizontalSpacing: 14, verticalSpacing: 11) {
           GridRow {
             Text("Sessions").gridColumnAlignment(.leading)
@@ -240,8 +245,10 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
       guard let self else { return }
       let running = monitor.snapshot.sessions.filter(\.running).count
       let unread = monitor.ledger.unread.count
-      item.button?.title = " \(running)  \(unread > 0 ? "●":"○") \(unread)"
-      item.button?.toolTip = "Codemon · \(running) running · \(unread) unread"
+      let warnings = monitor.usage?.warnings ?? ""
+      let suffix = warnings.isEmpty ? "" : "  " + warnings
+      item.button?.title = " \(running)  \(unread > 0 ? "●":"○") \(unread)" + suffix
+      item.button?.toolTip = "Codemon · \(running) running · \(unread) unread" + suffix
     }
     let center = UNUserNotificationCenter.current()
     center.delegate = self
@@ -279,7 +286,12 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
 }
 
 if CommandLine.arguments.contains("--diagnose") {
+  let sampler = SystemSampler()
   let snapshot = Scanner().scan()
+  Thread.sleep(forTimeInterval: 1)
+  let usage = sampler.sample()
+  for reading in usage.readings { print(reading.label, reading.percent, reading.detail) }
+  print("Menu warnings:", usage.warnings)
   for p in Provider.allCases {
     let rows = snapshot.sessions.filter { $0.provider == p }
     print(

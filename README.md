@@ -2,6 +2,12 @@
 
 A native macOS 14+ menu-bar monitor for local AI coding sessions. The waveform shows the number of running sessions, followed by a circle and the unread reply count. Click it for a breakdown by app, recent activity, and notification settings.
 
+## System usage
+
+The panel shows CPU utilization across all cores since the previous sample, estimated physical RAM in use (non-purgeable internal pages, wired memory and compressed storage), and occupied space on the startup SSD (total capacity less available space on the Data volume). CPU needs two samples and may briefly show a dash at launch. RAM uses GiB and disk capacity uses decimal GB.
+
+Every metric strictly above 80% appears beside the session counts in the menu bar. Each clears independently at 80% or below. These warnings are visual only.
+
 ## Build and run
 
 With Xcode installed, run these commands from the repository root.
