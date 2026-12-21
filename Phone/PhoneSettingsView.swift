@@ -24,6 +24,12 @@ struct PhoneSettingsView: View {
         syncSection
           .listRowBackground(rowBackground)
           .listRowSeparatorTint(rowSeparator)
+        Section {
+          NavigationLink("Developer") {
+            developerView
+          }
+          .accessibilityIdentifier("settings.developerButton")
+        }
         aboutSection
           .listRowBackground(rowBackground)
           .listRowSeparatorTint(rowSeparator)
@@ -212,6 +218,44 @@ struct PhoneSettingsView: View {
     } header: {
       sectionHeader("Privacy")
     }
+  }
+
+  private var developerView: some View {
+    Form {
+      Section("Sync diagnostics") {
+        LabeledContent("Container", value: PhoneController.cloudKitContainerID)
+        LabeledContent("Account", value: controller.accountStatus.displayName)
+        LabeledContent("Refresh", value: controller.isRefreshing ? "In progress" : "Idle")
+        LabeledContent("Last successful fetch") {
+          if let date = controller.lastFetchedAt {
+            Text(date.formatted(date: .abbreviated, time: .standard))
+          } else {
+            Text("None this launch")
+          }
+        }
+        LabeledContent("Issue", value: controller.syncIssue?.message ?? "None")
+        LabeledContent("Selected device ID", value: controller.selectedDeviceID ?? "None")
+        Button("Refresh Now") {
+          Task { await controller.refresh(reason: .manual) }
+        }
+        .disabled(controller.isRefreshing)
+      }
+      Section("Mac reports") {
+        if controller.sortedDevices.isEmpty {
+          Text("No reports")
+        }
+        ForEach(controller.sortedDevices) { report in
+          VStack(alignment: .leading, spacing: 4) {
+            Text(report.name).font(.headline)
+            Text("ID: \(report.id)").textSelection(.enabled)
+            Text("Updated: \(report.updated.formatted(date: .abbreviated, time: .standard))")
+            Text(report.stale ? "Stale" : "Current")
+          }
+          .font(.caption)
+        }
+      }
+    }
+    .navigationTitle("Developer")
   }
 
   private var permissionLabel: String {
