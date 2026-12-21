@@ -869,7 +869,8 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
   }
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
   {
-    show()
+    // Notification clicks can also trigger an app reopen. The status item is
+    // the explicit way to open the popover, so reopening must not show it.
     return false
   }
   @objc func toggle() {
@@ -900,9 +901,28 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
     _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
+    let info = response.notification.request.content.userInfo
+    let provider = info[InboxNotification.providerKey] as? String
+    let sessionKey = info[InboxNotification.sessionKey] as? String
     Task { @MainActor in
-      self.show()
-      completionHandler()
+      if self.popover.isShown { self.popover.performClose(nil) }
+      guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+        let provider, let bundleID = NotificationAgent.bundleIdentifier(for: provider),
+        let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
+      else {
+        self.show()
+        completionHandler()
+        return
+      }
+      let configuration = NSWorkspace.OpenConfiguration()
+      let urls = NotificationAgent.conversationURL(provider: provider, key: sessionKey).map { [$0] } ?? []
+      NSWorkspace.shared.open(urls, withApplicationAt: appURL, configuration: configuration) {
+        _, error in
+        Task { @MainActor in
+          if error != nil { self.show() }
+          completionHandler()
+        }
+      }
     }
   }
 }

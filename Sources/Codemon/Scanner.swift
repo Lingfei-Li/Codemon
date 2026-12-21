@@ -110,7 +110,7 @@ final class Scanner {
       ).first?.first
       return Session(
         provider: .codex, key: r[0], title: r[2], running: running, markers: markers,
-        preview: Session.excerpt(preview))
+        preview: Session.excerpt(preview), navigationKey: r[0])
     }
   }
   func gravity() throws -> [Session] {

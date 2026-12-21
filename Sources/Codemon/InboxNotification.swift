@@ -3,6 +3,8 @@ import UserNotifications
 
 struct InboxNotification {
   static let identifier = "codemon.unread"
+  static let providerKey = "codemon.provider"
+  static let sessionKey = "codemon.sessionKey"
   let unread: [Reply]
   let sessions: [Session]
   let alerts: [Alert]
@@ -17,6 +19,7 @@ struct InboxNotification {
     let content: UNMutableNotificationContent
     if let row = sessions.first(where: { $0.id == focus.session }) {
       content = row.notification(reminder: event?.reminder ?? false)
+      content.userInfo = [Self.providerKey: row.provider.rawValue, Self.sessionKey: row.navigationKey ?? row.key]
       if event == nil {
         content.title = row.provider == .claude ? "Claude Code" : row.provider.rawValue
       }
@@ -67,7 +70,7 @@ final class InboxDelivery {
         center.removeDeliveredNotifications(withIdentifiers: [id])
         return
       }
-      if migrate && legacy.isEmpty && !unreadChanged && inbox.alerts.isEmpty { return }
+      if migrate && legacy.isEmpty && !delivered.contains(id) && !unreadChanged && inbox.alerts.isEmpty { return }
       guard
         let request = inbox.request(
           existing: delivered.contains(id) || (migrate && !legacy.isEmpty))

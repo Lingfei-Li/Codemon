@@ -9,6 +9,26 @@ enum Provider: String, Codable, CaseIterable {
   case claude = "Claude"
 }
 
+
+// Bundle identifiers for the desktop applications that own each provider.
+enum NotificationAgent {
+  static func conversationURL(provider: String, key: String?) -> URL? {
+    // Codex resolves the host for a known thread from its own thread catalog.
+    guard (provider == Provider.codex.rawValue || provider == Provider.mini.rawValue), let key,
+      UUID(uuidString: key) != nil else { return nil }
+    return URL(string: "codex://threads/\(key)")
+  }
+
+  static func bundleIdentifier(for rawProvider: String) -> String? {
+    guard let provider = Provider(rawValue: rawProvider) else { return nil }
+    switch provider {
+    case .codex, .mini, .cloud: return "com.openai.codex"
+    case .gravity: return "com.google.GeminiMacOS"
+    case .claude: return "com.anthropic.claudefordesktop"
+    }
+  }
+}
+
 struct Session: Identifiable {
   let provider: Provider
   let key: String
@@ -19,6 +39,8 @@ struct Session: Identifiable {
   var receiptsUnavailable = false
   // Only the activity panel uses this text. Never add it to the ledger or sync payload.
   var preview: String? = nil
+  // Native UI thread ID can differ from the history file ID used for receipts.
+  var navigationKey: String? = nil
 
   static func excerpt(_ text: String?) -> String? {
     guard let text else { return nil }
