@@ -1,6 +1,56 @@
-# Codemon
+<div align="center">
+  <img src="website/assets/app-icon-128.png" alt="Codemon app icon" width="96">
 
-A native macOS 14+ menu-bar monitor for local AI coding sessions and Codex sessions on the Mac mini and in Codex Cloud. The waveform shows the number of running sessions, followed by a circle and the unread reply count. Click it for a breakdown by app, recent activity, and notification settings.
+  # Codemon
+
+  **Keep an eye on your coding agents. Get back to building.**
+
+  A native menu-bar monitor for macOS, with an optional iPhone companion.
+  See running sessions, unread replies, and system stats at a glance.
+
+  [Explore codemon.io](https://codemon.io) · [Try the demo](https://codemon.io/#demo) · [Get started](#get-started) · [iPhone setup](#iphone-and-icloud)
+
+  <img src="website/art/caravan.png" alt="Codemon's pixel-art caravan of coding agents" width="720">
+</div>
+
+---
+
+## Your agents, all in one place
+
+Codemon lives in your menu bar and brings together Codex, Claude Code, and Antigravity. It is free and open source, needs no Codemon account, and reads local agent data on your Mac. Optional private iCloud sync brings a snapshot to iPhone.
+
+- **Know what's running.** See active sessions and unread replies across supported agents, plus CPU, RAM, and SSD usage.
+- **Catch the next reply.** Get optional alerts and five-minute reminders; expand activity previews in the Mac panel.
+- **Take a glance on iPhone.** View synced counts and Mac stats in the app, Home Screen widget, and Live Activity.
+- **Make it yours.** Pick an appearance and configure alerts in the app or through the local Codex MCP server.
+- **Keep control of your data.** Local monitoring works without a Codemon server. iCloud sync is optional; message previews stay on your Mac.
+
+## Get started
+
+You need macOS 14 or later and Xcode. From the repository root:
+
+```sh
+swift test
+./build.sh
+open .build/Codemon.app
+```
+
+This creates an ad hoc signed Mac app for local monitoring; it does **not** enable iCloud sync. Quit any running copy before installing a new build. Copy the app to `~/Applications` if you want to keep it there, then open it and allow notifications if you want alerts.
+
+## iPhone and iCloud
+
+The iPhone app, widget, and Live Activity require a signed CloudKit build and the same iCloud account on both devices. The iPhone app is built from source; it is not currently offered as a public download on the website.
+
+1. Set up an Apple Developer team, signing, and the shared CloudKit container as described in the [Apple development guide](Apple/README.md).
+2. Generate and open the Xcode project with `xcodegen generate` and `open Codemon.xcodeproj`.
+3. Build and run the signed **CodemonMac** and **CodemonPhone** targets. Enable **Sync via iCloud** on the Mac and add the Codemon widget on iPhone if desired.
+4. Use the iPhone **Live Activity** setting to turn the Lock Screen and Dynamic Island display on or off. Background updates depend on iOS scheduling; a stale report means the Mac's last update is old.
+
+Local monitoring requires no iCloud account. Sync shares session titles, counts, read markers, and Mac metrics through your private iCloud database; activity message previews are not included. Signed builds must use the same CloudKit container and environment.
+
+---
+
+## How it works
 
 ## Activity previews
 
@@ -14,19 +64,11 @@ The panel shows CPU utilization across all cores since the previous sample, esti
 
 The RAM row shows a usage bar, percentage used and used/total GiB. The SSD estimate subtracts the difference between available capacity for important usage and physically free space.
 
-Each CPU, RAM usage or SSD reading strictly above 90% appears beside the session counts in the menu bar. Each clears independently at 90% or below. Warnings appear in orange above 90% and turn red at exactly 100%. The panel uses the same colors.
+CPU, RAM, and SSD warnings appear in the menu bar when usage exceeds their configured thresholds. The limits can be changed in settings; set a limit to 100% to turn off that warning.
 
-## Build and run
+### Local diagnostics
 
-With Xcode installed, run these commands from the repository root.
-
-```sh
-swift test
-./build.sh
-open .build/Codemon.app
-```
-
-The build script creates an ad hoc signed application for local use. Quit any running copy before installing a new build. To install, copy the app into ~/Applications. Launch the app bundle to register for macOS notifications. For a read-only console check, run `.build/Codemon.app/Contents/MacOS/Codemon --diagnose`.
+For a read-only console check, run `.build/Codemon.app/Contents/MacOS/Codemon --diagnose`.
 
 ## Configure Codemon with Codex
 
@@ -61,3 +103,7 @@ Claude Code and Antigravity use local acknowledgements. Click the checkmark besi
 Allow notifications when macOS asks. The gear menu independently controls alerts for new replies and one reminder per reply still unread five minutes after detection. The initial scan quietly imports existing Codex unread items and establishes a baseline for other apps. Reminders resume after sleep or relaunch on the next successful check. All agents share one notification. New alerts and reminders replace it with the latest agent, session title and unread total. Reading replies updates an existing notification quietly. Clearing the last one removes it. Dismissing a banner leaves the reply unread.
 
 The app uses read-only SQLite connections and reads Claude transcript tails locally. It keeps identifiers, completion markers, and reminder state in user defaults. Both new-reply and five-minute reminder banners show the coding agent and the session title. Untitled sessions use a short ID. Notification previews can expose session titles on the lock screen depending on macOS settings. Remote monitoring needs the configured SSH helper. Cloud checks require connectivity. Local monitoring works offline.
+
+## License
+
+Codemon is open source under the [MIT License](LICENSE).
