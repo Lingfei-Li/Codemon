@@ -424,121 +424,14 @@ struct Dashboard: View {
         .frame(maxHeight: .infinity)
       } else {
         if let usage = monitor.usage { UsagePanel(usage: usage) }
-        Grid(horizontalSpacing: 14, verticalSpacing: style.elevation == .crisp ? 9 : 11) {
-          GridRow {
-            Text(style.headingText("Sessions")).gridColumnAlignment(.leading)
-            Text(style.headingText("Running")).gridColumnAlignment(.trailing)
-            Text(style.headingText("Unread")).gridColumnAlignment(.trailing)
-          }
-          .font(.caption.weight(style.typography.headingWeight.swiftUI))
-          .tracking(style.typography.headingTracking)
-          .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
-          ForEach(Provider.allCases.filter { $0 != .mini || Mini.installed }, id: \.self) { p in
-            GridRow {
-              HStack {
-                Image(systemName: p.symbol).foregroundStyle(p.tint).frame(width: 19)
-                Text(p.rawValue)
-                  .fontWeight(style.typography.rowTitleWeight.swiftUI)
-                  .foregroundStyle(style.isSystemDefault ? .primary : style.text.primary.color)
-                Spacer()
-              }
-              if let error = monitor.snapshot.errors[p] {
-                Text(error)
-                  .font(.caption)
-                  .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
-                  .gridCellColumns(2)
-              } else {
-                let count = active.filter { $0.provider == p }.count
-                let pending = unread.filter { $0.session.hasPrefix(p.rawValue + "/") }.count
-                Text("\(count)")
-                  .foregroundStyle(
-                    count > 0
-                      ? (style.isSystemDefault ? Color.primary : style.text.primary.color)
-                      : (style.isSystemDefault ? Color.secondary : style.text.tertiary.color)
-                  )
-                if p == .cloud
-                  && monitor.snapshot.sessions.contains(where: { $0.receiptsUnavailable })
-                {
-                  Text("—")
-                    .foregroundStyle(style.isSystemDefault ? .secondary : style.text.tertiary.color)
-                    .help("Cloud read receipts unavailable")
-                } else {
-                  Text("\(pending)")
-                    .foregroundStyle(
-                      pending > 0
-                        ? (style.isSystemDefault ? Color.orange : style.accents.warningInk.color)
-                        : (style.isSystemDefault ? Color.secondary : style.text.tertiary.color)
-                    )
-                }
-              }
-            }
-            .font(.system(.body, design: style.typography.numericDesign.swiftUI, weight: .semibold))
-            .monospacedDigit()
-          }
-        }
-        .padding(style.elevation == .crisp ? 11 : 13)
-        .background {
-          if style.isSystemDefault {
-            RoundedRectangle(cornerRadius: 12)
-              .fill(.primary.opacity(0.05))
-          } else {
-            ZStack(alignment: .topLeading) {
-              style.surfaces.card.color
-              if style.elevation == .layered, let glow = style.surfaces.ambientGlow {
-                LinearGradient(
-                  colors: [glow.color.opacity(0.08), Color.clear],
-                  startPoint: .topLeading,
-                  endPoint: .bottomTrailing
-                )
-              }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: cardCornerRadius, style: .continuous))
-          }
-        }
-        .overlay {
-          if !style.isSystemDefault {
-            RoundedRectangle(cornerRadius: cardCornerRadius, style: .continuous)
-              .strokeBorder(style.borders.subtle.color, lineWidth: CGFloat(style.borders.width))
-          }
-        }
-        .shadow(
-          color: style.elevation == .airy ? Color.black.opacity(0.06) : .clear,
-          radius: style.elevation == .airy ? 8 : 0,
-          x: 0,
-          y: style.elevation == .airy ? 3 : 0
-        )
         HStack {
           sectionHeader("Activity")
           Spacer()
           if !unread.isEmpty {
-            if style.isSystemDefault {
-              Button("Mark all read") { monitor.clear() }.buttonStyle(.link).font(.callout)
-            } else {
-              Button {
-                monitor.clear()
-              } label: {
-                Text("Mark all read")
-                  .font(.caption.weight(.semibold))
-                  .foregroundStyle(style.accents.warningInk.color)
-                  .padding(.horizontal, 9)
-                  .padding(.vertical, 4)
-                  .background(
-                    style.accents.warningTint.color,
-                    in: RoundedRectangle(
-                      cornerRadius: style.badgeCornerRadius(height: 22),
-                      style: .continuous
-                    )
-                  )
-                  .overlay(
-                    RoundedRectangle(
-                      cornerRadius: style.badgeCornerRadius(height: 22),
-                      style: .continuous
-                    )
-                    .strokeBorder(style.accents.warning.color.opacity(0.32), lineWidth: 0.75)
-                  )
-              }
-              .buttonStyle(.plain)
-            }
+            Button("Mark all read") { monitor.clear() }
+              .buttonStyle(.link)
+              .font(.callout.weight(.medium))
+              .foregroundStyle(style.isSystemDefault ? Color.accentColor : style.accents.warningInk.color)
           }
         }
         if ids.isEmpty {
@@ -547,7 +440,8 @@ struct Dashboard: View {
             systemImage: "checkmark.circle"
           )
           .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
-          .frame(maxHeight: .infinity)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.vertical, 6)
         } else {
           ScrollView {
             LazyVStack(spacing: 0) {
@@ -657,6 +551,74 @@ struct Dashboard: View {
               }
             }
           }.frame(maxHeight: .infinity)
+        }
+        Grid(horizontalSpacing: 14, verticalSpacing: style.elevation == .crisp ? 8 : 10) {
+          GridRow {
+            Text(style.headingText("Sessions")).gridColumnAlignment(.leading)
+            Text(style.headingText("Running")).gridColumnAlignment(.trailing)
+            Text(style.headingText("Unread")).gridColumnAlignment(.trailing)
+          }
+          .font(.caption.weight(style.typography.headingWeight.swiftUI))
+          .tracking(style.typography.headingTracking)
+          .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
+          ForEach(Provider.allCases.filter { $0 != .mini || Mini.installed }, id: \.self) { p in
+            GridRow {
+              HStack {
+                Image(systemName: p.symbol).foregroundStyle(p.tint).frame(width: 19)
+                Text(p.rawValue)
+                  .fontWeight(style.typography.rowTitleWeight.swiftUI)
+                  .foregroundStyle(style.isSystemDefault ? .primary : style.text.primary.color)
+                Spacer()
+              }
+              if let error = monitor.snapshot.errors[p] {
+                Text(error)
+                  .font(.caption)
+                  .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
+                  .gridCellColumns(2)
+              } else {
+                let count = active.filter { $0.provider == p }.count
+                let pending = unread.filter { $0.session.hasPrefix(p.rawValue + "/") }.count
+                Text("\(count)")
+                  .foregroundStyle(
+                    count > 0
+                      ? (style.isSystemDefault ? Color.primary : style.text.primary.color)
+                      : (style.isSystemDefault ? Color.secondary : style.text.tertiary.color)
+                  )
+                if p == .cloud
+                  && monitor.snapshot.sessions.contains(where: { $0.receiptsUnavailable })
+                {
+                  Text("—")
+                    .foregroundStyle(style.isSystemDefault ? .secondary : style.text.tertiary.color)
+                    .help("Cloud read receipts unavailable")
+                } else {
+                  Text("\(pending)")
+                    .foregroundStyle(
+                      pending > 0
+                        ? (style.isSystemDefault ? Color.orange : style.accents.warningInk.color)
+                        : (style.isSystemDefault ? Color.secondary : style.text.tertiary.color)
+                    )
+                }
+              }
+            }
+            .font(.system(.body, design: style.typography.numericDesign.swiftUI, weight: .semibold))
+            .monospacedDigit()
+          }
+        }
+        .padding(style.elevation == .crisp ? 10 : 12)
+        .background {
+          if style.isSystemDefault {
+            RoundedRectangle(cornerRadius: 12)
+              .fill(.primary.opacity(0.05))
+          } else {
+            style.surfaces.card.color
+              .clipShape(RoundedRectangle(cornerRadius: cardCornerRadius, style: .continuous))
+          }
+        }
+        .overlay {
+          if !style.isSystemDefault {
+            RoundedRectangle(cornerRadius: cardCornerRadius, style: .continuous)
+              .strokeBorder(style.borders.subtle.color, lineWidth: CGFloat(style.borders.width))
+          }
         }
       }
       if monitor.denied {

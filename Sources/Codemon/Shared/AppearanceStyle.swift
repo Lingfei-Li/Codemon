@@ -341,7 +341,7 @@ struct AppearanceStyle: Identifiable, Hashable, Sendable {
 enum AppearanceCatalog {
   static let codemon = AppearanceStyle(
     id: "codemon",
-    name: "Codemon",
+    name: "System",
     subtitle: "System · Native",
     colorScheme: .system,
     elevation: .native,
@@ -479,7 +479,7 @@ enum AppearanceCatalog {
 
   static let brex = AppearanceStyle(
     id: "brex",
-    name: "Brex",
+    name: "Ember",
     subtitle: "Carbon · Warm",
     colorScheme: .dark,
     elevation: .layered,
@@ -542,7 +542,7 @@ enum AppearanceCatalog {
 
   static let linear = AppearanceStyle(
     id: "linear",
-    name: "Linear",
+    name: "Dusk",
     subtitle: "Compact · Crisp",
     colorScheme: .dark,
     elevation: .crisp,
@@ -605,7 +605,7 @@ enum AppearanceCatalog {
 
   static let notion = AppearanceStyle(
     id: "notion",
-    name: "Notion",
+    name: "Paper",
     subtitle: "Paper · Minimal",
     colorScheme: .light,
     elevation: .flat,
@@ -668,7 +668,7 @@ enum AppearanceCatalog {
 
   static let spotify = AppearanceStyle(
     id: "spotify",
-    name: "Spotify",
+    name: "Pulse",
     subtitle: "Dark · Bold",
     colorScheme: .dark,
     elevation: .bold,
@@ -731,7 +731,7 @@ enum AppearanceCatalog {
 
   static let airbnb = AppearanceStyle(
     id: "airbnb",
-    name: "Airbnb",
+    name: "Bloom",
     subtitle: "White · Airy",
     colorScheme: .light,
     elevation: .airy,
