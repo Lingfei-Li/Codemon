@@ -104,6 +104,11 @@ struct PhoneSettingsView: View {
 
   private var notificationsSection: some View {
     Section {
+      Toggle("Live Activity", isOn: Binding(
+        get: { controller.liveActivityEnabled },
+        set: { controller.setLiveActivityEnabled($0) }
+      ))
+      .accessibilityIdentifier("settings.liveActivityToggle")
       if controller.isFixtureMode {
         Label {
           VStack(alignment: .leading, spacing: 2) {
@@ -156,7 +161,7 @@ struct PhoneSettingsView: View {
     } footer: {
       if !controller.isFixtureMode {
         Text(
-          "Notifications are optional and driven by silent iCloud updates. All coding agents and Macs share one updating notification banner — never stacked alerts. Five-minute reminders are scheduled when unread replies arrive and cancel automatically when read."
+          "Live Activities show running sessions and unread replies on the Lock Screen and Dynamic Island. Updates depend on iOS allowing Codemon to refresh in the background. Notifications use silent iCloud updates."
         )
         .foregroundStyle(style.isSystemDefault ? Color(uiColor: .secondaryLabel) : style.text.secondary.color)
       }

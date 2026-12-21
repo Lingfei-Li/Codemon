@@ -10,6 +10,12 @@ final class AppearanceTests: XCTestCase {
     XCTAssertEqual(Set(AppearanceCatalog.all.map(\.name)).count, 6)
   }
 
+  func testLegacyThemeSelectionsArePreserved() {
+    for (old, new) in ["brex": "ember", "linear": "dusk", "notion": "paper", "spotify": "pulse", "airbnb": "bloom"] {
+      XCTAssertEqual(AppearanceCatalog.normalizedID(for: old), new)
+    }
+  }
+
   func testDefaultIsSystemStyle() {
     XCTAssertEqual(AppearanceStorage.defaultID, AppearanceCatalog.defaultStyle.id)
     XCTAssertTrue(AppearanceCatalog.defaultStyle.isSystemDefault)

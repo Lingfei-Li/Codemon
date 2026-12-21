@@ -12,7 +12,7 @@ enum SettingsMCP {
   static func settings(_ defaults: UserDefaults) -> [String: Any] {
     ["newAlerts": defaults.object(forKey: "newAlerts") as? Bool ?? true,
      "reminders": defaults.object(forKey: "reminders") as? Bool ?? true,
-     "appearance": defaults.string(forKey: AppearanceStorage.key) ?? AppearanceStorage.defaultID,
+     "appearance": AppearanceCatalog.normalizedID(for: defaults.string(forKey: AppearanceStorage.key)),
      "availableAppearances": appearances]
   }
 

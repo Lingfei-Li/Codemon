@@ -477,8 +477,8 @@ enum AppearanceCatalog {
     )
   )
 
-  static let brex = AppearanceStyle(
-    id: "brex",
+  static let ember = AppearanceStyle(
+    id: "ember",
     name: "Ember",
     subtitle: "Carbon · Warm",
     colorScheme: .dark,
@@ -540,8 +540,8 @@ enum AppearanceCatalog {
     )
   )
 
-  static let linear = AppearanceStyle(
-    id: "linear",
+  static let dusk = AppearanceStyle(
+    id: "dusk",
     name: "Dusk",
     subtitle: "Compact · Crisp",
     colorScheme: .dark,
@@ -603,8 +603,8 @@ enum AppearanceCatalog {
     )
   )
 
-  static let notion = AppearanceStyle(
-    id: "notion",
+  static let paper = AppearanceStyle(
+    id: "paper",
     name: "Paper",
     subtitle: "Paper · Minimal",
     colorScheme: .light,
@@ -666,8 +666,8 @@ enum AppearanceCatalog {
     )
   )
 
-  static let spotify = AppearanceStyle(
-    id: "spotify",
+  static let pulse = AppearanceStyle(
+    id: "pulse",
     name: "Pulse",
     subtitle: "Dark · Bold",
     colorScheme: .dark,
@@ -729,8 +729,8 @@ enum AppearanceCatalog {
     )
   )
 
-  static let airbnb = AppearanceStyle(
-    id: "airbnb",
+  static let bloom = AppearanceStyle(
+    id: "bloom",
     name: "Bloom",
     subtitle: "White · Airy",
     colorScheme: .light,
@@ -796,16 +796,18 @@ enum AppearanceCatalog {
 
   static let all: [AppearanceStyle] = [
     codemon,
-    brex,
-    linear,
-    notion,
-    spotify,
-    airbnb,
+    ember,
+    dusk,
+    paper,
+    pulse,
+    bloom,
   ]
 
   static func style(for id: String?) -> AppearanceStyle {
     guard let id, !id.isEmpty else { return defaultStyle }
-    return all.first { $0.id == id } ?? defaultStyle
+    let legacyIDs = ["brex": "ember", "linear": "dusk", "notion": "paper", "spotify": "pulse", "airbnb": "bloom"]
+    let currentID = legacyIDs[id] ?? id
+    return all.first { $0.id == currentID } ?? defaultStyle
   }
 
   static func normalizedID(for id: String?) -> String {

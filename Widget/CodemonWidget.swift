@@ -5,6 +5,7 @@ import WidgetKit
 struct CodemonWidgetBundle: WidgetBundle {
   var body: some Widget {
     CodemonWidget()
+    CodemonLiveActivity()
   }
 }
 

@@ -92,6 +92,7 @@ final class PhoneController: ObservableObject {
     static let accountRecordName = "codemon.phone.accountRecordName"
     static let newAlertsEnabled = "codemon.phone.newAlertsEnabled"
     static let remindersEnabled = "codemon.phone.remindersEnabled"
+    static let liveActivityEnabled = "codemon.phone.liveActivityEnabled"
   }
 
   private struct PendingRead {
@@ -120,6 +121,7 @@ final class PhoneController: ObservableObject {
   @Published private(set) var notificationStatus: UNAuthorizationStatus = .notDetermined
   @Published private(set) var newReplyAlertsEnabled: Bool
   @Published private(set) var remindersEnabled: Bool
+  @Published private(set) var liveActivityEnabled: Bool
   @Published private(set) var subscriptionActive = false
   @Published private(set) var hasVerifiedAccountThisLaunch: Bool
 
@@ -127,6 +129,7 @@ final class PhoneController: ObservableObject {
 
   private let defaults: UserDefaults
   private let notificationManager: PhoneNotificationManager
+  private let liveActivityManager = PhoneLiveActivityManager()
   private var syncedState = SyncState()
   private var pendingReads: [PendingRead] = []
   private var registeredForRemoteNotifications = false
@@ -147,6 +150,7 @@ final class PhoneController: ObservableObject {
     self.hasVerifiedAccountThisLaunch = fixture
     self.newReplyAlertsEnabled = fixture ? false : defaults.bool(forKey: DefaultsKey.newAlertsEnabled)
     self.remindersEnabled = fixture ? false : defaults.bool(forKey: DefaultsKey.remindersEnabled)
+    self.liveActivityEnabled = defaults.object(forKey: DefaultsKey.liveActivityEnabled) as? Bool ?? true
 
     if !fixture {
       loadCachedState()
@@ -194,6 +198,17 @@ final class PhoneController: ObservableObject {
   func selectDevice(_ id: String) {
     guard state.devices[id] != nil else { return }
     selectedDeviceID = id
+    updateLiveActivity()
+  }
+
+  func setLiveActivityEnabled(_ enabled: Bool) {
+    liveActivityEnabled = enabled
+    defaults.set(enabled, forKey: DefaultsKey.liveActivityEnabled)
+    updateLiveActivity()
+  }
+
+  private func updateLiveActivity() {
+    liveActivityManager.schedule(report: selectedReport, enabled: liveActivityEnabled && !isFixtureMode)
   }
 
   func dismissWriteError() {
@@ -594,6 +609,7 @@ final class PhoneController: ObservableObject {
   }
 
   private func clearAccountScopedCache() {
+    liveActivityManager.schedule(report: nil, enabled: false)
     syncedState = SyncState()
     pendingReads.removeAll()
     state = SyncState()
@@ -644,6 +660,7 @@ final class PhoneController: ObservableObject {
     }
     state = computed
     reconcileSelectedDevice()
+    updateLiveActivity()
   }
 
   private func reconcileSelectedDevice() {

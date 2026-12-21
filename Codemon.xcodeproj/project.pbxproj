@@ -14,6 +14,9 @@
 		2B0D0FA691A90F52945C8F10 /* PhoneSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D32698AD7876E31143B9A65F /* PhoneSettingsView.swift */; };
 		2D051357ECC52E978F58FA7E /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43349F027F6C79259A562164 /* main.swift */; };
 		2FCF23FEC138B6136128409E /* LiveRoundTripSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1129F55CC4221E8C5A5A25D /* LiveRoundTripSupport.swift */; };
+		361C864BE7349E879CFDE2C3 /* CodemonActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20E81E8C58AB5BEED34BDC1B /* CodemonActivityAttributes.swift */; };
+		3EB8FF757288B571D83C90AA /* CodemonLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7DF4192C3E9C9920AE6DF84 /* CodemonLiveActivity.swift */; };
+		415C4E1B3430BBDA3A0EE186 /* CodemonActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20E81E8C58AB5BEED34BDC1B /* CodemonActivityAttributes.swift */; };
 		420FC8B76D5390A1F5130D8F /* SyncStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B97CDA83807658A5163A65BC /* SyncStore.swift */; };
 		47E8DE854B7FF16A89E372B5 /* LiveRoundTripSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1129F55CC4221E8C5A5A25D /* LiveRoundTripSupport.swift */; };
 		4B0D042E123C30F4D98DDA91 /* SyncModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FED7932A9BA8A5766ED88A31 /* SyncModel.swift */; };
@@ -32,7 +35,9 @@
 		93693576EBC90847BADD573A /* SyncModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FED7932A9BA8A5766ED88A31 /* SyncModel.swift */; };
 		9E54002A9E744D10644DACA2 /* PhoneRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98FF2324FD21B152ABBB886E /* PhoneRootView.swift */; };
 		A359C5C87C150396A7F582A9 /* Dashboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB55EAEC74B2101AAAB72BF9 /* Dashboard.swift */; };
+		A47BE704151138216683B319 /* CodemonActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20E81E8C58AB5BEED34BDC1B /* CodemonActivityAttributes.swift */; };
 		A504F185D1BC8E4C9F5EF198 /* CodemonWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66AC9E796122B35AE8651AE5 /* CodemonWidget.swift */; };
+		C5B14113EC67353681F2F569 /* PhoneLiveActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35E16F2D48494699C933E452 /* PhoneLiveActivityManager.swift */; };
 		C8625CEF257B9BF69547CBC5 /* AppearancePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24A0571EE4300912FB8C8124 /* AppearancePicker.swift */; };
 		C8906D6B32148355CD1E7203 /* InboxNotification.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5F8BEB92E49977B3C4A412A /* InboxNotification.swift */; };
 		CA79BF8D7F8D1F9AE28D2720 /* PhoneController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06B6B5237E93B447B75D898A /* PhoneController.swift */; };
@@ -69,8 +74,10 @@
 /* Begin PBXFileReference section */
 		06B6B5237E93B447B75D898A /* PhoneController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneController.swift; sourceTree = "<group>"; };
 		209F602B784BFFDD269A0A7A /* Cloud.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cloud.swift; sourceTree = "<group>"; };
+		20E81E8C58AB5BEED34BDC1B /* CodemonActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodemonActivityAttributes.swift; sourceTree = "<group>"; };
 		24A0571EE4300912FB8C8124 /* AppearancePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearancePicker.swift; sourceTree = "<group>"; };
 		356ECED722FF5DF422CBE056 /* CodemonPhoneApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodemonPhoneApp.swift; sourceTree = "<group>"; };
+		35E16F2D48494699C933E452 /* PhoneLiveActivityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneLiveActivityManager.swift; sourceTree = "<group>"; };
 		43349F027F6C79259A562164 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		43EFC0FD7EB84F0BA7333DC4 /* CodemonMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CodemonMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		66AC9E796122B35AE8651AE5 /* CodemonWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodemonWidget.swift; sourceTree = "<group>"; };
@@ -84,6 +91,7 @@
 		C29F73B2D29F6DC346EDAB5B /* Scanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Scanner.swift; sourceTree = "<group>"; };
 		D2A098F80189DE3F7532EEE9 /* Monitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Monitor.swift; sourceTree = "<group>"; };
 		D32698AD7876E31143B9A65F /* PhoneSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneSettingsView.swift; sourceTree = "<group>"; };
+		D7DF4192C3E9C9920AE6DF84 /* CodemonLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodemonLiveActivity.swift; sourceTree = "<group>"; };
 		DB55EAEC74B2101AAAB72BF9 /* Dashboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dashboard.swift; sourceTree = "<group>"; };
 		F1129F55CC4221E8C5A5A25D /* LiveRoundTripSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveRoundTripSupport.swift; sourceTree = "<group>"; };
 		F4EE364239543EEC50698017 /* SyncPublisher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncPublisher.swift; sourceTree = "<group>"; };
@@ -106,6 +114,7 @@
 		72304D1E23761F8AAE462A2A /* Widget */ = {
 			isa = PBXGroup;
 			children = (
+				D7DF4192C3E9C9920AE6DF84 /* CodemonLiveActivity.swift */,
 				66AC9E796122B35AE8651AE5 /* CodemonWidget.swift */,
 			);
 			path = Widget;
@@ -156,6 +165,7 @@
 				356ECED722FF5DF422CBE056 /* CodemonPhoneApp.swift */,
 				DB55EAEC74B2101AAAB72BF9 /* Dashboard.swift */,
 				06B6B5237E93B447B75D898A /* PhoneController.swift */,
+				35E16F2D48494699C933E452 /* PhoneLiveActivityManager.swift */,
 				FD903337212FF95CF2F5EB60 /* PhoneNotifications.swift */,
 				98FF2324FD21B152ABBB886E /* PhoneRootView.swift */,
 				D32698AD7876E31143B9A65F /* PhoneSettingsView.swift */,
@@ -168,6 +178,7 @@
 			children = (
 				24A0571EE4300912FB8C8124 /* AppearancePicker.swift */,
 				B33C267D64692F60C0B33A2E /* AppearanceStyle.swift */,
+				20E81E8C58AB5BEED34BDC1B /* CodemonActivityAttributes.swift */,
 				F1129F55CC4221E8C5A5A25D /* LiveRoundTripSupport.swift */,
 				FED7932A9BA8A5766ED88A31 /* SyncModel.swift */,
 				B97CDA83807658A5163A65BC /* SyncStore.swift */,
@@ -304,6 +315,7 @@
 				23B70C621AFA86EA0CE3524A /* AppearancePicker.swift in Sources */,
 				76122102A0B16B6F190E6286 /* AppearanceStyle.swift in Sources */,
 				53999A9A96CEB8A5CE98FA53 /* Cloud.swift in Sources */,
+				A47BE704151138216683B319 /* CodemonActivityAttributes.swift in Sources */,
 				C8906D6B32148355CD1E7203 /* InboxNotification.swift in Sources */,
 				47E8DE854B7FF16A89E372B5 /* LiveRoundTripSupport.swift in Sources */,
 				23F60B73138370511FCD1686 /* Mini.swift in Sources */,
@@ -323,10 +335,12 @@
 			files = (
 				C8625CEF257B9BF69547CBC5 /* AppearancePicker.swift in Sources */,
 				586791816C9637F70516D48A /* AppearanceStyle.swift in Sources */,
+				361C864BE7349E879CFDE2C3 /* CodemonActivityAttributes.swift in Sources */,
 				8FCB7ACA50C71F51692A223B /* CodemonPhoneApp.swift in Sources */,
 				A359C5C87C150396A7F582A9 /* Dashboard.swift in Sources */,
 				14E973FC2A72303E6E9F8480 /* LiveRoundTripSupport.swift in Sources */,
 				CA79BF8D7F8D1F9AE28D2720 /* PhoneController.swift in Sources */,
+				C5B14113EC67353681F2F569 /* PhoneLiveActivityManager.swift in Sources */,
 				58A93125CC10791EEADBA975 /* PhoneNotifications.swift in Sources */,
 				9E54002A9E744D10644DACA2 /* PhoneRootView.swift in Sources */,
 				2B0D0FA691A90F52945C8F10 /* PhoneSettingsView.swift in Sources */,
@@ -341,6 +355,8 @@
 			files = (
 				6B7D571417BD31632BC4957A /* AppearancePicker.swift in Sources */,
 				703944BA3E932CA0E27AE653 /* AppearanceStyle.swift in Sources */,
+				415C4E1B3430BBDA3A0EE186 /* CodemonActivityAttributes.swift in Sources */,
+				3EB8FF757288B571D83C90AA /* CodemonLiveActivity.swift in Sources */,
 				A504F185D1BC8E4C9F5EF198 /* CodemonWidget.swift in Sources */,
 				2FCF23FEC138B6136128409E /* LiveRoundTripSupport.swift in Sources */,
 				93693576EBC90847BADD573A /* SyncModel.swift in Sources */,

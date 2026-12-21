@@ -36,7 +36,7 @@ Codemon includes a local MCP server for changing the Mac app’s appearance, new
 codex mcp add codemon -- /Applications/Codemon.app/Contents/MacOS/Codemon --mcp
 ```
 
-If you installed it elsewhere, substitute the full path to its `Contents/MacOS/Codemon` executable. Restart Codex if needed, then ask, for example, “Turn off Codemon reminders” or “Set Codemon’s appearance to Linear.” The server runs locally over standard input and output; it does not read session data or credentials. It configures this Mac only. Notification permissions still need to be granted in macOS System Settings. iCloud sync is managed in the app.
+If you installed it elsewhere, substitute the full path to its `Contents/MacOS/Codemon` executable. Restart Codex if needed, then ask, for example, “Turn off Codemon reminders” or “Set Codemon’s appearance to Dusk.” The server runs locally over standard input and output; it does not read session data or credentials. It configures this Mac only. Notification permissions still need to be granted in macOS System Settings. iCloud sync is managed in the app.
 
 ## How counting works
 
