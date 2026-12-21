@@ -7,11 +7,18 @@ import UserNotifications
 struct CodemonPhoneApp: App {
   @UIApplicationDelegateAdaptor(PhoneAppDelegate.self) private var appDelegate
   @StateObject private var controller = PhoneController.shared
+  @AppStorage(AppearanceStorage.key) private var appearanceID = AppearanceStorage.defaultID
   @Environment(\.scenePhase) private var scenePhase
+
+  private var style: AppearanceStyle {
+    AppearanceCatalog.style(for: appearanceID)
+  }
 
   var body: some Scene {
     WindowGroup {
       PhoneRootView(controller: controller)
+        .environment(\.appearanceStyle, style)
+        .preferredColorScheme(style.preferredColorScheme)
         .task(id: scenePhase) {
           guard scenePhase == .active else { return }
           await controller.refresh(reason: .foreground)

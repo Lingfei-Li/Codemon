@@ -4,6 +4,7 @@ import UIKit
 struct PhoneDashboard: View {
   let report: MacReport
   let clear: (Set<String>) -> Void
+  @Environment(\.appearanceStyle) private var style
 
   private var systemMetrics: [Metric] {
     report.metrics.filter { !$0.label.localizedCaseInsensitiveContains("pressure") }
@@ -41,7 +42,7 @@ struct PhoneDashboard: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 14) {
+    VStack(alignment: .leading, spacing: CGFloat(style.typography.sectionSpacing)) {
       summarySection
       agentsSection
       metricsSection
@@ -55,15 +56,15 @@ struct PhoneDashboard: View {
   // MARK: - Hero Summary
 
   private var summarySection: some View {
-    HStack(spacing: 12) {
+    HStack(spacing: style.elevation == .crisp ? 10 : 12) {
       SummaryMetricTile(
         title: "Running",
         count: report.running,
         subtitle: runningSubtitle,
         systemImage: "bolt.fill",
-        accent: Palette.teal,
-        ink: Palette.tealInk,
-        tint: Palette.tealTint,
+        accent: style.accents.primary.color,
+        ink: style.accents.primaryInk.color,
+        tint: style.accents.primaryTint.color,
         isActive: report.running > 0,
         accessibilityID: "dashboard.runningCard"
       )
@@ -73,9 +74,9 @@ struct PhoneDashboard: View {
         count: totalUnread,
         subtitle: unreadSubtitle,
         systemImage: totalUnread > 0 ? "bell.badge.fill" : "checkmark.circle.fill",
-        accent: Palette.orange,
-        ink: Palette.orangeInk,
-        tint: Palette.orangeTint,
+        accent: style.accents.warning.color,
+        ink: style.accents.warningInk.color,
+        tint: style.accents.warningTint.color,
         isActive: totalUnread > 0,
         accessibilityID: "dashboard.unreadCard"
       )
@@ -104,7 +105,7 @@ struct PhoneDashboard: View {
           Text("\(activeAgentCount)/\(report.agents.count) active")
             .font(.caption.weight(.medium))
             .monospacedDigit()
-            .foregroundStyle(Palette.secondaryText)
+            .foregroundStyle(style.text.secondary.color)
         }
       }
       .padding(.horizontal, 4)
@@ -120,8 +121,7 @@ struct PhoneDashboard: View {
           VStack(spacing: 0) {
             ForEach(Array(report.agents.enumerated()), id: \.element.id) { index, agent in
               if index > 0 {
-                Divider()
-                  .padding(.leading, 32)
+                CardDivider(leadingInset: 32)
               }
               AgentRow(agent: agent, unreadCount: unreadCount(for: agent))
             }
@@ -148,13 +148,13 @@ struct PhoneDashboard: View {
             subtitle: "CPU, RAM, and SSD usage will appear here."
           )
         } else {
-          VStack(spacing: 13) {
+          VStack(spacing: style.elevation == .crisp ? 11 : 13) {
             ForEach(systemMetrics) { metric in
               MetricBarRow(metric: metric)
             }
           }
-          .padding(.horizontal, 14)
-          .padding(.vertical, 13)
+          .padding(.horizontal, CGFloat(style.typography.cardPaddingHorizontal))
+          .padding(.vertical, CGFloat(style.typography.cardPaddingVertical) + 1)
         }
       }
     }
@@ -170,6 +170,7 @@ struct PhoneDashboard: View {
         SectionHeading(title: "Activity")
         Spacer()
         if !allReplyKeys.isEmpty {
+          let buttonCorner = style.badgeCornerRadius(height: 26)
           Button {
             clear(allReplyKeys)
           } label: {
@@ -180,18 +181,24 @@ struct PhoneDashboard: View {
               Text("Mark All Read")
                 .font(.caption.weight(.semibold))
             }
-            .foregroundStyle(Palette.orangeInk)
+            .foregroundStyle(style.accents.warningInk.color)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(Palette.orangeTint, in: Capsule())
+            .background(
+              style.accents.warningTint.color,
+              in: RoundedRectangle(cornerRadius: buttonCorner, style: .continuous)
+            )
             .overlay(
-              Capsule()
-                .strokeBorder(Palette.orange.opacity(0.28), lineWidth: 0.75)
+              RoundedRectangle(cornerRadius: buttonCorner, style: .continuous)
+                .strokeBorder(
+                  style.accents.warning.color.opacity(0.28),
+                  lineWidth: CGFloat(style.borders.width)
+                )
             )
           }
           .buttonStyle(.plain)
           .fixedSize(horizontal: true, vertical: false)
-          .contentShape(Capsule())
+          .contentShape(RoundedRectangle(cornerRadius: buttonCorner, style: .continuous))
           .accessibilityHint("Marks all \(allReplyKeys.count) unread replies as read")
           .accessibilityIdentifier("dashboard.clearAllButton")
         }
@@ -209,8 +216,7 @@ struct PhoneDashboard: View {
           VStack(spacing: 0) {
             ForEach(Array(report.activities.enumerated()), id: \.element.id) { index, activity in
               if index > 0 {
-                Divider()
-                  .padding(.leading, 14)
+                CardDivider(leadingInset: CGFloat(style.typography.cardPaddingHorizontal))
               }
               ActivityRow(activity: activity) {
                 clear(Set(activity.replies.keys))
@@ -225,113 +231,67 @@ struct PhoneDashboard: View {
   }
 }
 
-// MARK: - Palette
-
-private enum Palette {
-  static let teal = Color(
-    uiColor: UIColor { traits in
-      traits.userInterfaceStyle == .dark
-        ? UIColor(red: 0.22, green: 0.78, blue: 0.85, alpha: 1)
-        : UIColor(red: 0.05, green: 0.58, blue: 0.65, alpha: 1)
-    }
-  )
-
-  static let tealInk = Color(
-    uiColor: UIColor { traits in
-      traits.userInterfaceStyle == .dark
-        ? UIColor(red: 0.35, green: 0.85, blue: 0.90, alpha: 1)
-        : UIColor(red: 0.00, green: 0.45, blue: 0.52, alpha: 1)
-    }
-  )
-
-  static let tealTint = Color(
-    uiColor: UIColor { traits in
-      traits.userInterfaceStyle == .dark
-        ? UIColor(red: 0.22, green: 0.78, blue: 0.85, alpha: 0.18)
-        : UIColor(red: 0.05, green: 0.58, blue: 0.65, alpha: 0.12)
-    }
-  )
-
-  static let orange = Color(
-    uiColor: UIColor { traits in
-      traits.userInterfaceStyle == .dark
-        ? UIColor(red: 1.00, green: 0.62, blue: 0.16, alpha: 1)
-        : UIColor(red: 0.92, green: 0.45, blue: 0.05, alpha: 1)
-    }
-  )
-
-  static let orangeInk = Color(
-    uiColor: UIColor { traits in
-      traits.userInterfaceStyle == .dark
-        ? UIColor(red: 1.00, green: 0.68, blue: 0.26, alpha: 1)
-        : UIColor(red: 0.74, green: 0.33, blue: 0.00, alpha: 1)
-    }
-  )
-
-  static let orangeTint = Color(
-    uiColor: UIColor { traits in
-      traits.userInterfaceStyle == .dark
-        ? UIColor(red: 1.00, green: 0.62, blue: 0.16, alpha: 0.20)
-        : UIColor(red: 0.92, green: 0.45, blue: 0.05, alpha: 0.13)
-    }
-  )
-
-  static let red = Color(
-    uiColor: UIColor { traits in
-      traits.userInterfaceStyle == .dark
-        ? UIColor(red: 1.00, green: 0.32, blue: 0.28, alpha: 1)
-        : UIColor(red: 0.84, green: 0.16, blue: 0.16, alpha: 1)
-    }
-  )
-
-  static let redInk = Color(
-    uiColor: UIColor { traits in
-      traits.userInterfaceStyle == .dark
-        ? UIColor(red: 1.00, green: 0.42, blue: 0.38, alpha: 1)
-        : UIColor(red: 0.72, green: 0.11, blue: 0.11, alpha: 1)
-    }
-  )
-
-  static let label = Color(uiColor: .label)
-  static let secondaryText = Color(uiColor: .secondaryLabel)
-  static let tertiaryText = Color(uiColor: .tertiaryLabel)
-  static let quaternaryText = Color(uiColor: .quaternaryLabel)
-
-  static let cardSurface = Color(uiColor: .secondarySystemGroupedBackground)
-
-  static let cardBorder = Color(
-    uiColor: UIColor { traits in
-      traits.userInterfaceStyle == .dark
-        ? UIColor.white.withAlphaComponent(0.08)
-        : UIColor.black.withAlphaComponent(0.05)
-    }
-  )
-
-  static let barTrack = Color(uiColor: .systemFill)
-}
-
 // MARK: - Reusable Surfaces
 
 private struct SectionHeading: View {
   let title: String
+  @Environment(\.appearanceStyle) private var style
 
   var body: some View {
-    Text(title)
-      .font(.subheadline.weight(.semibold))
-      .foregroundStyle(Palette.secondaryText)
+    Text(style.headingText(title))
+      .font(
+        .system(
+          style.typography.headingUppercase ? .caption : .subheadline,
+          design: style.typography.titleDesign.swiftUI,
+          weight: style.typography.headingWeight.swiftUI
+        )
+      )
+      .tracking(style.typography.headingTracking)
+      .foregroundStyle(style.text.secondary.color)
+  }
+}
+
+private struct CardDivider: View {
+  let leadingInset: CGFloat
+  @Environment(\.appearanceStyle) private var style
+
+  var body: some View {
+    if style.isSystemDefault {
+      Divider()
+        .padding(.leading, leadingInset)
+    } else {
+      Rectangle()
+        .fill(style.borders.divider.color)
+        .frame(height: 1)
+        .padding(.leading, leadingInset)
+    }
   }
 }
 
 private struct DashboardCard<Content: View>: View {
   @ViewBuilder let content: () -> Content
+  @Environment(\.appearanceStyle) private var style
+
+  private var cardCornerRadius: CGFloat {
+    CGFloat(style.radii.card)
+  }
 
   var body: some View {
     content()
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background(Palette.cardSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+      .background(
+        style.surfaces.card.color,
+        in: RoundedRectangle(cornerRadius: cardCornerRadius, style: .continuous)
+      )
       .overlay(
-        RoundedRectangle(cornerRadius: 16, style: .continuous)
-          .strokeBorder(Palette.cardBorder, lineWidth: 0.75)
+        RoundedRectangle(cornerRadius: cardCornerRadius, style: .continuous)
+          .strokeBorder(style.borders.subtle.color, lineWidth: CGFloat(style.borders.width))
+      )
+      .shadow(
+        color: style.elevation == .airy ? Color.black.opacity(0.05) : .clear,
+        radius: style.elevation == .airy ? 10 : 0,
+        x: 0,
+        y: style.elevation == .airy ? 3 : 0
       )
   }
 }
@@ -340,29 +300,33 @@ private struct EmptyCardRow: View {
   let systemImage: String
   let title: String
   let subtitle: String
+  @Environment(\.appearanceStyle) private var style
 
   var body: some View {
     HStack(spacing: 11) {
       Image(systemName: systemImage)
         .font(.subheadline.weight(.semibold))
-        .foregroundStyle(Palette.tertiaryText)
+        .foregroundStyle(style.text.tertiary.color)
         .frame(width: 28, height: 28)
-        .background(Palette.barTrack, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(
+          style.surfaces.barTrack.color,
+          in: RoundedRectangle(cornerRadius: CGFloat(style.radii.control), style: .continuous)
+        )
         .accessibilityHidden(true)
 
       VStack(alignment: .leading, spacing: 2) {
         Text(title)
-          .font(.subheadline.weight(.medium))
-          .foregroundStyle(Palette.label)
+          .font(.subheadline.weight(style.typography.rowTitleWeight.swiftUI))
+          .foregroundStyle(style.text.primary.color)
         Text(subtitle)
           .font(.caption)
-          .foregroundStyle(Palette.secondaryText)
+          .foregroundStyle(style.text.secondary.color)
       }
 
       Spacer(minLength: 0)
     }
-    .padding(.horizontal, 14)
-    .padding(.vertical, 12)
+    .padding(.horizontal, CGFloat(style.typography.cardPaddingHorizontal))
+    .padding(.vertical, CGFloat(style.typography.cardPaddingVertical))
   }
 }
 
@@ -378,20 +342,42 @@ private struct SummaryMetricTile: View {
   let tint: Color
   let isActive: Bool
   let accessibilityID: String
+  @Environment(\.appearanceStyle) private var style
+
+  private var cardCornerRadius: CGFloat {
+    CGFloat(style.radii.card)
+  }
+
+  private var showsAmbientSheen: Bool {
+    style.elevation != .flat && style.elevation != .crisp
+  }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
+    VStack(alignment: .leading, spacing: style.elevation == .crisp ? 6 : 8) {
       HStack(spacing: 7) {
         Image(systemName: systemImage)
           .font(.caption.weight(.bold))
-          .foregroundStyle(isActive ? ink : Palette.secondaryText)
+          .foregroundStyle(isActive ? ink : style.text.secondary.color)
           .frame(width: 24, height: 24)
-          .background(isActive ? tint : Palette.barTrack, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+          .background(
+            isActive ? tint : style.surfaces.barTrack.color,
+            in: RoundedRectangle(
+              cornerRadius: style.typography.usePillIndicators ? 8 : CGFloat(style.radii.control) - 1,
+              style: .continuous
+            )
+          )
           .accessibilityHidden(true)
 
-        Text(title)
-          .font(.subheadline.weight(.semibold))
-          .foregroundStyle(Palette.secondaryText)
+        Text(style.headingText(title))
+          .font(
+            .system(
+              style.typography.headingUppercase ? .caption : .subheadline,
+              design: style.typography.titleDesign.swiftUI,
+              weight: style.typography.headingWeight.swiftUI
+            )
+          )
+          .tracking(style.typography.headingTracking)
+          .foregroundStyle(style.text.secondary.color)
           .lineLimit(1)
 
         Spacer(minLength: 4)
@@ -402,45 +388,62 @@ private struct SummaryMetricTile: View {
             .frame(width: 7, height: 7)
             .overlay(
               Circle()
-                .stroke(accent.opacity(0.32), lineWidth: 3)
+                .stroke(accent.opacity(0.32), lineWidth: style.elevation == .flat ? 0 : 3)
             )
             .accessibilityHidden(true)
         }
       }
 
       Text("\(count)")
-        .font(.system(size: 36, weight: .bold, design: .rounded))
+        .font(
+          .system(
+            size: style.elevation == .crisp ? 32 : 36,
+            weight: style.typography.titleWeight.swiftUI,
+            design: style.typography.numericDesign.swiftUI
+          )
+        )
         .monospacedDigit()
         .contentTransition(.numericText())
-        .foregroundStyle(isActive ? ink : Palette.secondaryText)
+        .foregroundStyle(isActive ? ink : style.text.secondary.color)
         .lineLimit(1)
         .minimumScaleFactor(0.75)
 
       Text(subtitle)
         .font(.caption)
-        .foregroundStyle(Palette.secondaryText)
+        .foregroundStyle(style.text.secondary.color)
         .lineLimit(1)
     }
-    .padding(.horizontal, 14)
-    .padding(.vertical, 12)
+    .padding(.horizontal, CGFloat(style.typography.cardPaddingHorizontal))
+    .padding(.vertical, CGFloat(style.typography.cardPaddingVertical))
     .frame(maxWidth: .infinity, alignment: .leading)
     .background {
       ZStack(alignment: .topLeading) {
-        Palette.cardSurface
-        LinearGradient(
-          colors: [
-            accent.opacity(isActive ? 0.13 : 0.03),
-            Color.clear
-          ],
-          startPoint: .topLeading,
-          endPoint: .bottomTrailing
-        )
+        style.surfaces.card.color
+        if showsAmbientSheen {
+          LinearGradient(
+            colors: [
+              accent.opacity(isActive ? (style.elevation == .layered ? 0.16 : 0.12) : 0.03),
+              Color.clear,
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+          )
+        }
       }
-      .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+      .clipShape(RoundedRectangle(cornerRadius: cardCornerRadius, style: .continuous))
     }
     .overlay(
-      RoundedRectangle(cornerRadius: 16, style: .continuous)
-        .strokeBorder(isActive ? accent.opacity(0.28) : Palette.cardBorder, lineWidth: isActive ? 1 : 0.75)
+      RoundedRectangle(cornerRadius: cardCornerRadius, style: .continuous)
+        .strokeBorder(
+          isActive ? accent.opacity(style.elevation == .crisp ? 0.45 : 0.28) : style.borders.subtle.color,
+          lineWidth: isActive ? CGFloat(style.borders.emphasizedWidth) : CGFloat(style.borders.width)
+        )
+    )
+    .shadow(
+      color: style.elevation == .airy ? Color.black.opacity(0.06) : .clear,
+      radius: style.elevation == .airy ? 10 : 0,
+      x: 0,
+      y: style.elevation == .airy ? 4 : 0
     )
     .accessibilityElement(children: .combine)
     .accessibilityLabel("\(title), \(count), \(subtitle)")
@@ -453,6 +456,7 @@ private struct SummaryMetricTile: View {
 private struct AgentRow: View {
   let agent: AgentCount
   let unreadCount: Int?
+  @Environment(\.appearanceStyle) private var style
 
   private var resolvedUnreadCount: Int {
     unreadCount ?? 0
@@ -464,9 +468,9 @@ private struct AgentRow: View {
   }
 
   private var indicatorColor: Color {
-    if agent.running > 0 { return Palette.teal }
-    if hasIssue || resolvedUnreadCount > 0 { return Palette.orange }
-    return Palette.tertiaryText
+    if agent.running > 0 { return style.accents.primary.color }
+    if hasIssue || resolvedUnreadCount > 0 { return style.accents.warning.color }
+    return style.text.tertiary.color
   }
 
   var body: some View {
@@ -478,8 +482,8 @@ private struct AgentRow: View {
 
       VStack(alignment: .leading, spacing: 2) {
         Text(agent.name)
-          .font(.subheadline.weight(.semibold))
-          .foregroundStyle(Palette.label)
+          .font(.subheadline.weight(style.typography.rowTitleWeight.swiftUI))
+          .foregroundStyle(style.text.primary.color)
           .lineLimit(1)
 
         if let issue = agent.issue, !issue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -491,7 +495,7 @@ private struct AgentRow: View {
               .font(.caption2.weight(.medium))
               .lineLimit(2)
           }
-          .foregroundStyle(Palette.orangeInk)
+          .foregroundStyle(style.accents.warningInk.color)
         }
       }
 
@@ -501,29 +505,29 @@ private struct AgentRow: View {
         if agent.running > 0 {
           StatusBadge(
             text: "\(agent.running) running",
-            foreground: Palette.tealInk,
-            background: Palette.tealTint
+            foreground: style.accents.primaryInk.color,
+            background: style.accents.primaryTint.color
           )
         }
 
         if resolvedUnreadCount > 0 {
           StatusBadge(
             text: "\(resolvedUnreadCount) unread",
-            foreground: Palette.orangeInk,
-            background: Palette.orangeTint
+            foreground: style.accents.warningInk.color,
+            background: style.accents.warningTint.color
           )
         }
 
         if agent.running == 0 && unreadCount == 0 && !hasIssue {
           Text("Idle")
             .font(.caption.weight(.medium))
-            .foregroundStyle(Palette.tertiaryText)
+            .foregroundStyle(style.text.tertiary.color)
         }
       }
       .fixedSize(horizontal: true, vertical: false)
     }
-    .padding(.horizontal, 14)
-    .padding(.vertical, 11)
+    .padding(.horizontal, CGFloat(style.typography.cardPaddingHorizontal))
+    .padding(.vertical, CGFloat(style.typography.cardPaddingVertical) - 1)
     .accessibilityElement(children: .combine)
     .accessibilityIdentifier("dashboard.agent.\(agent.id)")
   }
@@ -533,6 +537,7 @@ private struct StatusBadge: View {
   let text: String
   let foreground: Color
   let background: Color
+  @Environment(\.appearanceStyle) private var style
 
   var body: some View {
     Text(text)
@@ -541,7 +546,10 @@ private struct StatusBadge: View {
       .foregroundStyle(foreground)
       .padding(.horizontal, 8)
       .padding(.vertical, 3.5)
-      .background(background, in: Capsule())
+      .background(
+        background,
+        in: RoundedRectangle(cornerRadius: style.badgeCornerRadius(height: 22), style: .continuous)
+      )
       .lineLimit(1)
   }
 }
@@ -550,6 +558,7 @@ private struct StatusBadge: View {
 
 private struct MetricBarRow: View {
   let metric: Metric
+  @Environment(\.appearanceStyle) private var style
 
   private var clampedFraction: Double? {
     guard let fraction = metric.fraction else { return nil }
@@ -589,18 +598,18 @@ private struct MetricBarRow: View {
   }
 
   private var barAccent: Color {
-    if isFull { return Palette.red }
-    return isHigh ? Palette.orange : Palette.teal
+    if isFull { return style.accents.danger.color }
+    return isHigh ? style.accents.warning.color : style.accents.primary.color
   }
 
   private var barInk: Color {
-    if isFull { return Palette.redInk }
-    return isHigh ? Palette.orangeInk : Palette.tealInk
+    if isFull { return style.accents.dangerInk.color }
+    return isHigh ? style.accents.warningInk.color : style.accents.primaryInk.color
   }
 
   private var percentColor: Color {
-    if isFull { return Palette.redInk }
-    return isHigh ? Palette.orangeInk : Palette.label
+    if isFull { return style.accents.dangerInk.color }
+    return isHigh ? style.accents.warningInk.color : style.text.primary.color
   }
 
   var body: some View {
@@ -613,8 +622,8 @@ private struct MetricBarRow: View {
           .accessibilityHidden(true)
 
         Text(metric.label)
-          .font(.subheadline.weight(.semibold))
-          .foregroundStyle(Palette.label)
+          .font(.subheadline.weight(style.typography.rowTitleWeight.swiftUI))
+          .foregroundStyle(style.text.primary.color)
           .lineLimit(1)
 
         Spacer(minLength: 8)
@@ -623,13 +632,19 @@ private struct MetricBarRow: View {
           Text(rawAmountText)
             .font(.caption)
             .monospacedDigit()
-            .foregroundStyle(Palette.secondaryText)
+            .foregroundStyle(style.text.secondary.color)
             .lineLimit(1)
         }
 
         if let percentText {
           Text(percentText)
-            .font(.subheadline.weight(.semibold))
+            .font(
+              .system(
+                .subheadline,
+                design: style.typography.numericDesign.swiftUI,
+                weight: .semibold
+              )
+            )
             .monospacedDigit()
             .foregroundStyle(percentColor)
             .frame(minWidth: 44, alignment: .trailing)
@@ -638,27 +653,35 @@ private struct MetricBarRow: View {
       }
 
       if let clampedFraction {
+        let barCorner = min(CGFloat(style.radii.bar), 4)
         GeometryReader { proxy in
           let width = proxy.size.width
           let fillWidth = clampedFraction > 0 ? max(6, width * clampedFraction) : 0
 
           ZStack(alignment: .leading) {
-            Capsule()
-              .fill(Palette.barTrack)
+            RoundedRectangle(cornerRadius: barCorner, style: .continuous)
+              .fill(style.surfaces.barTrack.color)
 
-            Capsule()
-              .fill(
-                LinearGradient(
-                  colors: [barAccent.opacity(0.82), barAccent],
-                  startPoint: .leading,
-                  endPoint: .trailing
+            if style.elevation == .flat || style.elevation == .crisp {
+              RoundedRectangle(cornerRadius: barCorner, style: .continuous)
+                .fill(barAccent)
+                .frame(width: min(width, fillWidth))
+                .animation(.snappy(duration: 0.35), value: clampedFraction)
+            } else {
+              RoundedRectangle(cornerRadius: barCorner, style: .continuous)
+                .fill(
+                  LinearGradient(
+                    colors: [barAccent.opacity(0.82), barAccent],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                  )
                 )
-              )
-              .frame(width: min(width, fillWidth))
-              .animation(.snappy(duration: 0.35), value: clampedFraction)
+                .frame(width: min(width, fillWidth))
+                .animation(.snappy(duration: 0.35), value: clampedFraction)
+            }
           }
         }
-        .frame(height: 7)
+        .frame(height: style.elevation == .crisp || style.elevation == .flat ? 6 : 7)
         .accessibilityHidden(true)
       }
     }
@@ -672,6 +695,7 @@ private struct MetricBarRow: View {
 private struct ActivityRow: View {
   let activity: Activity
   let markRead: () -> Void
+  @Environment(\.appearanceStyle) private var style
 
   private var hasUnread: Bool {
     !activity.replies.isEmpty
@@ -687,14 +711,14 @@ private struct ActivityRow: View {
   }
 
   private var accentBarColor: Color {
-    if hasUnread { return Palette.orange }
-    if activity.running { return Palette.teal }
-    return Palette.quaternaryText
+    if hasUnread { return style.accents.warning.color }
+    if activity.running { return style.accents.primary.color }
+    return style.borders.divider.color
   }
 
   var body: some View {
     HStack(alignment: .top, spacing: 10) {
-      Capsule()
+      RoundedRectangle(cornerRadius: style.typography.usePillIndicators ? 2 : 1, style: .continuous)
         .fill(accentBarColor)
         .frame(width: 3, height: 34)
         .padding(.top, 2)
@@ -703,8 +727,8 @@ private struct ActivityRow: View {
       VStack(alignment: .leading, spacing: 6) {
         HStack(alignment: .top, spacing: 8) {
           Text(displayTitle)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Palette.label)
+            .font(.subheadline.weight(style.typography.rowTitleWeight.swiftUI))
+            .foregroundStyle(style.text.primary.color)
             .lineLimit(2)
             .multilineTextAlignment(.leading)
 
@@ -714,16 +738,16 @@ private struct ActivityRow: View {
             if activity.running {
               StatusBadge(
                 text: "Running",
-                foreground: Palette.tealInk,
-                background: Palette.tealTint
+                foreground: style.accents.primaryInk.color,
+                background: style.accents.primaryTint.color
               )
             }
 
             if hasUnread {
               StatusBadge(
                 text: "\(activity.replies.count)",
-                foreground: Palette.orangeInk,
-                background: Palette.orangeTint
+                foreground: style.accents.warningInk.color,
+                background: style.accents.warningTint.color
               )
             }
           }
@@ -733,37 +757,38 @@ private struct ActivityRow: View {
         HStack(alignment: .center, spacing: 6) {
           Text(activity.agent)
             .font(.caption.weight(.medium))
-            .foregroundStyle(Palette.secondaryText)
+            .foregroundStyle(style.text.secondary.color)
             .lineLimit(1)
 
           if let latestReplyDate {
             Text("·")
               .font(.caption)
-              .foregroundStyle(Palette.tertiaryText)
+              .foregroundStyle(style.text.tertiary.color)
               .accessibilityHidden(true)
 
             TimelineView(.periodic(from: .now, by: 30)) { context in
               Text(Self.compactTime(latestReplyDate, relativeTo: context.date))
                 .font(.caption)
                 .monospacedDigit()
-                .foregroundStyle(Palette.secondaryText)
+                .foregroundStyle(style.text.secondary.color)
                 .lineLimit(1)
             }
           } else if activity.running {
             Text("·")
               .font(.caption)
-              .foregroundStyle(Palette.tertiaryText)
+              .foregroundStyle(style.text.tertiary.color)
               .accessibilityHidden(true)
 
             Text("Active")
               .font(.caption.weight(.medium))
-              .foregroundStyle(Palette.tealInk)
+              .foregroundStyle(style.accents.primaryInk.color)
               .lineLimit(1)
           }
 
           Spacer(minLength: 6)
 
           if hasUnread {
+            let buttonCorner = style.badgeCornerRadius(height: 26)
             Button(action: markRead) {
               HStack(spacing: 4) {
                 Image(systemName: "checkmark")
@@ -772,26 +797,32 @@ private struct ActivityRow: View {
                 Text("Mark Read")
                   .font(.caption.weight(.semibold))
               }
-              .foregroundStyle(Palette.orangeInk)
+              .foregroundStyle(style.accents.warningInk.color)
               .padding(.horizontal, 9)
               .padding(.vertical, 5)
-              .background(Palette.orangeTint, in: Capsule())
+              .background(
+                style.accents.warningTint.color,
+                in: RoundedRectangle(cornerRadius: buttonCorner, style: .continuous)
+              )
               .overlay(
-                Capsule()
-                  .strokeBorder(Palette.orange.opacity(0.28), lineWidth: 0.75)
+                RoundedRectangle(cornerRadius: buttonCorner, style: .continuous)
+                  .strokeBorder(
+                    style.accents.warning.color.opacity(0.28),
+                    lineWidth: CGFloat(style.borders.width)
+                  )
               )
             }
             .buttonStyle(.plain)
             .fixedSize(horizontal: true, vertical: false)
-            .contentShape(Capsule())
+            .contentShape(RoundedRectangle(cornerRadius: buttonCorner, style: .continuous))
             .accessibilityHint("Marks \(activity.replies.count) replies in \(displayTitle) as read")
             .accessibilityIdentifier("dashboard.clearActivityButton.\(activity.id)")
           }
         }
       }
     }
-    .padding(.horizontal, 14)
-    .padding(.vertical, 11)
+    .padding(.horizontal, CGFloat(style.typography.cardPaddingHorizontal))
+    .padding(.vertical, CGFloat(style.typography.cardPaddingVertical) - 1)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("dashboard.activity.\(activity.id)")
   }

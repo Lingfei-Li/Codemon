@@ -3,12 +3,17 @@ import UIKit
 
 struct PhoneRootView: View {
   @ObservedObject var controller: PhoneController
+  @AppStorage(AppearanceStorage.key) private var appearanceID = AppearanceStorage.defaultID
   @State private var showingSettings = false
+
+  private var style: AppearanceStyle {
+    AppearanceCatalog.style(for: appearanceID)
+  }
 
   var body: some View {
     NavigationStack {
       ZStack {
-        Color(uiColor: .systemGroupedBackground)
+        AppearanceCanvasBackground(style: style)
           .ignoresSafeArea()
 
         if let report = controller.selectedReport {
@@ -23,12 +28,18 @@ struct PhoneRootView: View {
         ToolbarItem(placement: .principal) {
           HStack(spacing: 6) {
             Image(systemName: "waveform.path.ecg")
-              .font(.subheadline.weight(.bold))
-              .foregroundStyle(ShellPalette.teal)
+              .font(.subheadline.weight(style.typography.titleWeight.swiftUI))
+              .foregroundStyle(style.accents.primary.color)
               .accessibilityHidden(true)
             Text("Codemon")
-              .font(.headline)
-              .foregroundStyle(Color(uiColor: .label))
+              .font(
+                .system(
+                  .headline,
+                  design: style.typography.titleDesign.swiftUI,
+                  weight: style.typography.titleWeight.swiftUI
+                )
+              )
+              .foregroundStyle(style.text.primary.color)
           }
           .accessibilityElement(children: .combine)
           .accessibilityAddTraits(.isHeader)
@@ -62,14 +73,16 @@ struct PhoneRootView: View {
         PhoneSettingsView(controller: controller)
       }
     }
-    .tint(ShellPalette.teal)
+    .environment(\.appearanceStyle, style)
+    .tint(style.accents.primary.color)
+    .preferredColorScheme(style.preferredColorScheme)
   }
 
   // MARK: - Dashboard Content
 
   private func dashboardScrollView(report: MacReport) -> some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 14) {
+      VStack(alignment: .leading, spacing: CGFloat(style.typography.sectionSpacing)) {
         if controller.isFixtureMode {
           FixtureModeBanner()
         }
@@ -78,9 +91,9 @@ struct PhoneRootView: View {
           InlineAlertBanner(
             systemImage: "exclamationmark.triangle.fill",
             text: writeError,
-            tint: ShellPalette.orange,
-            ink: ShellPalette.orangeInk,
-            fill: ShellPalette.orangeTint,
+            tint: style.accents.warning.color,
+            ink: style.accents.warningInk.color,
+            fill: style.accents.warningTint.color,
             actionTitle: "Dismiss",
             action: { controller.dismissWriteError() }
           )
@@ -91,9 +104,9 @@ struct PhoneRootView: View {
           InlineAlertBanner(
             systemImage: issue.systemImage,
             text: issue.compactBannerText,
-            tint: ShellPalette.orange,
-            ink: ShellPalette.orangeInk,
-            fill: ShellPalette.orangeTint,
+            tint: style.accents.warning.color,
+            ink: style.accents.warningInk.color,
+            fill: style.accents.warningTint.color,
             actionTitle: "Retry",
             action: {
               Task { await controller.refresh(reason: .manual) }
@@ -164,7 +177,7 @@ struct PhoneRootView: View {
           .controlSize(.large)
         Text(controller.isFixtureMode ? "Loading fixture…" : "Checking iCloud…")
           .font(.subheadline.weight(.medium))
-          .foregroundStyle(Color(uiColor: .secondaryLabel))
+          .foregroundStyle(style.text.secondary.color)
       }
       .accessibilityIdentifier("phone.loadingState")
     } else if !controller.isFixtureMode && controller.accountStatus != .available
@@ -260,6 +273,11 @@ private struct DevicePickerStrip: View {
   let devices: [MacReport]
   let selectedID: String
   let onSelect: (String) -> Void
+  @Environment(\.appearanceStyle) private var style
+
+  private var chipCornerRadius: CGFloat {
+    style.badgeCornerRadius(height: 36)
+  }
 
   var body: some View {
     TimelineView(.periodic(from: .now, by: 15)) { context in
@@ -277,39 +295,39 @@ private struct DevicePickerStrip: View {
                   .accessibilityHidden(true)
 
                 Text(device.name)
-                  .font(.subheadline.weight(.semibold))
+                  .font(.subheadline.weight(style.typography.rowTitleWeight.swiftUI))
                   .lineLimit(1)
 
                 if device.unread > 0 {
                   Text("\(device.unread)")
                     .font(.caption2.weight(.bold))
                     .monospacedDigit()
-                    .foregroundStyle(isSelected ? ShellPalette.tealInk : ShellPalette.orangeInk)
+                    .foregroundStyle(isSelected ? style.accents.primaryInk.color : style.accents.warningInk.color)
                     .padding(.horizontal, 5.5)
                     .padding(.vertical, 1.5)
                     .background(
-                      isSelected ? Color.white.opacity(0.92) : ShellPalette.orangeTint,
-                      in: Capsule()
+                      isSelected ? style.surfaces.card.color : style.accents.warningTint.color,
+                      in: RoundedRectangle(cornerRadius: style.badgeCornerRadius(height: 18), style: .continuous)
                     )
                 } else if isStale {
                   Image(systemName: "exclamationmark.triangle.fill")
                     .font(.caption2)
-                    .foregroundStyle(isSelected ? Color.white.opacity(0.9) : ShellPalette.orange)
+                    .foregroundStyle(isSelected ? style.text.onAccent.color.opacity(0.9) : style.accents.warning.color)
                     .accessibilityLabel("Stale")
                 }
               }
-              .foregroundStyle(isSelected ? Color.white : Color(uiColor: .label))
+              .foregroundStyle(isSelected ? style.text.onAccent.color : style.text.primary.color)
               .padding(.horizontal, 12)
               .padding(.vertical, 8)
               .background(
-                isSelected ? ShellPalette.teal : Color(uiColor: .secondarySystemGroupedBackground),
-                in: Capsule()
+                isSelected ? style.accents.primaryFill.color : style.surfaces.card.color,
+                in: RoundedRectangle(cornerRadius: chipCornerRadius, style: .continuous)
               )
               .overlay(
-                Capsule()
+                RoundedRectangle(cornerRadius: chipCornerRadius, style: .continuous)
                   .strokeBorder(
-                    isSelected ? Color.clear : ShellPalette.cardBorder,
-                    lineWidth: 0.75
+                    isSelected ? Color.clear : style.borders.subtle.color,
+                    lineWidth: CGFloat(style.borders.width)
                   )
               )
             }
@@ -330,6 +348,15 @@ private struct DeviceHeaderCard: View {
   let devices: [MacReport]
   let isRefreshing: Bool
   let onSelectDevice: (String) -> Void
+  @Environment(\.appearanceStyle) private var style
+
+  private var cardCornerRadius: CGFloat {
+    CGFloat(style.radii.card)
+  }
+
+  private var pillCornerRadius: CGFloat {
+    style.badgeCornerRadius(height: 24)
+  }
 
   var body: some View {
     TimelineView(.periodic(from: .now, by: 15)) { context in
@@ -339,11 +366,11 @@ private struct DeviceHeaderCard: View {
         HStack(alignment: .center, spacing: 10) {
           Image(systemName: DeviceIcon.symbol(for: report.name))
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(isStale ? ShellPalette.orangeInk : ShellPalette.tealInk)
+            .foregroundStyle(isStale ? style.accents.warningInk.color : style.accents.primaryInk.color)
             .frame(width: 32, height: 32)
             .background(
-              isStale ? ShellPalette.orangeTint : ShellPalette.tealTint,
-              in: RoundedRectangle(cornerRadius: 9, style: .continuous)
+              isStale ? style.accents.warningTint.color : style.accents.primaryTint.color,
+              in: RoundedRectangle(cornerRadius: CGFloat(style.radii.control), style: .continuous)
             )
             .accessibilityHidden(true)
 
@@ -369,20 +396,32 @@ private struct DeviceHeaderCard: View {
               } label: {
                 HStack(spacing: 4) {
                   Text(report.name)
-                    .font(.headline)
-                    .foregroundStyle(Color(uiColor: .label))
+                    .font(
+                      .system(
+                        .headline,
+                        design: style.typography.titleDesign.swiftUI,
+                        weight: style.typography.titleWeight.swiftUI
+                      )
+                    )
+                    .foregroundStyle(style.text.primary.color)
                     .lineLimit(1)
                   Image(systemName: "chevron.up.chevron.down")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(Color(uiColor: .secondaryLabel))
+                    .foregroundStyle(style.text.secondary.color)
                 }
               }
               .accessibilityLabel("Switch Mac, currently \(report.name)")
               .accessibilityIdentifier("phone.deviceMenu")
             } else {
               Text(report.name)
-                .font(.headline)
-                .foregroundStyle(Color(uiColor: .label))
+                .font(
+                  .system(
+                    .headline,
+                    design: style.typography.titleDesign.swiftUI,
+                    weight: style.typography.titleWeight.swiftUI
+                  )
+                )
+                .foregroundStyle(style.text.primary.color)
                 .lineLimit(1)
                 .accessibilityIdentifier("phone.deviceName")
             }
@@ -391,7 +430,7 @@ private struct DeviceHeaderCard: View {
               Text(FreshnessFormatter.summary(updated: report.updated, now: context.date))
                 .font(.caption)
                 .monospacedDigit()
-                .foregroundStyle(isStale ? ShellPalette.orangeInk : Color(uiColor: .secondaryLabel))
+                .foregroundStyle(isStale ? style.accents.warningInk.color : style.text.secondary.color)
                 .lineLimit(1)
             }
             .accessibilityIdentifier("phone.freshnessLabel")
@@ -406,35 +445,53 @@ private struct DeviceHeaderCard: View {
           HStack(spacing: 7) {
             Image(systemName: "clock.badge.exclamationmark")
               .font(.caption.weight(.semibold))
-              .foregroundStyle(ShellPalette.orangeInk)
+              .foregroundStyle(style.accents.warningInk.color)
               .accessibilityHidden(true)
             Text(
               "Last update was over 3 minutes ago. Check that Codemon is running on \(report.name)."
             )
             .font(.caption)
-            .foregroundStyle(ShellPalette.orangeInk)
+            .foregroundStyle(style.accents.warningInk.color)
             .fixedSize(horizontal: false, vertical: true)
           }
           .padding(.horizontal, 10)
           .padding(.vertical, 8)
           .frame(maxWidth: .infinity, alignment: .leading)
-          .background(ShellPalette.orangeTint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+          .background(
+            style.accents.warningTint.color,
+            in: RoundedRectangle(cornerRadius: CGFloat(style.radii.control), style: .continuous)
+          )
           .accessibilityIdentifier("phone.staleBanner")
         }
       }
-      .padding(.horizontal, 14)
-      .padding(.vertical, 12)
+      .padding(.horizontal, CGFloat(style.typography.cardPaddingHorizontal))
+      .padding(.vertical, CGFloat(style.typography.cardPaddingVertical))
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background(
-        Color(uiColor: .secondarySystemGroupedBackground),
-        in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-      )
+      .background {
+        ZStack(alignment: .topLeading) {
+          style.surfaces.card.color
+          if style.elevation == .layered, let glow = style.surfaces.ambientGlow {
+            LinearGradient(
+              colors: [glow.color.opacity(0.08), Color.clear],
+              startPoint: .topLeading,
+              endPoint: .bottomTrailing
+            )
+          }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: cardCornerRadius, style: .continuous))
+      }
       .overlay(
-        RoundedRectangle(cornerRadius: 16, style: .continuous)
+        RoundedRectangle(cornerRadius: cardCornerRadius, style: .continuous)
           .strokeBorder(
-            isStale ? ShellPalette.orange.opacity(0.32) : ShellPalette.cardBorder,
-            lineWidth: isStale ? 1 : 0.75
+            isStale ? style.accents.warning.color.opacity(0.36) : style.borders.subtle.color,
+            lineWidth: isStale ? CGFloat(style.borders.emphasizedWidth) : CGFloat(style.borders.width)
           )
+      )
+      .shadow(
+        color: style.elevation == .airy ? Color.black.opacity(0.06) : .clear,
+        radius: style.elevation == .airy ? 10 : 0,
+        x: 0,
+        y: style.elevation == .airy ? 4 : 0
       )
       .accessibilityIdentifier("phone.deviceHeader")
     }
@@ -449,10 +506,13 @@ private struct DeviceHeaderCard: View {
         Text("Refreshing")
           .font(.caption.weight(.semibold))
       }
-      .foregroundStyle(ShellPalette.tealInk)
+      .foregroundStyle(style.accents.primaryInk.color)
       .padding(.horizontal, 9)
       .padding(.vertical, 4)
-      .background(ShellPalette.tealTint, in: Capsule())
+      .background(
+        style.accents.primaryTint.color,
+        in: RoundedRectangle(cornerRadius: pillCornerRadius, style: .continuous)
+      )
       .accessibilityIdentifier("phone.refreshingBadge")
     } else if isStale {
       HStack(spacing: 4) {
@@ -462,24 +522,30 @@ private struct DeviceHeaderCard: View {
         Text("Stale")
           .font(.caption.weight(.semibold))
       }
-      .foregroundStyle(ShellPalette.orangeInk)
+      .foregroundStyle(style.accents.warningInk.color)
       .padding(.horizontal, 9)
       .padding(.vertical, 4)
-      .background(ShellPalette.orangeTint, in: Capsule())
+      .background(
+        style.accents.warningTint.color,
+        in: RoundedRectangle(cornerRadius: pillCornerRadius, style: .continuous)
+      )
       .accessibilityIdentifier("phone.staleBadge")
     } else {
       HStack(spacing: 5) {
         Circle()
-          .fill(ShellPalette.teal)
+          .fill(style.accents.primary.color)
           .frame(width: 6, height: 6)
           .accessibilityHidden(true)
         Text("Live")
           .font(.caption.weight(.semibold))
       }
-      .foregroundStyle(ShellPalette.tealInk)
+      .foregroundStyle(style.accents.primaryInk.color)
       .padding(.horizontal, 9)
       .padding(.vertical, 4)
-      .background(ShellPalette.tealTint, in: Capsule())
+      .background(
+        style.accents.primaryTint.color,
+        in: RoundedRectangle(cornerRadius: pillCornerRadius, style: .continuous)
+      )
       .accessibilityIdentifier("phone.liveBadge")
     }
   }
@@ -488,22 +554,27 @@ private struct DeviceHeaderCard: View {
 // MARK: - Banners & Helpers
 
 private struct FixtureModeBanner: View {
+  @Environment(\.appearanceStyle) private var style
+
   var body: some View {
     HStack(spacing: 10) {
       Image(systemName: "doc.badge.gearshape.fill")
         .font(.subheadline.weight(.semibold))
-        .foregroundStyle(ShellPalette.indigoInk)
+        .foregroundStyle(style.accents.infoInk.color)
         .frame(width: 28, height: 28)
-        .background(ShellPalette.indigoTint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(
+          style.accents.infoTint.color,
+          in: RoundedRectangle(cornerRadius: CGFloat(style.radii.control), style: .continuous)
+        )
         .accessibilityHidden(true)
 
       VStack(alignment: .leading, spacing: 2) {
         Text("Fixture Mode")
           .font(.caption.weight(.bold))
-          .foregroundStyle(ShellPalette.indigoInk)
+          .foregroundStyle(style.accents.infoInk.color)
         Text("Using local Documents/dashboard.json · iCloud & notifications skipped")
           .font(.caption2)
-          .foregroundStyle(Color(uiColor: .secondaryLabel))
+          .foregroundStyle(style.text.secondary.color)
           .fixedSize(horizontal: false, vertical: true)
       }
 
@@ -513,12 +584,12 @@ private struct FixtureModeBanner: View {
     .padding(.vertical, 10)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(
-      Color(uiColor: .secondarySystemGroupedBackground),
-      in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+      style.surfaces.card.color,
+      in: RoundedRectangle(cornerRadius: CGFloat(style.radii.compactCard), style: .continuous)
     )
     .overlay(
-      RoundedRectangle(cornerRadius: 14, style: .continuous)
-        .strokeBorder(ShellPalette.indigo.opacity(0.32), lineWidth: 1)
+      RoundedRectangle(cornerRadius: CGFloat(style.radii.compactCard), style: .continuous)
+        .strokeBorder(style.accents.info.color.opacity(0.32), lineWidth: CGFloat(style.borders.emphasizedWidth))
     )
     .accessibilityElement(children: .combine)
     .accessibilityIdentifier("phone.fixtureBanner")
@@ -533,6 +604,7 @@ private struct InlineAlertBanner: View {
   let fill: Color
   let actionTitle: String
   let action: () -> Void
+  @Environment(\.appearanceStyle) private var style
 
   var body: some View {
     HStack(spacing: 10) {
@@ -553,16 +625,22 @@ private struct InlineAlertBanner: View {
         .foregroundStyle(ink)
         .padding(.horizontal, 9)
         .padding(.vertical, 4)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
+        .background(
+          style.surfaces.card.color,
+          in: RoundedRectangle(cornerRadius: style.badgeCornerRadius(height: 24), style: .continuous)
+        )
         .buttonStyle(.plain)
     }
     .padding(.horizontal, 12)
     .padding(.vertical, 10)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(fill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    .background(
+      fill,
+      in: RoundedRectangle(cornerRadius: CGFloat(style.radii.compactCard), style: .continuous)
+    )
     .overlay(
-      RoundedRectangle(cornerRadius: 14, style: .continuous)
-        .strokeBorder(tint.opacity(0.28), lineWidth: 0.75)
+      RoundedRectangle(cornerRadius: CGFloat(style.radii.compactCard), style: .continuous)
+        .strokeBorder(tint.opacity(0.28), lineWidth: CGFloat(style.borders.width))
     )
   }
 }

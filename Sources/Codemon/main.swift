@@ -189,19 +189,67 @@ extension Provider {
 
 struct Dashboard: View {
   @ObservedObject var monitor: Monitor
+  var onAppearanceChange: ((AppearanceStyle) -> Void)? = nil
   @AppStorage("newAlerts") var newAlerts = true
   @AppStorage("reminders") var reminders = true
   @AppStorage(SyncPublisher.enabledKey) var icloudSync = false
+  @AppStorage(AppearanceStorage.key) var appearanceID = AppearanceStorage.defaultID
   @State var preferences = false
   @State private var expanded: String?
+
+  private var style: AppearanceStyle {
+    AppearanceCatalog.style(for: appearanceID)
+  }
+
   private func syncDotColor(_ status: SyncStatus) -> Color {
     switch status {
-    case .off, .unavailable: return .secondary
-    case .syncing: return .blue
-    case .synced: return .green
-    case .error: return .orange
+    case .off, .unavailable: return style.isSystemDefault ? .secondary : style.text.tertiary.color
+    case .syncing: return style.isSystemDefault ? .blue : style.accents.info.color
+    case .synced: return style.isSystemDefault ? .green : style.accents.primary.color
+    case .error: return style.isSystemDefault ? .orange : style.accents.warning.color
     }
   }
+
+  @ViewBuilder
+  private var styledDivider: some View {
+    if style.isSystemDefault {
+      Divider()
+    } else {
+      Rectangle()
+        .fill(style.borders.divider.color)
+        .frame(height: 1)
+    }
+  }
+
+  private func sectionHeader(_ title: String) -> some View {
+    Text(style.headingText(title))
+      .font(
+        .system(
+          style.typography.headingUppercase ? .caption : .subheadline,
+          design: style.typography.titleDesign.swiftUI,
+          weight: style.typography.headingWeight.swiftUI
+        )
+      )
+      .tracking(style.typography.headingTracking)
+      .foregroundStyle(
+        style.isSystemDefault
+          ? Color.primary
+          : (style.typography.headingUppercase ? style.text.secondary.color : style.text.primary.color)
+      )
+  }
+
+  private var cardCornerRadius: CGFloat {
+    CGFloat(style.radii.compactCard)
+  }
+
+  private var contentSpacing: CGFloat {
+    switch style.elevation {
+    case .crisp: return 9
+    case .airy: return 13
+    default: return 11
+    }
+  }
+
   var body: some View {
     let unread = monitor.ledger.unread
     let active = monitor.snapshot.sessions.filter(\.running)
@@ -211,93 +259,241 @@ struct Dashboard: View {
       let rhs = groups[$1]?.last?.since ?? .distantPast
       return lhs == rhs ? $0 < $1 : lhs > rhs
     }
-    VStack(spacing: 11) {
+    VStack(spacing: contentSpacing) {
       HStack {
-        Image(systemName: "waveform.path.ecg").font(.title2.bold()).foregroundStyle(.teal)
-        Text("Codemon").font(.title3.bold())
+        Image(systemName: "waveform.path.ecg")
+          .font(.title2.weight(style.typography.titleWeight.swiftUI))
+          .foregroundStyle(style.isSystemDefault ? .teal : style.accents.primary.color)
+        Text("Codemon")
+          .font(
+            .system(
+              .title3,
+              design: style.typography.titleDesign.swiftUI,
+              weight: style.typography.titleWeight.swiftUI
+            )
+          )
+          .foregroundStyle(style.isSystemDefault ? .primary : style.text.primary.color)
         Spacer()
         Button {
           monitor.refresh(manual: true)
         } label: {
           Image(systemName: "arrow.clockwise")
-        }.help("Refresh")
+            .foregroundStyle(style.isSystemDefault ? .primary : style.text.secondary.color)
+        }
+        .help("Refresh")
+        .accessibilityIdentifier("mac.refreshButton")
         Button {
           preferences.toggle()
         } label: {
           Image(systemName: preferences ? "xmark.circle.fill" : "gearshape")
-        }.help("Settings")
+            .foregroundStyle(
+              preferences
+                ? (style.isSystemDefault ? .primary : style.accents.primaryInk.color)
+                : (style.isSystemDefault ? .primary : style.text.secondary.color)
+            )
+        }
+        .help("Settings")
+        .accessibilityLabel(preferences ? "Close Settings" : "Settings")
+        .accessibilityIdentifier("mac.settingsButton")
       }.buttonStyle(.plain)
       if preferences {
-        VStack(alignment: .leading, spacing: 12) {
-          Toggle("Notify on new replies", isOn: $newAlerts)
-          Toggle("Remind me after 5 minutes unread", isOn: $reminders)
-          Divider()
-          Toggle("Sync via iCloud", isOn: $icloudSync)
-            .disabled(!SyncStore.isLiveCloudKitAvailable && !icloudSync)
-            .onChange(of: icloudSync) { _, enabled in
-              monitor.setSyncEnabled(enabled)
+        ScrollView {
+          VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 7) {
+              HStack {
+                sectionHeader("Appearance")
+                Spacer()
+                Text(style.name)
+                  .font(.caption.weight(.medium))
+                  .foregroundStyle(style.isSystemDefault ? .secondary : style.accents.primaryInk.color)
+              }
+              VStack(spacing: 5) {
+                ForEach(AppearanceCatalog.all) { option in
+                  AppearanceStyleOptionRow(
+                    candidate: option,
+                    activeStyle: style,
+                    isSelected: option.id == style.id,
+                    compact: true
+                  ) {
+                    appearanceID = option.id
+                  }
+                }
+              }
             }
-          HStack(spacing: 6) {
-            Circle().fill(syncDotColor(monitor.syncStatus)).frame(width: 7, height: 7)
-            switch monitor.syncStatus {
-            case .synced(let date):
-              Text("iCloud: Synced ·")
-              Text(date, style: .time)
-            case .off where !SyncStore.isLiveCloudKitAvailable:
-              Text("iCloud: Off (signed build required)")
-            default:
-              Text("iCloud: \(monitor.syncStatus.label)")
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("mac.appearanceSection")
+
+            styledDivider
+
+            VStack(alignment: .leading, spacing: 10) {
+              Toggle("Notify on new replies", isOn: $newAlerts)
+              Toggle("Remind me after 5 minutes unread", isOn: $reminders)
             }
-          }.font(.caption).foregroundStyle(.secondary)
-          Text(
-            "Codex syncs read receipts. Clear Claude Code and Antigravity replies here. Clearing a reply only affects Codemon. iCloud sync shares only session titles, counts, and system metrics via your private iCloud account."
-          ).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }.toggleStyle(.switch).controlSize(.small).frame(maxWidth: .infinity, alignment: .leading)
-        Spacer(minLength: 0)
+            .foregroundStyle(style.isSystemDefault ? .primary : style.text.primary.color)
+
+            styledDivider
+
+            VStack(alignment: .leading, spacing: 8) {
+              Toggle("Sync via iCloud", isOn: $icloudSync)
+                .disabled(!SyncStore.isLiveCloudKitAvailable && !icloudSync)
+                .onChange(of: icloudSync) { _, enabled in
+                  monitor.setSyncEnabled(enabled)
+                }
+                .foregroundStyle(style.isSystemDefault ? .primary : style.text.primary.color)
+              HStack(spacing: 6) {
+                Circle().fill(syncDotColor(monitor.syncStatus)).frame(width: 7, height: 7)
+                switch monitor.syncStatus {
+                case .synced(let date):
+                  Text("iCloud: Synced ·")
+                  Text(date, style: .time)
+                case .off where !SyncStore.isLiveCloudKitAvailable:
+                  Text("iCloud: Off (signed build required)")
+                default:
+                  Text("iCloud: \(monitor.syncStatus.label)")
+                }
+              }
+              .font(.caption)
+              .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
+              Text(
+                "Codex syncs read receipts. Clear Claude Code and Antigravity replies here. Clearing a reply only affects Codemon. iCloud sync shares only session titles, counts, and system metrics via your private iCloud account."
+              )
+              .font(.callout)
+              .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
+              .fixedSize(horizontal: false, vertical: true)
+            }
+          }
+          .toggleStyle(.switch)
+          .controlSize(.small)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.trailing, 2)
+        }
+        .frame(maxHeight: .infinity)
       } else {
         if let usage = monitor.usage { UsagePanel(usage: usage) }
-        Grid(horizontalSpacing: 14, verticalSpacing: 11) {
+        Grid(horizontalSpacing: 14, verticalSpacing: style.elevation == .crisp ? 9 : 11) {
           GridRow {
-            Text("Sessions").gridColumnAlignment(.leading)
-            Text("Running").gridColumnAlignment(.trailing)
-            Text("Unread").gridColumnAlignment(.trailing)
-          }.font(.caption.weight(.medium)).foregroundStyle(.secondary)
+            Text(style.headingText("Sessions")).gridColumnAlignment(.leading)
+            Text(style.headingText("Running")).gridColumnAlignment(.trailing)
+            Text(style.headingText("Unread")).gridColumnAlignment(.trailing)
+          }
+          .font(.caption.weight(style.typography.headingWeight.swiftUI))
+          .tracking(style.typography.headingTracking)
+          .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
           ForEach(Provider.allCases.filter { $0 != .mini || Mini.installed }, id: \.self) { p in
             GridRow {
               HStack {
                 Image(systemName: p.symbol).foregroundStyle(p.tint).frame(width: 19)
-                Text(p.rawValue).fontWeight(.medium)
+                Text(p.rawValue)
+                  .fontWeight(style.typography.rowTitleWeight.swiftUI)
+                  .foregroundStyle(style.isSystemDefault ? .primary : style.text.primary.color)
                 Spacer()
               }
               if let error = monitor.snapshot.errors[p] {
-                Text(error).font(.caption).foregroundStyle(.secondary).gridCellColumns(2)
+                Text(error)
+                  .font(.caption)
+                  .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
+                  .gridCellColumns(2)
               } else {
                 let count = active.filter { $0.provider == p }.count
                 let pending = unread.filter { $0.session.hasPrefix(p.rawValue + "/") }.count
-                Text("\(count)").foregroundStyle(count > 0 ? Color.primary : .secondary)
+                Text("\(count)")
+                  .foregroundStyle(
+                    count > 0
+                      ? (style.isSystemDefault ? Color.primary : style.text.primary.color)
+                      : (style.isSystemDefault ? Color.secondary : style.text.tertiary.color)
+                  )
                 if p == .cloud
                   && monitor.snapshot.sessions.contains(where: { $0.receiptsUnavailable })
                 {
-                  Text("—").foregroundStyle(.secondary).help("Cloud read receipts unavailable")
+                  Text("—")
+                    .foregroundStyle(style.isSystemDefault ? .secondary : style.text.tertiary.color)
+                    .help("Cloud read receipts unavailable")
                 } else {
-                  Text("\(pending)").foregroundStyle(pending > 0 ? Color.orange : .secondary)
+                  Text("\(pending)")
+                    .foregroundStyle(
+                      pending > 0
+                        ? (style.isSystemDefault ? Color.orange : style.accents.warningInk.color)
+                        : (style.isSystemDefault ? Color.secondary : style.text.tertiary.color)
+                    )
                 }
               }
-            }.monospacedDigit().fontWeight(.semibold)
+            }
+            .font(.system(.body, design: style.typography.numericDesign.swiftUI, weight: .semibold))
+            .monospacedDigit()
           }
-        }.padding(13).background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
+        }
+        .padding(style.elevation == .crisp ? 11 : 13)
+        .background {
+          if style.isSystemDefault {
+            RoundedRectangle(cornerRadius: 12)
+              .fill(.primary.opacity(0.05))
+          } else {
+            ZStack(alignment: .topLeading) {
+              style.surfaces.card.color
+              if style.elevation == .layered, let glow = style.surfaces.ambientGlow {
+                LinearGradient(
+                  colors: [glow.color.opacity(0.08), Color.clear],
+                  startPoint: .topLeading,
+                  endPoint: .bottomTrailing
+                )
+              }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: cardCornerRadius, style: .continuous))
+          }
+        }
+        .overlay {
+          if !style.isSystemDefault {
+            RoundedRectangle(cornerRadius: cardCornerRadius, style: .continuous)
+              .strokeBorder(style.borders.subtle.color, lineWidth: CGFloat(style.borders.width))
+          }
+        }
+        .shadow(
+          color: style.elevation == .airy ? Color.black.opacity(0.06) : .clear,
+          radius: style.elevation == .airy ? 8 : 0,
+          x: 0,
+          y: style.elevation == .airy ? 3 : 0
+        )
         HStack {
-          Text("Activity").fontWeight(.semibold)
+          sectionHeader("Activity")
           Spacer()
           if !unread.isEmpty {
-            Button("Mark all read") { monitor.clear() }.buttonStyle(.link).font(.callout)
+            if style.isSystemDefault {
+              Button("Mark all read") { monitor.clear() }.buttonStyle(.link).font(.callout)
+            } else {
+              Button {
+                monitor.clear()
+              } label: {
+                Text("Mark all read")
+                  .font(.caption.weight(.semibold))
+                  .foregroundStyle(style.accents.warningInk.color)
+                  .padding(.horizontal, 9)
+                  .padding(.vertical, 4)
+                  .background(
+                    style.accents.warningTint.color,
+                    in: RoundedRectangle(
+                      cornerRadius: style.badgeCornerRadius(height: 22),
+                      style: .continuous
+                    )
+                  )
+                  .overlay(
+                    RoundedRectangle(
+                      cornerRadius: style.badgeCornerRadius(height: 22),
+                      style: .continuous
+                    )
+                    .strokeBorder(style.accents.warning.color.opacity(0.32), lineWidth: 0.75)
+                  )
+              }
+              .buttonStyle(.plain)
+            }
           }
         }
         if ids.isEmpty {
           Label(
             monitor.updated == nil ? "Checking sessions…" : "No activity to show",
             systemImage: "checkmark.circle"
-          ).foregroundStyle(.secondary).frame(maxHeight: .infinity)
+          )
+          .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
+          .frame(maxHeight: .infinity)
         } else {
           ScrollView {
             LazyVStack(spacing: 0) {
@@ -308,10 +504,14 @@ struct Dashboard: View {
                 let agent = String(id.prefix(while: { $0 != "/" }))
                 let items = groups[id] ?? []
                 let open = expanded == id
-                if id != ids.first { Divider() }
+                if id != ids.first { styledDivider }
                 HStack(alignment: .top, spacing: 9) {
                   Image(systemName: row?.provider.symbol ?? "clock")
-                    .foregroundStyle(row?.provider.tint ?? .secondary).frame(width: 17, height: 18)
+                    .foregroundStyle(
+                      row?.provider.tint
+                        ?? (style.isSystemDefault ? .secondary : style.text.tertiary.color)
+                    )
+                    .frame(width: 17, height: 18)
                   VStack(alignment: .leading, spacing: 4) {
                     Button {
                       expanded = open ? nil : id
@@ -321,17 +521,25 @@ struct Dashboard: View {
                           title.isEmpty
                             ? (live == nil ? "Waiting for \(agent)" : "Untitled session") : title
                         )
-                        .fontWeight(.semibold).lineLimit(open ? nil : 1)
+                        .fontWeight(style.typography.rowTitleWeight.swiftUI)
+                        .foregroundStyle(style.isSystemDefault ? .primary : style.text.primary.color)
+                        .lineLimit(open ? nil : 1)
                         Spacer(minLength: 0)
                         if row?.preview != nil {
                           Image(systemName: open ? "chevron.up" : "chevron.down").font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(
+                              style.isSystemDefault ? .secondary : style.text.tertiary.color)
                         }
                       }.contentShape(Rectangle())
                     }.buttonStyle(.plain)
                     if let message = row?.preview {
                       if open {
-                        Text(verbatim: message).font(.callout).textSelection(.enabled)
+                        Text(verbatim: message)
+                          .font(.callout)
+                          .foregroundStyle(
+                            style.isSystemDefault ? .primary : style.text.primary.color
+                          )
+                          .textSelection(.enabled)
                           .fixedSize(horizontal: false, vertical: true)
                       } else {
                         Button {
@@ -341,7 +549,11 @@ struct Dashboard: View {
                             verbatim: message.split(whereSeparator: { $0.isWhitespace }).joined(
                               separator: " ")
                           )
-                          .font(.callout).lineLimit(2).multilineTextAlignment(.leading)
+                          .font(.callout)
+                          .foregroundStyle(
+                            style.isSystemDefault ? .primary : style.text.secondary.color
+                          )
+                          .lineLimit(2).multilineTextAlignment(.leading)
                           .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                         }.buttonStyle(.plain).help("Expand message")
                       }
@@ -351,24 +563,43 @@ struct Dashboard: View {
                       if live == nil {
                         Text("· Offline")
                       } else if live?.running == true {
-                        Text("· Running").foregroundStyle(.teal)
+                        if style.isSystemDefault {
+                          Text("· Running").foregroundStyle(.teal)
+                        } else if style.typography.usePillIndicators {
+                          Text("Running")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(style.accents.primaryInk.color)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1.5)
+                            .background(style.accents.primaryTint.color, in: Capsule())
+                        } else {
+                          Text("· Running").foregroundStyle(style.accents.primaryInk.color)
+                        }
                       }
                       if let first = items.first {
                         Text("· \(items.count) unread ·")
+                          .foregroundStyle(
+                            style.isSystemDefault ? .secondary : style.accents.warningInk.color)
                         Text(first.since, style: .relative)
                       }
-                    }.font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(
-                      0.85)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                   }.frame(maxWidth: .infinity, alignment: .leading)
                   if !items.isEmpty {
                     Button {
                       monitor.clear(id)
                     } label: {
-                      Image(systemName: "checkmark.circle").font(.title3)
+                      Image(systemName: "checkmark.circle")
+                        .font(.title3)
+                        .foregroundStyle(
+                          style.isSystemDefault ? .primary : style.accents.warningInk.color)
                     }
                     .buttonStyle(.plain).help("Mark read in Codemon")
                   }
-                }.padding(.vertical, 9).padding(.trailing, 5)
+                }.padding(.vertical, style.elevation == .crisp ? 7 : 9).padding(.trailing, 5)
               }
             }
           }.frame(maxHeight: .infinity)
@@ -378,18 +609,40 @@ struct Dashboard: View {
         Button("Allow Codemon alerts in System Settings") {
           NSWorkspace.shared.open(
             URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")!)
-        }.buttonStyle(.link)
+        }
+        .buttonStyle(.link)
+        .foregroundStyle(style.isSystemDefault ? .accentColor : style.accents.warningInk.color)
       }
-      Divider()
+      styledDivider
       HStack {
         if let date = monitor.updated {
           Text("Checked")
           Text(date, style: .time)
         }
         Spacer()
-        Button("Quit Codemon") { NSApp.terminate(nil) }.buttonStyle(.plain)
-      }.font(.caption).foregroundStyle(.secondary)
-    }.padding(16).frame(width: 392, height: monitor.panelHeight, alignment: .top)
+        Button("Quit Codemon") { NSApp.terminate(nil) }
+          .buttonStyle(.plain)
+          .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
+      }
+      .font(.caption)
+      .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
+    }
+    .padding(16)
+    .frame(width: 392, height: monitor.panelHeight, alignment: .top)
+    .background {
+      if !style.isSystemDefault {
+        AppearanceCanvasBackground(style: style)
+      }
+    }
+    .environment(\.appearanceStyle, style)
+    .tint(style.isSystemDefault ? .teal : style.accents.primary.color)
+    .preferredColorScheme(style.preferredColorScheme)
+    .onAppear {
+      onAppearanceChange?(style)
+    }
+    .onChange(of: appearanceID) { _, newValue in
+      onAppearanceChange?(AppearanceCatalog.style(for: newValue))
+    }
   }
 }
 
@@ -398,6 +651,16 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
   let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   let popover = NSPopover()
   let monitor = Monitor()
+  private func applyPopoverAppearance(_ style: AppearanceStyle) {
+    switch style.colorScheme {
+    case .system:
+      popover.appearance = nil
+    case .light:
+      popover.appearance = NSAppearance(named: .aqua)
+    case .dark:
+      popover.appearance = NSAppearance(named: .darkAqua)
+    }
+  }
   func applicationDidFinishLaunching(_ notification: Notification) {
     item.button?.target = self
     item.button?.action = #selector(toggle)
@@ -405,7 +668,12 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
       systemSymbolName: "waveform.path.ecg", accessibilityDescription: "Codemon")
     item.button?.imagePosition = .imageLeading
     popover.behavior = .transient
-    let host = NSHostingController(rootView: Dashboard(monitor: monitor))
+    applyPopoverAppearance(
+      AppearanceCatalog.style(for: UserDefaults.standard.string(forKey: AppearanceStorage.key)))
+    let host = NSHostingController(
+      rootView: Dashboard(monitor: monitor) { [weak self] style in
+        self?.applyPopoverAppearance(style)
+      })
     host.sizingOptions = []
     popover.contentViewController = host
     monitor.changed = { [weak self] in
@@ -446,6 +714,8 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
     guard let button = item.button else { return }
     monitor.permission()
     monitor.refresh()
+    applyPopoverAppearance(
+      AppearanceCatalog.style(for: UserDefaults.standard.string(forKey: AppearanceStorage.key)))
     NSApp.activate(ignoringOtherApps: true)
     // Keep the top anchored as the activity list grows or replies expand.
     let screen = button.window?.screen ?? NSScreen.main

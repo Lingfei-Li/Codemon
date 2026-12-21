@@ -4,28 +4,96 @@ import UserNotifications
 
 struct PhoneSettingsView: View {
   @ObservedObject var controller: PhoneController
+  @AppStorage(AppearanceStorage.key) private var appearanceID = AppearanceStorage.defaultID
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
+
+  private var style: AppearanceStyle {
+    AppearanceCatalog.style(for: appearanceID)
+  }
 
   var body: some View {
     NavigationStack {
       Form {
+        appearanceSection
+          .listRowBackground(rowBackground)
+          .listRowSeparatorTint(rowSeparator)
         notificationsSection
+          .listRowBackground(rowBackground)
+          .listRowSeparatorTint(rowSeparator)
         syncSection
+          .listRowBackground(rowBackground)
+          .listRowSeparatorTint(rowSeparator)
         aboutSection
+          .listRowBackground(rowBackground)
+          .listRowSeparatorTint(rowSeparator)
       }
+      .scrollContentBackground(style.isSystemDefault ? .automatic : .hidden)
+      .background {
+        if !style.isSystemDefault {
+          AppearanceCanvasBackground(style: style)
+            .ignoresSafeArea()
+        }
+      }
+      .foregroundStyle(style.isSystemDefault ? Color(uiColor: .label) : style.text.primary.color)
       .navigationTitle("Settings")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .confirmationAction) {
           Button("Done") { dismiss() }
+            .fontWeight(style.typography.headingWeight.swiftUI)
+            .accessibilityIdentifier("settings.doneButton")
         }
       }
     }
-    .tint(ShellPalette.teal)
+    .environment(\.appearanceStyle, style)
+    .tint(style.accents.primary.color)
+    .preferredColorScheme(style.preferredColorScheme)
     .task {
       await controller.refreshNotificationStatus()
     }
+  }
+
+  private var rowBackground: Color? {
+    style.isSystemDefault ? nil : style.surfaces.card.color
+  }
+
+  private var rowSeparator: Color? {
+    style.isSystemDefault ? nil : style.borders.divider.color
+  }
+
+  private func sectionHeader(_ title: String) -> some View {
+    Text(style.headingText(title))
+      .font(
+        .system(
+          .footnote,
+          design: style.typography.titleDesign.swiftUI,
+          weight: style.typography.headingWeight.swiftUI
+        )
+      )
+      .tracking(style.typography.headingTracking)
+      .foregroundStyle(style.isSystemDefault ? Color(uiColor: .secondaryLabel) : style.text.secondary.color)
+  }
+
+  private var appearanceSection: some View {
+    Section {
+      ForEach(AppearanceCatalog.all) { option in
+        AppearanceStyleOptionRow(
+          candidate: option,
+          activeStyle: style,
+          isSelected: option.id == style.id,
+          compact: false
+        ) {
+          appearanceID = option.id
+        }
+      }
+    } header: {
+      sectionHeader("Appearance")
+    } footer: {
+      Text("Applies instantly on this iPhone. Codemon follows system Light and Dark Mode.")
+        .foregroundStyle(style.isSystemDefault ? Color(uiColor: .secondaryLabel) : style.text.secondary.color)
+    }
+    .accessibilityIdentifier("settings.appearanceSection")
   }
 
   private var notificationsSection: some View {
@@ -37,11 +105,11 @@ struct PhoneSettingsView: View {
               .font(.subheadline.weight(.medium))
             Text("Notification requests, push registration, and iCloud subscriptions are skipped.")
               .font(.caption)
-              .foregroundStyle(.secondary)
+              .foregroundStyle(style.text.secondary.color)
           }
         } icon: {
           Image(systemName: "bell.slash")
-            .foregroundStyle(ShellPalette.indigoInk)
+            .foregroundStyle(style.accents.infoInk.color)
         }
       } else {
         Toggle(
@@ -74,16 +142,17 @@ struct PhoneSettingsView: View {
           } label: {
             Label("Allow Notifications in iOS Settings", systemImage: "arrow.up.forward.app")
           }
-          .foregroundStyle(ShellPalette.orangeInk)
+          .foregroundStyle(style.accents.warningInk.color)
         }
       }
     } header: {
-      Text("Notifications")
+      sectionHeader("Notifications")
     } footer: {
       if !controller.isFixtureMode {
         Text(
           "Notifications are optional and driven by silent iCloud updates. All coding agents and Macs share one updating notification banner — never stacked alerts. Five-minute reminders are scheduled when unread replies arrive and cancel automatically when read."
         )
+        .foregroundStyle(style.isSystemDefault ? Color(uiColor: .secondaryLabel) : style.text.secondary.color)
       }
     }
   }
@@ -100,7 +169,7 @@ struct PhoneSettingsView: View {
         LabeledContent("Last Checked") {
           Text(lastFetched, format: .dateTime.hour().minute().second())
             .monospacedDigit()
-            .foregroundStyle(.secondary)
+            .foregroundStyle(style.text.secondary.color)
         }
       }
       Button {
@@ -108,6 +177,7 @@ struct PhoneSettingsView: View {
       } label: {
         HStack {
           Text("Refresh Now")
+            .foregroundStyle(style.accents.primaryInk.color)
           Spacer()
           if controller.isRefreshing {
             ProgressView()
@@ -117,25 +187,30 @@ struct PhoneSettingsView: View {
       }
       .disabled(controller.isRefreshing)
     } header: {
-      Text("Sync Status")
+      sectionHeader("Sync Status")
     } footer: {
-      if controller.isFixtureMode {
-        Text("Launched with -CodemonFixture using Documents/dashboard.json.")
-      } else {
-        Text(
-          "Signing out or switching Apple Accounts automatically clears cached Mac reports and notifications on this iPhone."
-        )
+      Group {
+        if controller.isFixtureMode {
+          Text("Launched with -CodemonFixture using Documents/dashboard.json.")
+        } else {
+          Text(
+            "Signing out or switching Apple Accounts automatically clears cached Mac reports and notifications on this iPhone."
+          )
+        }
       }
+      .foregroundStyle(style.isSystemDefault ? Color(uiColor: .secondaryLabel) : style.text.secondary.color)
     }
   }
 
   private var aboutSection: some View {
-    Section("Privacy") {
+    Section {
       Text(
         "Codemon syncs only session status, unread reply markers, and Mac resource usage through your private iCloud database. Marking a reply read sends an exact acknowledgement back to your Mac. No third-party servers or credentials are used."
       )
       .font(.footnote)
-      .foregroundStyle(.secondary)
+      .foregroundStyle(style.text.secondary.color)
+    } header: {
+      sectionHeader("Privacy")
     }
   }
 

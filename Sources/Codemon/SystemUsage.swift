@@ -158,23 +158,68 @@ final class SystemSampler {
 
 struct UsagePanel: View {
   let usage: SystemUsage
+  @Environment(\.appearanceStyle) private var style
+
+  private func warningFill(for reading: UsageReading) -> Color? {
+    guard reading.high else { return nil }
+    if style.isSystemDefault {
+      return reading.warningColor.map { Color(nsColor: $0) }
+    }
+    return reading.fraction == 1 ? style.accents.danger.color : style.accents.warning.color
+  }
+
+  private func warningInk(for reading: UsageReading) -> Color? {
+    guard reading.high else { return nil }
+    if style.isSystemDefault {
+      return reading.warningColor.map { Color(nsColor: $0) }
+    }
+    return reading.fraction == 1 ? style.accents.dangerInk.color : style.accents.warningInk.color
+  }
+
   var body: some View {
-    VStack(spacing: 9) {
+    VStack(spacing: style.elevation == .crisp ? 7 : 9) {
       ForEach(usage.readings, id: \.label) { reading in
-        let warning = reading.warningColor.map { Color(nsColor: $0) }
+        let barWarning = warningFill(for: reading)
+        let textWarning = warningInk(for: reading)
         HStack(spacing: 9) {
-          Text(reading.label).fontWeight(.medium).foregroundStyle(warning ?? .primary).frame(
-            width: 34, alignment: .leading)
-          ProgressView(value: reading.fraction ?? 0).progressViewStyle(.linear)
-            .tint(warning ?? .teal)
+          Text(reading.label)
+            .fontWeight(style.typography.rowTitleWeight.swiftUI)
+            .foregroundStyle(textWarning ?? (style.isSystemDefault ? .primary : style.text.primary.color))
+            .frame(width: 34, alignment: .leading)
+          if style.isSystemDefault {
+            ProgressView(value: reading.fraction ?? 0).progressViewStyle(.linear)
+              .tint(barWarning ?? .teal)
+              .accessibilityLabel(reading.label)
+          } else {
+            let fraction = min(max(reading.fraction ?? 0, 0), 1)
+            let barCorner = min(CGFloat(style.radii.bar), 4)
+            GeometryReader { proxy in
+              let fillWidth = fraction > 0 ? max(4, proxy.size.width * fraction) : 0
+              ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: barCorner, style: .continuous)
+                  .fill(style.surfaces.barTrack.color)
+                RoundedRectangle(cornerRadius: barCorner, style: .continuous)
+                  .fill(barWarning ?? style.accents.primary.color)
+                  .frame(width: min(proxy.size.width, fillWidth))
+              }
+            }
+            .frame(height: style.elevation == .crisp || style.elevation == .flat ? 5 : 6)
             .accessibilityLabel(reading.label)
-          Text(reading.percent).fontWeight(.semibold)
-            .foregroundStyle(warning ?? .primary)
+            .accessibilityValue(reading.percent)
+          }
+          Text(reading.percent)
+            .fontWeight(.semibold)
+            .foregroundStyle(textWarning ?? (style.isSystemDefault ? .primary : style.text.primary.color))
             .frame(width: 45, alignment: .trailing)
-          Text(reading.detail).foregroundStyle(warning ?? .secondary)
+          Text(reading.detail)
+            .foregroundStyle(textWarning ?? (style.isSystemDefault ? .secondary : style.text.secondary.color))
             .frame(width: 112, alignment: .trailing)
         }
       }
-    }.font(.caption).monospacedDigit().lineLimit(1).minimumScaleFactor(0.85)
+    }
+    .font(.system(.caption, design: style.typography.numericDesign.swiftUI))
+    .monospacedDigit()
+    .lineLimit(1)
+    .minimumScaleFactor(0.85)
   }
 }
