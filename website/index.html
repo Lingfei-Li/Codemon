@@ -151,11 +151,6 @@
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-inner">
         <div class="hero-copy">
-          <p class="hero-platform">
-            <span class="live-pixel-dot" aria-hidden="true"></span>
-            <span>MACOS + IOS</span>
-          </p>
-
           <h1 class="hero-title" id="hero-title">
             Monitoring your coding agents <span class="hero-title-accent">has never been easier.</span>
           </h1>
@@ -598,8 +593,8 @@
         <ol class="steps-grid">
           <li class="pixel-card step-card">
             <span class="step-num">01</span>
-            <h3>Build and open on Mac</h3>
-            <p>Clone the repo, run the local build script, and open Codemon. It reads local Codex, Claude Code, and Antigravity files every five seconds.</p>
+            <h3>Install and open on Mac</h3>
+            <p><a href="https://github.com/Lingfei-Li/Codemon/releases/download/v1.0/Codemon-v1.0.dmg">Download Codemon for macOS</a>, open the DMG, and drag Codemon to Applications. Open it to start monitoring your coding agents from the menu bar.</p>
           </li>
 
           <li class="pixel-card step-card">
@@ -610,8 +605,8 @@
 
           <li class="pixel-card step-card">
             <span class="step-num">03</span>
-            <h3>Add iPhone sync when ready</h3>
-            <p>Build a signed copy in Xcode to turn on optional Apple iCloud sync for your iPhone and Home Screen widget.</p>
+            <h3>iPhone sync · Coming soon</h3>
+            <p>Sync your sessions and Mac stats to your iPhone with iCloud when the Codemon iPhone app becomes available.</p>
           </li>
         </ol>
 
@@ -673,44 +668,37 @@
         </div>
 
         <div class="faq-list">
-          <details class="pixel-card faq-item" open>
+          <details class="pixel-card faq-item">
             <summary>How do I install Codemon on my Mac?</summary>
             <div class="faq-answer">
-              <p>There is no packaged installer yet. Clone the GitHub repo with Xcode installed, run <code>swift test</code> and <code>./build.sh</code>, then open <code>.build/Codemon.app</code> or copy it to <code>~/Applications</code>. Click <button class="inline-link-btn" type="button" data-open-setup>Get Codemon</button> for copy-ready commands.</p>
+              <p>Download the <a href="https://github.com/Lingfei-Li/Codemon/releases/download/v1.0/Codemon-v1.0.dmg">Codemon installer</a>, open the DMG, and drag Codemon into Applications. Then open Codemon from Applications.</p>
             </div>
           </details>
 
           <details class="pixel-card faq-item">
             <summary>How to customize Codemon with MCP?</summary>
             <div class="faq-answer">
-              <p>By default <code>Codemon.app</code> is installed at <code>~/Applications</code>. With the Codex CLI installed, run this command in Terminal:</p>
-              <pre style="overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere;"><code>codex mcp add codemon -- "$HOME/Applications/Codemon.app/Contents/MacOS/Codemon" --mcp</code></pre>
+              <p>The DMG installs <code>Codemon.app</code> in <code>/Applications</code>. With the Codex CLI installed, run this command in Terminal:</p>
+              <pre style="overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere;"><code>codex mcp add codemon -- "/Applications/Codemon.app/Contents/MacOS/Codemon" --mcp</code></pre>
               <p>For Claude Code, run:</p>
-              <pre style="overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere;"><code>claude mcp add --scope user codemon -- "$HOME/Applications/Codemon.app/Contents/MacOS/Codemon" --mcp</code></pre>
+              <pre style="overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere;"><code>claude mcp add --scope user codemon -- "/Applications/Codemon.app/Contents/MacOS/Codemon" --mcp</code></pre>
               <p>For Gemini CLI, run:</p>
-              <pre style="overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere;"><code>gemini mcp add --scope user codemon "$HOME/Applications/Codemon.app/Contents/MacOS/Codemon" -- --mcp</code></pre>
+              <pre style="overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere;"><code>gemini mcp add --scope user codemon "/Applications/Codemon.app/Contents/MacOS/Codemon" -- --mcp</code></pre>
               <p>If the app is elsewhere, use the full path to its <code>Contents/MacOS/Codemon</code> executable instead. Restart your coding assistant if needed, then ask it to change Codemon’s appearance, reply alerts, or five-minute reminders. The MCP server runs locally and configures this Mac.</p>
             </div>
           </details>
 
-          <details class="pixel-card faq-item">
-            <summary>Why do I need a signed Xcode build for iCloud sync?</summary>
-            <div class="faq-answer">
-              <p>Apple requires signed builds to use private iCloud containers. The quick <code>./build.sh</code> build works for local Mac monitoring without an Apple Developer account. To turn on iCloud sync, build <code>CodemonMac</code> in <code>Codemon.xcodeproj</code> signed with your Apple Developer team, as shown in <code>Apple/README.md</code>.</p>
-            </div>
-          </details>
-
-          <details class="pixel-card faq-item" id="faq-ios" open>
+          <details class="pixel-card faq-item" id="faq-ios">
             <summary>How do I get the iPhone app and widget?</summary>
             <div class="faq-answer">
-              <p>There is no public App Store release or public Codemon beta link yet. Invited testers can install Apple's <a href="https://apps.apple.com/app/testflight/id899247664" target="_blank" rel="noopener noreferrer">TestFlight app</a> to redeem an internal invite, or you can build <code>CodemonPhone</code> and <code>CodemonWidget</code> from source onto your own iPhone or Simulator from <code>Codemon.xcodeproj</code> with a signed Xcode build.</p>
+              <p>The Codemon iPhone app and widget are coming soon.</p>
             </div>
           </details>
 
           <details class="pixel-card faq-item">
             <summary>Does Codemon send my code or chats anywhere?</summary>
             <div class="faq-answer">
-              <p>No. Codemon needs no account and runs no servers. Message previews stay in memory on your Mac and are never sent in notifications or iCloud. Optional iCloud sync only shares session titles, counts, read status, and Mac system stats through your private Apple iCloud account.</p>
+              <p>No. Codemon needs no account and runs no servers. Message previews stay in memory on your Mac and are never sent in notifications or iCloud. Optional iCloud sync only shares session titles, counts, read status, and Mac system stats through your private Apple iCloud account. The entire repository is open source, so you can <a href="https://github.com/Lingfei-Li/Codemon" target="_blank" rel="noopener noreferrer">inspect the code on GitHub</a>.</p>
             </div>
           </details>
 
@@ -736,7 +724,7 @@
       <div class="container cta-inner">
         <div>
           <h2 class="cta-title" id="cta-heading">Try Codemon on your Mac.</h2>
-          <p class="cta-desc">macOS 14+ · Xcode required · Free and open source (MIT license).</p>
+          <p class="cta-desc">macOS 14+ · Free and open source (MIT license).</p>
         </div>
         <div class="cta-actions">
           <button class="pixel-btn pixel-btn-primary" type="button" data-open-setup>
