@@ -792,6 +792,64 @@ enum AppearanceCatalog {
     )
   )
 
+  // Inspired by the ivory, ink, and violet palette of codemon.io.
+  static let gaming = AppearanceStyle(
+    id: "gaming",
+    name: "Gaming",
+    subtitle: "8-bit · Arcade",
+    colorScheme: .light,
+    elevation: .crisp,
+    surfaces: AppearanceSurfaces(
+      canvas: .fixed(0xF6EEDB),
+      card: .fixed(0xFFF9ED),
+      elevatedCard: .fixed(0xFFFFFF),
+      barTrack: .fixed(0xDED6FF),
+      ambientGlow: nil,
+      ambientGlowOpacity: 0,
+      usesNativeMaterial: false
+    ),
+    text: AppearanceText(
+      primary: .fixed(0x1A1638),
+      secondary: .fixed(0x4E4873),
+      tertiary: .fixed(0x625A80),
+      onAccent: .fixed(0xFFFFFF)
+    ),
+    accents: AppearanceAccents(
+      primary: .fixed(0x5A34E8),
+      primaryInk: .fixed(0x4724CA),
+      primaryFill: .fixed(0x5A34E8),
+      primaryTint: .fixed(0xECE7FF),
+      warning: .fixed(0xA55B00),
+      warningInk: .fixed(0x874700),
+      warningTint: .fixed(0xFFF3C2),
+      danger: .fixed(0xC62935),
+      dangerInk: .fixed(0xAB202A),
+      info: .fixed(0x3456C4),
+      infoInk: .fixed(0x2945A4),
+      infoTint: .fixed(0xE1EDFF)
+    ),
+    borders: AppearanceBorders(
+      subtle: .fixed(0x1A1638),
+      divider: .fixed(0xB9AFC8),
+      width: 2,
+      emphasizedWidth: 2
+    ),
+    radii: AppearanceRadii(card: 0, compactCard: 0, control: 0, badge: 0, bar: 0),
+    typography: AppearanceTypography(
+      titleDesign: .monospaced,
+      numericDesign: .monospaced,
+      titleWeight: .heavy,
+      headingWeight: .bold,
+      rowTitleWeight: .bold,
+      headingUppercase: true,
+      headingTracking: 0.5,
+      usePillIndicators: false,
+      sectionSpacing: 14,
+      cardPaddingHorizontal: 14,
+      cardPaddingVertical: 12
+    )
+  )
+
   static let defaultStyle: AppearanceStyle = codemon
 
   static let all: [AppearanceStyle] = [
@@ -801,6 +859,7 @@ enum AppearanceCatalog {
     paper,
     pulse,
     bloom,
+    gaming,
   ]
 
   static func style(for id: String?) -> AppearanceStyle {

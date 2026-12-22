@@ -28,11 +28,13 @@ struct AppearanceStyleSwatch: View {
   var height: CGFloat = 30
 
   private var previewCorner: CGFloat {
-    min(max(CGFloat(candidate.radii.control), 5), 10)
+    if candidate.id == "gaming" { return 0 }
+    return min(max(CGFloat(candidate.radii.control), 5), 10)
   }
 
   private var miniCardCorner: CGFloat {
-    min(max(CGFloat(candidate.radii.compactCard) * 0.45, 3), 7)
+    if candidate.id == "gaming" { return 0 }
+    return min(max(CGFloat(candidate.radii.compactCard) * 0.45, 3), 7)
   }
 
   private var indicatorCorner: CGFloat {
