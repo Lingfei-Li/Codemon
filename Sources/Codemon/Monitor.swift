@@ -49,6 +49,9 @@ struct Session: Identifiable {
     return clean.count > 1600 ? String(clean.prefix(1600)) + "…" : clean
   }
   var id: String { provider.rawValue + "/" + key }
+  var conversationURL: URL? {
+    NotificationAgent.conversationURL(provider: provider.rawValue, key: navigationKey ?? key)
+  }
 }
 
 struct Snapshot {

@@ -737,6 +737,21 @@ struct Dashboard: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                   }.frame(maxWidth: .infinity, alignment: .leading)
+                  Button {
+                    if let url = row?.conversationURL,
+                      let bundleID = row.flatMap({ NotificationAgent.bundleIdentifier(for: $0.provider.rawValue) }),
+                      let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
+                    {
+                      NSWorkspace.shared.open(
+                        [url], withApplicationAt: appURL, configuration: NSWorkspace.OpenConfiguration())
+                    }
+                  } label: {
+                    Image(systemName: "arrow.up.right.square")
+                      .font(.title3)
+                  }
+                  .buttonStyle(.plain)
+                  .disabled(row?.conversationURL == nil)
+                  .help(row?.conversationURL == nil ? "Direct thread link unavailable" : "Open thread in \(agent)")
                   if !items.isEmpty {
                     Button {
                       monitor.clear(id)
