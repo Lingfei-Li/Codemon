@@ -323,14 +323,18 @@ extension Provider {
   }
 }
 
+final class DashboardNavigation: ObservableObject {
+  @Published var preferences = false
+}
+
 struct Dashboard: View {
   @ObservedObject var monitor: Monitor
+  @ObservedObject var navigation: DashboardNavigation
   var onAppearanceChange: ((AppearanceStyle) -> Void)? = nil
   @AppStorage("newAlerts") var newAlerts = true
   @AppStorage("reminders") var reminders = true
   @AppStorage(SyncPublisher.enabledKey) var icloudSync = false
   @AppStorage(AppearanceStorage.key) var appearanceID = AppearanceStorage.defaultID
-  @State var preferences = false
   @State private var expanded: String?
 
   private var style: AppearanceStyle {
@@ -463,20 +467,20 @@ struct Dashboard: View {
         .help("Refresh")
         .accessibilityIdentifier("mac.refreshButton")
         Button {
-          preferences.toggle()
+          navigation.preferences.toggle()
         } label: {
-          Image(systemName: preferences ? "xmark.circle.fill" : "gearshape")
+          Image(systemName: navigation.preferences ? "xmark.circle.fill" : "gearshape")
             .foregroundStyle(
-              preferences
+              navigation.preferences
                 ? (style.isSystemDefault ? .primary : style.accents.primaryInk.color)
                 : (style.isSystemDefault ? .primary : style.text.secondary.color)
             )
         }
         .help("Settings")
-        .accessibilityLabel(preferences ? "Close Settings" : "Settings")
+        .accessibilityLabel(navigation.preferences ? "Close Settings" : "Settings")
         .accessibilityIdentifier("mac.settingsButton")
       }.buttonStyle(.plain)
-      if preferences {
+      if navigation.preferences {
         ScrollView {
           VStack(alignment: .leading, spacing: 11) {
             resourceWarnings
@@ -796,6 +800,7 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
   let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   let popover = NSPopover()
   let monitor = Monitor()
+  let navigation = DashboardNavigation()
   private func applyPopoverAppearance(_ style: AppearanceStyle) {
     switch style.colorScheme {
     case .system:
@@ -836,7 +841,7 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
     applyPopoverAppearance(
       AppearanceCatalog.style(for: UserDefaults.standard.string(forKey: AppearanceStorage.key)))
     let host = NSHostingController(
-      rootView: Dashboard(monitor: monitor) { [weak self] style in
+      rootView: Dashboard(monitor: monitor, navigation: navigation) { [weak self] style in
         self?.applyPopoverAppearance(style)
       })
     host.sizingOptions = []
@@ -878,6 +883,7 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
   }
   func show() {
     guard let button = item.button else { return }
+    navigation.preferences = false
     monitor.permission()
     monitor.refresh()
     applyPopoverAppearance(

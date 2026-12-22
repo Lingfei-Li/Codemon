@@ -8,7 +8,7 @@ import SwiftUI
 
 enum AppearanceStorage {
   static let key = "appearanceStyleID"
-  static let defaultID = "codemon"
+  static let defaultID = "gaming"
 }
 
 enum AppearanceColorScheme: String, Hashable, Sendable {
@@ -322,7 +322,7 @@ struct AppearanceStyle: Identifiable, Hashable, Sendable {
   let typography: AppearanceTypography
 
   var isSystemDefault: Bool {
-    id == AppearanceStorage.defaultID && colorScheme == .system
+    id == "codemon" && colorScheme == .system
   }
 
   var preferredColorScheme: ColorScheme? {
@@ -850,7 +850,7 @@ enum AppearanceCatalog {
     )
   )
 
-  static let defaultStyle: AppearanceStyle = codemon
+  static let defaultStyle: AppearanceStyle = gaming
 
   static let all: [AppearanceStyle] = [
     codemon,

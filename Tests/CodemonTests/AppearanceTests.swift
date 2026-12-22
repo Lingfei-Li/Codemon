@@ -16,9 +16,11 @@ final class AppearanceTests: XCTestCase {
     }
   }
 
-  func testDefaultIsSystemStyle() {
+  func testDefaultIsGamingAndSystemStyleRemainsAvailable() {
     XCTAssertEqual(AppearanceStorage.defaultID, AppearanceCatalog.defaultStyle.id)
-    XCTAssertTrue(AppearanceCatalog.defaultStyle.isSystemDefault)
+    XCTAssertEqual(AppearanceCatalog.defaultStyle.id, "gaming")
+    XCTAssertTrue(AppearanceCatalog.codemon.isSystemDefault)
+    XCTAssertFalse(AppearanceCatalog.defaultStyle.isSystemDefault)
     XCTAssertEqual(AppearanceCatalog.all.filter(\.isSystemDefault).count, 1)
   }
 
