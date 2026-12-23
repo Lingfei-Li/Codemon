@@ -3,6 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    // Keep links to releases shared before the notes moved off the homepage.
+    function redirectReleaseLink() {
+      if (location.hash === "#whats-new") location.replace("/releases/");
+      else if (/^#v\d+(\.\d+)+$/.test(location.hash)) location.replace("/releases/" + location.hash);
+    }
+    redirectReleaseLink();
+    window.addEventListener("hashchange", redirectReleaseLink);
+  </script>
   <title>Codemon — Monitoring your coding agents has never been easier</title>
   <meta name="description" content="Native macOS menu-bar monitor and private iCloud iPhone companion for Codex, Claude Code, and Antigravity. Track coding sessions, unread replies, and Mac system stats with zero sign-up.">
   <link rel="canonical" href="https://codemon.io/">
@@ -72,7 +81,7 @@
         <a class="nav-link" href="#features">Features</a>
         <a class="nav-link" href="#how-it-works">How it works</a>
         <a class="nav-link" href="#faq">FAQ</a>
-        <a class="nav-link" href="#whats-new">Release notes</a>
+        <a class="nav-link" href="/releases/">Release notes</a>
         <a
           class="github-btn"
           href="https://github.com/Lingfei-Li/Codemon"
@@ -128,7 +137,7 @@
         <a class="mobile-nav-link" href="#features">Features</a>
         <a class="mobile-nav-link" href="#how-it-works">How it works</a>
         <a class="mobile-nav-link" href="#faq">FAQ</a>
-        <a class="mobile-nav-link" href="#whats-new">Release notes</a>
+        <a class="mobile-nav-link" href="/releases/">Release notes</a>
         <div class="mobile-nav-actions">
           <button class="pixel-btn pixel-btn-primary" type="button" data-open-setup>
             <svg class="icon-svg" viewBox="0 0 16 18" width="15" height="17" aria-hidden="true">
@@ -725,67 +734,6 @@
       </div>
     </section>
 
-    <section class="section release-section" id="whats-new" aria-labelledby="release-heading">
-      <div class="container">
-        <div class="section-head">
-          <p class="section-kicker">CODEMON FOR MAC</p>
-          <h2 class="section-title" id="release-heading">Release notes</h2>
-        </div>
-        <div class="release-list">
-          <article id="v1.3" class="release-entry">
-            <header>
-              <a href="#v1.3" aria-label="Link to version 1.3">v1.3</a>
-              <time datetime="2026-12-23">Dec 23, 2026</time>
-            </header>
-            <h3>Updater test</h3>
-            <ul>
-              <li>The panel now shows v1.3. This release tests the update from v1.2 without changing any features.</li>
-            </ul>
-            <a href="https://github.com/Lingfei-Li/Codemon/releases/tag/v1.3">View v1.3 on GitHub ↗</a>
-          </article>
-          <article id="v1.2" class="release-entry">
-            <header>
-              <a href="#v1.2" aria-label="Link to version 1.2">v1.2</a>
-              <time datetime="2026-12-23">Dec 23, 2026</time>
-            </header>
-            <h3>Agent limits and in-app updates</h3>
-            <ul>
-              <li>See remaining quota and reset countdowns for Codex and Antigravity. Codex shows its last recorded usage. Antigravity uses its signed-in CLI to show five-hour and weekly limits by model group.</li>
-              <li>Check for new versions from Codemon and manage automatic checks in Settings. If you have v1.1 or earlier, install a newer version manually once.</li>
-              <li>The panel shows your app version. Gaming appears first in Settings, and the context alert disappears when no sessions reach your threshold.</li>
-            </ul>
-            <a href="https://github.com/Lingfei-Li/Codemon/releases/tag/v1.2">View v1.2 on GitHub ↗</a>
-          </article>
-          <article id="v1.1" class="release-entry">
-            <header>
-              <a href="#v1.1" aria-label="Link to version 1.1">v1.1</a>
-              <time datetime="2026-12-23">Dec 23, 2026</time>
-            </header>
-            <h3>Context alerts and conversation links</h3>
-            <ul>
-              <li>Get alerts when a running local Codex session reaches your context threshold. It starts at 80% and can be adjusted in Settings.</li>
-              <li>See affected sessions in the dashboard and their count in the menu bar. Open supported Codex conversations directly from Activity.</li>
-              <li>Gaming is the new default appearance.</li>
-            </ul>
-            <a href="https://github.com/Lingfei-Li/Codemon/releases/tag/v1.1">View v1.1 on GitHub ↗</a>
-          </article>
-          <article id="v1.0" class="release-entry">
-            <header>
-              <a href="#v1.0" aria-label="Link to version 1.0">v1.0</a>
-              <time datetime="2026-12-22">Dec 22, 2026</time>
-            </header>
-            <h3>First release</h3>
-            <ul>
-              <li>Track running sessions and unread replies from Codex, Antigravity and Claude Code in the Mac menu bar.</li>
-              <li>Get notified about new replies and reminders after five minutes. Monitor CPU, memory and storage usage.</li>
-              <li>Sync monitoring data to the Codemon iPhone app through iCloud.</li>
-            </ul>
-            <a href="https://github.com/Lingfei-Li/Codemon/releases/tag/v1.0">View v1.0 on GitHub ↗</a>
-          </article>
-        </div>
-      </div>
-    </section>
-
     <!-- Bottom CTA Band -->
     <section class="cta-band" aria-labelledby="cta-heading">
       <div class="container cta-inner">
@@ -834,7 +782,7 @@
         <a href="#features">Features</a>
         <a href="#how-it-works">How it works</a>
         <a href="#faq">FAQ</a>
-        <a href="#whats-new">Release notes</a>
+        <a href="/releases/">Release notes</a>
         <a href="https://github.com/Lingfei-Li/Codemon" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="https://github.com/Lingfei-Li/Codemon/blob/main/Apple/README.md" target="_blank" rel="noopener noreferrer">Apple/README.md</a>
       </div>
