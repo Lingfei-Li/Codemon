@@ -2658,3 +2658,16 @@ code {
 .mac-popover-wrap[data-appearance="dark"] .mac-switch::after { background-color: #14131f; }
 .mac-popover-wrap[data-appearance="dark"] .mac-example-chip,
 .mac-popover-wrap[data-appearance="paper"] .mac-example-chip { color: var(--ink); background-color: var(--mac-card); border-color: var(--mac-border); }
+
+.hero-brew {
+  margin-top: 16px;
+  max-width: 470px;
+}
+
+.hero-brew-box {
+  margin: 0;
+}
+
+.hero-brew-box pre {
+  padding-right: 76px;
+}
