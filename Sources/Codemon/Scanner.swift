@@ -110,9 +110,29 @@ final class Scanner {
       ).first?.first
       return Session(
         provider: .codex, key: r[0], title: r[2], running: running, markers: markers,
-        preview: Session.excerpt(preview), navigationKey: r[0])
+        preview: Session.excerpt(preview), navigationKey: r[0],
+        contextFraction: running ? Self.contextFraction(at: URL(fileURLWithPath: r[1])) : nil)
     }
   }
+  // Token-count events report the last request, rather than cumulative billed tokens.
+  static func contextFraction(at url: URL) -> Double? {
+    guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+    defer { try? handle.close() }
+    guard let size = try? handle.seekToEnd(),
+      (try? handle.seek(toOffset: size > 1_048_576 ? size - 1_048_576 : 0)) != nil,
+      let data = try? handle.readToEnd() else { return nil }
+    for line in data.split(separator: 10).reversed() {
+      guard let event = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any],
+        let payload = event["payload"] as? [String: Any], payload["type"] as? String == "token_count",
+        let info = payload["info"] as? [String: Any],
+        let window = info["model_context_window"] as? Double, window > 0,
+        let usage = info["last_token_usage"] as? [String: Any],
+        let used = usage["total_tokens"] as? Double, used >= 0 else { continue }
+      return used / window
+    }
+    return nil
+  }
+
   func gravity() throws -> [Session] {
     let db = try DB(home.appendingPathComponent(".gemini/antigravity/conversation_summaries.db"))
     let versions = try db.rows(

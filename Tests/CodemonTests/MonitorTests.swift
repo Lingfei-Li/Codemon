@@ -9,6 +9,31 @@ final class MonitorTests: XCTestCase {
       Session(provider: p, key: "id", title: "session", running: markers.isEmpty, markers: markers)
     ])
   }
+  func testContextAlarmThresholdAndRearming() {
+    func session(_ fraction: Double?, running: Bool = true) -> Session {
+      Session(provider: .codex, key: "id", title: "Test", running: running, markers: [], contextFraction: fraction)
+    }
+    XCTAssertEqual(ContextAlarm.exceedingCount([session(0.8), session(0.9), session(nil), session(0.9, running: false)], threshold: 80), 2)
+    XCTAssertEqual(ContextAlarm.exceedingCount([session(0.8)], threshold: 90), 0)
+    var alarm = ContextAlarm()
+    XCTAssertTrue(alarm.update([session(0.79)], threshold: 80).isEmpty)
+    XCTAssertEqual(alarm.update([session(0.80)], threshold: 80).count, 1)
+    XCTAssertTrue(alarm.update([session(0.95)], threshold: 80).isEmpty)
+    XCTAssertTrue(alarm.update([session(nil)], threshold: 80).isEmpty)
+    XCTAssertTrue(alarm.update([session(0.95)], threshold: 80).isEmpty)
+    XCTAssertTrue(alarm.update([session(0.7)], threshold: 80).isEmpty)
+    XCTAssertTrue(alarm.update([session(0.9, running: false)], threshold: 80).isEmpty)
+    XCTAssertEqual(alarm.update([session(0.9)], threshold: 80).count, 1)
+  }
+
+  func testContextTokenReading() throws {
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: file) }
+    let data = #"{"payload":{"type":"token_count","info":{"last_token_usage":{"total_tokens":800},"total_token_usage":{"total_tokens":9999},"model_context_window":1000}}}"# + "\n" + #"{"payload":{"type":"token_count","info":null}}"#
+    try data.write(to: file, atomically: true, encoding: .utf8)
+    XCTAssertEqual(Scanner.contextFraction(at: file), 0.8)
+  }
+
   func testReminderAndRestart() throws {
     var ledger = Ledger()
     XCTAssertTrue(ledger.update(snapshot([]), at: start).isEmpty)
