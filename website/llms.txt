@@ -1,0 +1,32 @@
+# Codemon
+
+> Codemon is a free, open-source macOS menu-bar monitor (and optional private iCloud iPhone companion) for AI coding agents—Codex, Claude Code, and Antigravity. Local-only, zero sign-up, MIT-licensed, with unread reply reminders, context-window alerts, usage limit projections, Mac system stats, and a local MCP server.
+
+## Key Links
+
+- [Homepage & interactive demo](https://codemon.io/)
+- [Release notes](https://codemon.io/releases/)
+- [Latest macOS DMG (v1.4)](https://github.com/Lingfei-Li/Codemon/releases/download/v1.4/Codemon-v1.4.dmg)
+- [GitHub repository](https://github.com/Lingfei-Li/Codemon)
+- [Full LLM reference](https://codemon.io/llms-full.txt)
+
+## Quick Facts
+
+- **Platform**: macOS 14+ (native Swift menu-bar app); iPhone app and Home Screen widget coming soon.
+- **License**: Free and open source under the MIT license.
+- **Current version**: v1.4 (released Dec 23, 2026), with built-in automatic update checks.
+- **Supported agents**: Codex (local, Codex Cloud, and optional SSH remote Mac such as Mac mini), Claude Code, and Antigravity.
+- **Privacy**: No Codemon account, no Codemon servers, read-only access to local agent files. Message previews stay in memory on your Mac and are never sent in notifications or iCloud.
+- **Customization**: Built-in local MCP server (`--mcp`) so Codex CLI, Claude Code, or Gemini CLI can change appearance, reply alerts, and five-minute reminders in plain language.
+
+## Install
+
+1. Download [Codemon-v1.4.dmg](https://github.com/Lingfei-Li/Codemon/releases/download/v1.4/Codemon-v1.4.dmg).
+2. Open the DMG and drag **Codemon** into `/Applications`.
+3. Open **Codemon** from Applications and allow macOS notifications.
+
+## MCP Setup
+
+- Codex CLI: `codex mcp add codemon -- "/Applications/Codemon.app/Contents/MacOS/Codemon" --mcp`
+- Claude Code: `claude mcp add --scope user codemon -- "/Applications/Codemon.app/Contents/MacOS/Codemon" --mcp`
+- Gemini CLI: `gemini mcp add --scope user codemon "/Applications/Codemon.app/Contents/MacOS/Codemon" -- --mcp`

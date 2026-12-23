@@ -58,6 +58,110 @@
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
   </script>
   <script defer src="/_vercel/insights/script.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "Codemon",
+        "url": "https://codemon.io/",
+        "downloadUrl": "https://github.com/Lingfei-Li/Codemon/releases/download/v1.4/Codemon-v1.4.dmg",
+        "softwareVersion": "1.4",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "macOS 14+",
+        "description": "Free, open-source macOS menu-bar monitor for Codex, Claude Code, and Antigravity. Local-only, zero sign-up, with unread reply reminders, context-window alerts, usage limit projections, Mac system stats, and a local MCP server.",
+        "license": "https://github.com/Lingfei-Li/Codemon/blob/main/LICENSE",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "featureList": [
+          "Real-time monitoring for Codex, Claude Code, and Antigravity",
+          "Unread reply notifications and five-minute reminders",
+          "Codex context-window alerts (default 80%, configurable)",
+          "Agent usage limit tracking and exhaustion time projections",
+          "Mac CPU, RAM, and SSD usage monitoring with >90% warnings",
+          "Local MCP server for plain-language customization",
+          "Optional private Apple iCloud sync to iPhone companion"
+        ],
+        "sameAs": [
+          "https://github.com/Lingfei-Li/Codemon",
+          "https://codemon.io/releases/"
+        ]
+      },
+      {
+        "@type": "HowTo",
+        "name": "How to install Codemon on macOS and connect MCP",
+        "step": [
+          {
+            "@type": "HowToStep",
+            "name": "Download and install the macOS DMG",
+            "text": "Download Codemon-v1.4.dmg from the latest GitHub release, open it, and drag Codemon into /Applications.",
+            "url": "https://github.com/Lingfei-Li/Codemon/releases/latest"
+          },
+          {
+            "@type": "HowToStep",
+            "name": "Allow notifications and choose alert settings",
+            "text": "Open Codemon from Applications, allow macOS notifications, and adjust alert thresholds and appearance in Settings."
+          },
+          {
+            "@type": "HowToStep",
+            "name": "Connect Codemon's local MCP server (optional)",
+            "text": "Run codex mcp add codemon -- \"/Applications/Codemon.app/Contents/MacOS/Codemon\" --mcp (or the equivalent command for Claude Code or Gemini CLI) to customize Codemon in plain language."
+          }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How do I install Codemon on my Mac?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Visit the latest Codemon release on GitHub, download and open the DMG, and drag Codemon into Applications. Then open Codemon from Applications."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How to customize Codemon with MCP?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "With Codemon.app in /Applications, register the local MCP server with Codex CLI (codex mcp add codemon -- \"/Applications/Codemon.app/Contents/MacOS/Codemon\" --mcp), Claude Code (claude mcp add --scope user codemon -- \"/Applications/Codemon.app/Contents/MacOS/Codemon\" --mcp), or Gemini CLI (gemini mcp add --scope user codemon \"/Applications/Codemon.app/Contents/MacOS/Codemon\" -- --mcp)."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does Codemon send my code or chats anywhere?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Codemon needs no account and runs no servers. Message previews stay in memory on your Mac and are never sent in notifications or iCloud. Optional iCloud sync only shares session titles, counts, read status, and Mac system stats through your private Apple iCloud account."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does marking a reply read change Claude Code or Antigravity?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Clicking the checkmark or Mark all read only clears the item inside Codemon and never edits those apps' files. For Codex, Codemon reads native read receipts, so reading a reply in Codex clears it here too."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is Codemon free and open source?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Codemon is free and open source under the MIT license at github.com/Lingfei-Li/Codemon."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
