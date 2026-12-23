@@ -43,6 +43,27 @@ private final class DB {
   }
 }
 
+struct AgentLimit: Identifiable {
+  let id: String
+  let provider: String
+  let window: String
+  let remaining: Int
+  let reset: Date?
+  let observed: Date?
+
+  static func resetDescription(_ reset: Date, now: Date = Date()) -> String {
+    let seconds = reset.timeIntervalSince(now)
+    guard seconds > 0 else { return "Reset time passed" }
+    let minutes = Int(ceil(seconds / 60))
+    let days = minutes / 1440
+    let hours = (minutes % 1440) / 60
+    let remainingMinutes = minutes % 60
+    if days > 0 { return "Resets in \(days)d \(hours)h" }
+    if hours > 0 { return "Resets in \(hours)h \(remainingMinutes)m" }
+    return "Resets in \(remainingMinutes)m"
+  }
+}
+
 final class Scanner {
   let home: URL
   init(home: URL = FileManager.default.homeDirectoryForCurrentUser) { self.home = home }
@@ -50,6 +71,80 @@ final class Scanner {
   private var gravityCache: (versions: [[String]], sessions: [Session])?
   private var transcripts = [URL: (Date, Session)]()
   private let fm = FileManager.default
+  private var limitCheck = Date.distantPast
+  private var limitCache = [AgentLimit]()
+
+  func codexLimits() -> [AgentLimit] {
+    guard Date().timeIntervalSince(limitCheck) >= 60 else { return limitCache }
+    limitCheck = Date()
+    let root = home.appendingPathComponent(".codex/sessions")
+    guard let enumerator = fm.enumerator(at: root, includingPropertiesForKeys: [.contentModificationDateKey], options: [.skipsHiddenFiles]) else { return [] }
+    let files = enumerator.compactMap { $0 as? URL }.filter { $0.pathExtension == "jsonl" }
+      .sorted { ((try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast) > ((try? $1.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast) }
+    for file in files.prefix(30) {
+      guard let handle = try? FileHandle(forReadingFrom: file) else { continue }
+      defer { try? handle.close() }
+      guard let size = try? handle.seekToEnd(), (try? handle.seek(toOffset: size > 1_048_576 ? size - 1_048_576 : 0)) != nil,
+        let data = try? handle.readToEnd() else { continue }
+      for line in data.split(separator: 10).reversed() {
+        guard let event = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any],
+          let payload = event["payload"] as? [String: Any],
+          let limits = payload["rate_limits"] as? [String: Any] else { continue }
+        let observed = (event["timestamp"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) ?? ISO8601DateFormatter.fractional.date(from: $0) }
+        let result: [AgentLimit] = ["primary", "secondary"].compactMap { key in
+          guard let bucket = limits[key] as? [String: Any], let used = bucket["used_percent"] as? Double,
+            used.isFinite, let minutes = bucket["window_minutes"] as? Int, minutes > 0 else { return nil }
+          let window = minutes == 10080 ? "Weekly" : minutes % 60 == 0 ? "\(minutes / 60)-hour" : "\(minutes)-minute"
+          let reset = (bucket["resets_at"] as? Double).map { Date(timeIntervalSince1970: $0) }
+          return AgentLimit(id: key, provider: "Codex", window: window, remaining: Int((100 - min(100, max(0, used))).rounded()), reset: reset, observed: observed)
+        }
+        if !result.isEmpty { limitCache = result; return result }
+      }
+    }
+    limitCache = []
+    return []
+  }
+  private var gravityLimitCheck = Date.distantPast
+  private var gravityLimitCache = [AgentLimit]()
+
+  func gravityLimits() -> [AgentLimit] {
+    guard Date().timeIntervalSince(gravityLimitCheck) >= 300 else { return gravityLimitCache }
+    gravityLimitCheck = Date()
+    let executable = home.appendingPathComponent(".local/bin/agy")
+    guard fm.isExecutableFile(atPath: executable.path) else { gravityLimitCache = []; return [] }
+    let output = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    guard fm.createFile(atPath: output.path, contents: nil), let handle = try? FileHandle(forWritingTo: output) else { return [] }
+    defer { try? handle.close(); try? fm.removeItem(at: output) }
+    let process = Process()
+    process.executableURL = executable
+    process.arguments = ["usage", "--json"]
+    process.standardOutput = handle
+    process.standardError = FileHandle.nullDevice
+    do { try process.run() } catch { return gravityLimitCache }
+    let deadline = Date().addingTimeInterval(15)
+    while process.isRunning && Date() < deadline { Thread.sleep(forTimeInterval: 0.1) }
+    if process.isRunning { process.terminate(); return gravityLimitCache }
+    guard process.terminationStatus == 0, let data = try? Data(contentsOf: output), data.count < 1_000_000,
+      let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+      root["status"] as? String == "SUCCESS",
+      let command = root["command"] as? [String: Any], let info = command["data"] as? [String: Any],
+      let groups = info["groups"] as? [[String: Any]] else { return gravityLimitCache }
+    let now = Date()
+    let formatter = ISO8601DateFormatter()
+    gravityLimitCache = groups.flatMap { group -> [AgentLimit] in
+      guard let name = group["name"] as? String, let buckets = group["buckets"] as? [[String: Any]] else { return [] }
+      return buckets.compactMap { bucket in
+        guard let id = bucket["id"] as? String, let window = bucket["window"] as? String,
+          let fraction = bucket["remaining_fraction"] as? Double, fraction.isFinite, (0...1).contains(fraction) else { return nil }
+        let reset = (bucket["reset_time"] as? String).flatMap { formatter.date(from: $0) ?? ISO8601DateFormatter.fractional.date(from: $0) }
+        let label = window == "5h" ? "5-hour" : window == "weekly" ? "Weekly" : window
+        return AgentLimit(id: "gravity-" + id, provider: "Antigravity · " + name, window: label,
+          remaining: Int((fraction * 100).rounded()), reset: reset, observed: now)
+      }
+    }
+    return gravityLimitCache
+  }
+
   func scan() -> Snapshot {
     var result = Snapshot()
     for p in Provider.allCases {
@@ -249,4 +344,12 @@ final class Scanner {
     transcripts = transcripts.filter { current.contains($0.key) }
     return Array(result.values)
   }
+}
+
+private extension ISO8601DateFormatter {
+  static let fractional: ISO8601DateFormatter = {
+    let formatter = ISO8601DateFormatter()
+    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    return formatter
+  }()
 }

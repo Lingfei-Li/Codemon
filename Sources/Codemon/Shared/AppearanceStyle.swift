@@ -853,13 +853,13 @@ enum AppearanceCatalog {
   static let defaultStyle: AppearanceStyle = gaming
 
   static let all: [AppearanceStyle] = [
+    gaming,
     codemon,
     ember,
     dusk,
     paper,
     pulse,
     bloom,
-    gaming,
   ]
 
   static func style(for id: String?) -> AppearanceStyle {

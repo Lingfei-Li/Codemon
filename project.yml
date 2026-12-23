@@ -13,6 +13,10 @@ settings:
     GENERATE_INFOPLIST_FILE: YES
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) CLOUDKIT_BUILD"
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: 2.8.0
 targets:
   CodemonMac:
     type: application
@@ -20,12 +24,25 @@ targets:
     sources:
       - Sources/Codemon
       - Apple/MacAssets.xcassets
+    dependencies:
+      - package: Sparkle
+    preBuildScripts:
+      - name: Validate update signing key
+        script: |
+          if [ "$CONFIGURATION" = Release ]; then
+            if ! printf '%s' "${SPARKLE_PUBLIC_KEY:-}" | /usr/bin/base64 -D 2>/dev/null | /usr/bin/wc -c | /usr/bin/grep -Eq '^[[:space:]]*32[[:space:]]*$'; then
+              echo "error: Set SPARKLE_PUBLIC_KEY to the 32-byte Sparkle public key before a Release build."
+              exit 1
+            fi
+          fi
+        basedOnDependencyAnalysis: false
     settings:
       base:
         PRODUCT_NAME: Codemon
-        PRODUCT_BUNDLE_IDENTIFIER: com.lingfei-li.Codemon
-        CURRENT_PROJECT_VERSION: 7
-        MARKETING_VERSION: "1.1"
+        SPARKLE_PUBLIC_KEY: CEuH40xh6EiQYLqkDbByCYK4AjxXbDezRbE5zUq01Gc=
+        PRODUCT_BUNDLE_IDENTIFIER: io.codemon.macos
+        CURRENT_PROJECT_VERSION: 8
+        MARKETING_VERSION: "1.2"
         ASSETCATALOG_COMPILER_APPICON_NAME: CodemonIcon
         INFOPLIST_FILE: Apple/Mac.plist
         INFOPLIST_KEY_LSUIElement: YES

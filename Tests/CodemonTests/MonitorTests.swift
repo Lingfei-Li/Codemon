@@ -75,6 +75,43 @@ final class MonitorTests: XCTestCase {
     XCTAssertEqual(
       ledger.update(snapshot(["a"]), at: start.addingTimeInterval(302)).map(\.reminder), [true])
   }
+  func testCodexLimitSnapshot() throws {
+    let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: home) }
+    let folder = home.appendingPathComponent(".codex/sessions/2026/01/01")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let event = #"{"timestamp":"2026-01-01T12:00:00Z","payload":{"rate_limits":{"primary":{"used_percent":30,"window_minutes":300,"resets_at":1767276000},"secondary":{"used_percent":80,"window_minutes":10080}}}}"#
+    try (event + "\n").write(to: folder.appendingPathComponent("rollout.jsonl"), atomically: true, encoding: .utf8)
+    let limits = Scanner(home: home).codexLimits()
+    XCTAssertEqual(limits.map(\.remaining), [70, 20])
+    XCTAssertEqual(limits.map(\.window), ["5-hour", "Weekly"])
+    XCTAssertNotNil(limits.first?.observed)
+    XCTAssertNotNil(limits.first?.reset)
+  }
+
+  func testAntigravityQuotaReading() throws {
+    let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: home) }
+    let folder = home.appendingPathComponent(".local/bin")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let executable = folder.appendingPathComponent("agy")
+    let json = #"{"status":"SUCCESS","command":{"data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-5h","window":"5h","remaining_fraction":0.7,"reset_time":"2026-12-28T16:21:09Z"}]}]}}}"#
+    try ("#!/bin/sh\nprintf '%s' '" + json + "'\n").write(to: executable, atomically: true, encoding: .utf8)
+    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
+    let limits = Scanner(home: home).gravityLimits()
+    XCTAssertEqual(limits.first?.provider, "Antigravity · Gemini Models")
+    XCTAssertEqual(limits.first?.remaining, 70)
+    XCTAssertEqual(limits.first?.window, "5-hour")
+    XCTAssertNotNil(limits.first?.reset)
+  }
+
+  func testLimitResetCountdown() {
+    let now = Date(timeIntervalSince1970: 0)
+    XCTAssertEqual(AgentLimit.resetDescription(now.addingTimeInterval(3 * 86400 + 4 * 3600), now: now), "Resets in 3d 4h")
+    XCTAssertEqual(AgentLimit.resetDescription(now.addingTimeInterval(90), now: now), "Resets in 2m")
+    XCTAssertEqual(AgentLimit.resetDescription(now, now: now), "Reset time passed")
+  }
+
   func testClaudeTranscript() throws {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }
