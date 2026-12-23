@@ -105,6 +105,20 @@ final class MonitorTests: XCTestCase {
     XCTAssertNotNil(limits.first?.reset)
   }
 
+  func testProjectedLimitExhaustion() {
+    let start = Date(timeIntervalSince1970: 0)
+    let reset = start.addingTimeInterval(10 * 3600)
+    let observed = start.addingTimeInterval(4 * 3600)
+    let limit = AgentLimit(id: "test", provider: "Test", window: "10-hour",
+      remaining: 20, reset: reset, observed: observed, windowDuration: 10 * 3600)
+    XCTAssertEqual(limit.projectedExhaustion, start.addingTimeInterval(5 * 3600))
+    XCTAssertEqual(AgentLimit.exhaustionDescription(limit.projectedExhaustion!, now: observed), "Predicted exhaustion in 1h 0m")
+    XCTAssertEqual(AgentLimit.exhaustionDescription(observed, now: observed), "Predicted exhaustion: now")
+    let unused = AgentLimit(id: "test", provider: "Test", window: "10-hour",
+      remaining: 100, reset: reset, observed: observed, windowDuration: 10 * 3600)
+    XCTAssertNil(unused.projectedExhaustion)
+  }
+
   func testLimitResetCountdown() {
     let now = Date(timeIntervalSince1970: 0)
     XCTAssertEqual(AgentLimit.resetDescription(now.addingTimeInterval(3 * 86400 + 4 * 3600), now: now), "Resets in 3d 4h")

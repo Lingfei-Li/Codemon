@@ -50,6 +50,27 @@ struct AgentLimit: Identifiable {
   let remaining: Int
   let reset: Date?
   let observed: Date?
+  var windowDuration: TimeInterval? = nil
+
+  // Extrapolate the average consumption since the current window began.
+  var projectedExhaustion: Date? {
+    guard let reset, let observed, let windowDuration, windowDuration > 0,
+      remaining > 0, remaining < 100 else { return nil }
+    let elapsed = observed.timeIntervalSince(reset.addingTimeInterval(-windowDuration))
+    guard elapsed > 0, observed < reset else { return nil }
+    return observed.addingTimeInterval(elapsed * Double(remaining) / Double(100 - remaining))
+  }
+
+  static func exhaustionDescription(_ exhaustion: Date, now: Date = Date()) -> String {
+    let seconds = exhaustion.timeIntervalSince(now)
+    guard seconds > 0 else { return "Predicted exhaustion: now" }
+    let minutes = Int(ceil(seconds / 60))
+    let days = minutes / 1440
+    let hours = (minutes % 1440) / 60
+    if days > 0 { return "Predicted exhaustion in \(days)d \(hours)h" }
+    if hours > 0 { return "Predicted exhaustion in \(hours)h \(minutes % 60)m" }
+    return "Predicted exhaustion in \(minutes)m"
+  }
 
   static func resetDescription(_ reset: Date, now: Date = Date()) -> String {
     let seconds = reset.timeIntervalSince(now)
@@ -96,7 +117,7 @@ final class Scanner {
             used.isFinite, let minutes = bucket["window_minutes"] as? Int, minutes > 0 else { return nil }
           let window = minutes == 10080 ? "Weekly" : minutes % 60 == 0 ? "\(minutes / 60)-hour" : "\(minutes)-minute"
           let reset = (bucket["resets_at"] as? Double).map { Date(timeIntervalSince1970: $0) }
-          return AgentLimit(id: key, provider: "Codex", window: window, remaining: Int((100 - min(100, max(0, used))).rounded()), reset: reset, observed: observed)
+          return AgentLimit(id: key, provider: "Codex", window: window, remaining: Int((100 - min(100, max(0, used))).rounded()), reset: reset, observed: observed, windowDuration: Double(minutes) * 60)
         }
         if !result.isEmpty { limitCache = result; return result }
       }
@@ -139,7 +160,8 @@ final class Scanner {
         let reset = (bucket["reset_time"] as? String).flatMap { formatter.date(from: $0) ?? ISO8601DateFormatter.fractional.date(from: $0) }
         let label = window == "5h" ? "5-hour" : window == "weekly" ? "Weekly" : window
         return AgentLimit(id: "gravity-" + id, provider: "Antigravity · " + name, window: label,
-          remaining: Int((fraction * 100).rounded()), reset: reset, observed: now)
+          remaining: Int((fraction * 100).rounded()), reset: reset, observed: now,
+          windowDuration: window == "5h" ? 5 * 3600 : window == "weekly" ? 7 * 86400 : nil)
       }
     }
     return gravityLimitCache

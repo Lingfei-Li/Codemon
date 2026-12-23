@@ -503,20 +503,18 @@ struct Dashboard: View {
             )
           )
           .foregroundStyle(style.isSystemDefault ? .primary : style.text.primary.color)
-        if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
-          Text("v\(version)")
+        if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+          let notes = URL(string: "https://www.codemon.io/releases/#v\(version)")
+        {
+          Link(destination: notes) {
+            Text("v\(version)").underline()
+          }
             .font(.caption)
-            .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
+            .foregroundStyle(style.isSystemDefault ? Color.accentColor : style.accents.primaryInk.color)
+            .help("Read the release notes for Codemon v\(version)")
+            .accessibilityLabel("Codemon v\(version) release notes")
         }
         Spacer()
-        Button {
-          monitor.refresh(manual: true)
-        } label: {
-          Image(systemName: "arrow.clockwise")
-            .foregroundStyle(style.isSystemDefault ? .primary : style.text.secondary.color)
-        }
-        .help("Refresh")
-        .accessibilityIdentifier("mac.refreshButton")
         Button {
           navigation.preferences.toggle()
         } label: {
@@ -610,21 +608,32 @@ struct Dashboard: View {
             }
             #if canImport(Sparkle)
             styledDivider
-            #endif
-            #if canImport(Sparkle)
             VStack(alignment: .leading, spacing: 7) {
-              Toggle("Automatically check for updates", isOn: Binding(
+              Toggle("Automatically check for Codemon updates", isOn: Binding(
                 get: { automaticUpdateChecks },
                 set: { value in
                   automaticUpdateChecks = value
                   AppUpdater.shared.controller?.updater.automaticallyChecksForUpdates = value
                 }))
                 .disabled(AppUpdater.shared.controller == nil)
-              if AppUpdater.shared.controller == nil {
-                Text("Updates are unavailable until this build is configured for release.")
-                  .font(.caption).foregroundStyle(.secondary)
+              if let controller = AppUpdater.shared.controller {
+                HStack {
+                  Group {
+                    if let date = controller.updater.lastUpdateCheckDate {
+                      Text("Last checked \(date.formatted(date: .abbreviated, time: .shortened))")
+                    } else {
+                      Text("No software update checks yet.")
+                    }
+                  }
+                  .font(.caption)
+                  .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
+                  Spacer()
+                  Button("Check Now") { controller.checkForUpdates(nil) }
+                    .fixedSize()
+                    .accessibilityLabel("Check for Codemon updates now")
+                }
               } else {
-                Text("You can also check for updates manually from the main panel.")
+                Text("Software updates are unavailable in this build.")
                   .font(.caption).foregroundStyle(.secondary)
               }
             }
@@ -895,6 +904,14 @@ struct Dashboard: View {
                     }
                   }
                 }.font(.caption)
+                if let exhaustion = limit.projectedExhaustion {
+                  TimelineView(.periodic(from: .now, by: 60)) { context in
+                    Text(AgentLimit.exhaustionDescription(exhaustion, now: context.date))
+                      .foregroundStyle(limit.reset.map { exhaustion < $0 } == true ? Color.orange : Color.secondary)
+                  }
+                  .font(.caption2)
+                  .help("Estimated from average usage since the current limit window began.")
+                }
               }
             }
               }
@@ -921,17 +938,21 @@ struct Dashboard: View {
       }
       styledDivider
       HStack {
+        Button {
+          monitor.refresh(manual: true)
+        } label: {
+          Label("Refresh dashboard", systemImage: "arrow.clockwise")
+            .labelStyle(.iconOnly)
+        }
+        .buttonStyle(.plain)
+        .help("Refresh sessions and system usage")
+        .accessibilityIdentifier("mac.refreshButton")
         if let date = monitor.updated {
-          Text("Checked")
-          Text(date, style: .time)
+          Text("Last updated \(date, style: .time)")
+        } else {
+          Text("Refreshing dashboard…")
         }
         Spacer()
-        #if canImport(Sparkle)
-        if let controller = AppUpdater.shared.controller {
-          Button("Check for Updates…") { controller.checkForUpdates(nil) }
-            .buttonStyle(.plain)
-        }
-        #endif
         Button("Quit Codemon") { NSApp.terminate(nil) }
           .buttonStyle(.plain)
           .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
