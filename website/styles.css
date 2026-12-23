@@ -756,6 +756,11 @@ code {
   border-bottom: 3px solid var(--ink);
 }
 
+.release-section {
+  background-color: var(--ivory-warm);
+  border-bottom: 3px solid var(--ink);
+}
+
 .features-section {
   background-color: var(--ivory);
   border-bottom: 3px solid var(--ink);
@@ -1845,6 +1850,18 @@ code {
   font-size: 15px;
   line-height: 1.55;
   color: var(--ink-soft);
+}
+
+.release-number {
+  color: var(--violet);
+  font-family: var(--font-pixel);
+  font-size: 32px;
+  line-height: 1;
+}
+
+.release-link {
+  margin: 30px 0 0;
+  font-weight: 700;
 }
 
 /* ==========================================================================

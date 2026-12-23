@@ -27,6 +27,8 @@ cleanup() {
 trap cleanup EXIT
 mkdir -p "$work/content/.background" "$mount"
 ditto "$app" "$work/content/Codemon.app"
+# A disk image cannot carry a portable Finder custom icon on the downloaded file,
+# but the mounted volume can display the app icon on every Mac.
 ln -s /Applications "$work/content/Applications"
 swift "$root/installer/background.swift" "$root/installer/caravan.png" "$work/content/.background/background.png"
 # Leave space for Finder's layout metadata.
@@ -58,6 +60,8 @@ on run argv
   end tell
 end run
 APPLESCRIPT
+cp "$root/Resources/AppIcon.icns" "$mount/.VolumeIcon.icns"
+xcrun SetFile -a C "$mount"
 sync
 hdiutil detach "$mount" -quiet
 attached=0
