@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Claude Code Menu-Bar Monitor for Mac — Codemon</title>
+  <meta name="description" content="Monitor multiple Claude Code sessions from your macOS menu bar with Codemon. Read-only tracking of ~/.claude/projects, unread reply alerts, 5-minute reminders, and MCP setup—free and open source.">
+  <link rel="canonical" href="https://codemon.io/claude-code/">
+  <meta name="theme-color" content="#fff9ed">
+  <script>
+    (function () {
+      var theme = "light";
+      try {
+        var saved = localStorage.getItem("codemon-theme");
+        if (saved === "light" || saved === "dark") theme = saved;
+      } catch (e) {}
+      document.documentElement.dataset.theme = theme;
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", theme === "light" ? "#fff9ed" : "#121024");
+    })();
+  </script>
+
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Codemon">
+  <meta property="og:title" content="Claude Code Menu-Bar Monitor for Mac — Codemon">
+  <meta property="og:description" content="Track multiple Claude Code sessions locally from your macOS menu bar. Read-only, zero sign-up, MIT open source.">
+  <meta property="og:url" content="https://codemon.io/claude-code/">
+  <meta property="og:image" content="https://codemon.io/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Claude Code Menu-Bar Monitor for Mac — Codemon">
+  <meta name="twitter:description" content="Track multiple Claude Code sessions locally from your macOS menu bar. Read-only, zero sign-up, MIT open source.">
+  <meta name="twitter:image" content="https://codemon.io/assets/og-card.png">
+
+  <link rel="icon" type="image/png" sizes="64x64" href="/assets/favicon.png">
+  <link rel="icon" type="image/png" sizes="128x128" href="/assets/app-icon-128.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/jersey-10-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    .guide-wrap { max-width: 820px; margin: 0 auto; }
+    .guide-hero { padding: 56px 0 28px; }
+    .guide-hero h1 { font-family: var(--font-pixel); font-size: clamp(2.4rem, 5vw, 3.6rem); line-height: 1.02; color: var(--ink); margin: 10px 0 18px; }
+    .guide-answer { padding: 20px 24px; background: var(--violet-tint); border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); font-size: 1.04rem; line-height: 1.65; color: var(--ink-body); }
+    .guide-section { padding: 26px 0; }
+    .guide-section h2 { font-family: var(--font-pixel); font-size: 2rem; color: var(--ink); margin-bottom: 12px; }
+    .guide-section p, .guide-section li { font-size: 1rem; line-height: 1.7; color: var(--ink-body); }
+    .guide-section ul, .guide-section ol { padding-left: 22px; margin: 12px 0; }
+    .guide-section li { margin-bottom: 8px; }
+    .guide-code { background: var(--code-bg); color: var(--code-fg); border: 2px solid var(--code-border); padding: 14px 16px; overflow-x: auto; font-family: var(--font-mono); font-size: 0.9rem; line-height: 1.55; margin: 14px 0; }
+    .guide-table-wrap { overflow-x: auto; margin: 16px 0; }
+    .guide-cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+    .guide-links { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 16px; font-weight: 600; }
+  </style>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How do I monitor multiple Claude Code sessions on Mac?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Install Codemon on macOS 14+. It monitors top-level UUID transcripts in ~/.claude/projects read-only, displays running and unread counts in the menu bar, sends macOS notifications for new replies, and reminds you again after five minutes if a reply stays unread."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does Codemon modify Claude Code transcripts or require hooks?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Codemon reads only the last 256 KiB of top-level UUID transcripts in ~/.claude/projects read-only. Marking a reply read clears it only inside Codemon and never edits Claude Code files or requires custom hooks."
+        }
+      }
+    ]
+  }
+  </script>
+  <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+  <script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header" id="top">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="Codemon home">
+        <img class="brand-icon" src="/assets/app-icon-128.png" alt="" width="46" height="46" decoding="async">
+        <span class="brand-wordmark">Codemon</span>
+      </a>
+      <a class="nav-link" href="/">← Home</a>
+    </div>
+  </header>
+
+  <main id="main" class="section">
+    <div class="container guide-wrap">
+      <div class="guide-hero">
+        <p class="section-kicker">CLAUDE CODE · MACOS MENU-BAR MONITOR</p>
+        <h1>Track multiple Claude Code sessions from your Mac menu bar</h1>
+        <p class="guide-answer">
+          <strong>Codemon</strong> is a free, open-source macOS menu-bar monitor for Claude Code (plus Codex and Antigravity). It reads top-level UUID transcripts in <code>~/.claude/projects</code> read-only—no hooks, no API keys, no account—and alerts you when a final reply arrives or stays unread for five minutes.
+        </p>
+        <div class="guide-cta-row">
+          <a class="pixel-btn pixel-btn-primary" href="https://github.com/Lingfei-Li/Codemon/releases/download/v1.4/Codemon-v1.4.dmg">Download Codemon v1.4 (DMG)</a>
+          <a class="pixel-btn pixel-btn-ivory" href="/#demo">Try live demo</a>
+        </div>
+      </div>
+
+      <section class="guide-section">
+        <h2>How Codemon monitors Claude Code without hooks</h2>
+        <p>
+          Instead of requiring shell wrappers or custom hook scripts in every project, Codemon scans the last 256 KiB of top-level UUID transcript files in <code>~/.claude/projects</code> strictly read-only. That keeps overhead minimal while reliably detecting running sessions and newly completed final replies across all your terminal windows.
+        </p>
+        <ul>
+          <li><strong>Menu-bar totals:</strong> See running and unread Claude Code counts right beside Codex and Antigravity.</li>
+          <li><strong>Single tidy notification:</strong> One macOS notification updates as agents finish instead of spamming your Notification Center.</li>
+          <li><strong>5-minute unread reminders:</strong> Missed a reply while deep in a review? Codemon nudges you again if it remains unread for five minutes.</li>
+          <li><strong>Zero file mutations:</strong> Clicking the checkmark or <em>Mark all read</em> only clears the item inside Codemon—your Claude Code files are never modified.</li>
+        </ul>
+      </section>
+
+      <section class="guide-section">
+        <h2>Connect Codemon's local MCP server to Claude Code</h2>
+        <p>
+          With <code>Codemon.app</code> installed in <code>/Applications</code>, register its local MCP server so you can change appearance themes, reply alerts, or five-minute reminders directly from Claude Code in plain language:
+        </p>
+        <pre class="guide-code"><code>claude mcp add --scope user codemon -- "/Applications/Codemon.app/Contents/MacOS/Codemon" --mcp</code></pre>
+        <p>Restart Claude Code if needed, then ask it: <em>"Switch Codemon to the Dark appearance"</em> or <em>"Turn on five-minute unread reminders in Codemon."</em></p>
+      </section>
+
+      <section class="guide-section">
+        <h2>Privacy &amp; technical details</h2>
+        <div class="guide-table-wrap">
+          <table class="source-table">
+            <thead>
+              <tr>
+                <th scope="col">Detail</th>
+                <th scope="col">Codemon behavior</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Path scanned</th><td><code>~/.claude/projects</code> (top-level UUID transcripts, last 256 KiB)</td></tr>
+              <tr><th scope="row">File access</th><td>Strictly read-only; never modifies transcripts</td></tr>
+              <tr><th scope="row">Message previews</th><td>Stay in memory on your Mac; never sent in notifications or iCloud</td></tr>
+              <tr><th scope="row">Platform &amp; license</th><td>macOS 14+ · Native Swift · Free &amp; open source (MIT)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="guide-links">
+          <a href="/codex/">Codex monitor guide →</a>
+          <a href="/antigravity/">Antigravity monitor guide →</a>
+          <a href="/mcp/">Full MCP setup guide →</a>
+          <a href="/compare/">Compare monitoring approaches →</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <a class="brand" href="/" aria-label="Codemon home">
+          <img class="brand-icon brand-icon-sm" src="/assets/app-icon-128.png" alt="" width="34" height="34" decoding="async">
+          <span class="brand-wordmark brand-wordmark-sm">Codemon</span>
+        </a>
+        <p class="footer-note">Native macOS 14+ menu-bar monitor. Free and open source under the <a href="https://github.com/Lingfei-Li/Codemon/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT license</a>.</p>
+      </div>
+      <div class="footer-links">
+        <a href="/claude-code/">Claude Code</a>
+        <a href="/codex/">Codex</a>
+        <a href="/antigravity/">Antigravity</a>
+        <a href="/mcp/">MCP</a>
+        <a href="/compare/">Compare</a>
+        <a href="/releases/">Release notes</a>
+        <a href="https://github.com/Lingfei-Li/Codemon" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

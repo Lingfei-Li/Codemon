@@ -12,8 +12,8 @@
     redirectReleaseLink();
     window.addEventListener("hashchange", redirectReleaseLink);
   </script>
-  <title>Codemon — Monitoring your coding agents has never been easier</title>
-  <meta name="description" content="Native macOS menu-bar monitor and private iCloud iPhone companion for Codex, Claude Code, and Antigravity. Track coding sessions, unread replies, and Mac system stats with zero sign-up.">
+  <title>Codemon — macOS Menu-Bar Monitor for Codex, Claude Code &amp; Antigravity</title>
+  <meta name="description" content="Free, open-source macOS menu-bar monitor for Codex, Claude Code, and Antigravity. Track running sessions, unread replies, context-window alerts, usage limits, and Mac stats locally—no account required.">
   <link rel="canonical" href="https://codemon.io/">
   <meta name="theme-color" content="#fff9ed">
   <script>
@@ -32,8 +32,8 @@
   <!-- Open Graph -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Codemon">
-  <meta property="og:title" content="Codemon — Monitoring your coding agents has never been easier">
-  <meta property="og:description" content="Track coding sessions, unread replies, and system stats from your Mac menu bar or iPhone. Free, native, and private.">
+  <meta property="og:title" content="Codemon — macOS Menu-Bar Monitor for Codex, Claude Code &amp; Antigravity">
+  <meta property="og:description" content="Free, open-source macOS menu-bar monitor for Codex, Claude Code, and Antigravity. Local-only, zero sign-up, with unread reminders, context alerts, and MCP.">
   <meta property="og:url" content="https://codemon.io/">
   <meta property="og:image" content="https://codemon.io/assets/og-card.png">
   <meta property="og:image:width" content="1200">
@@ -42,8 +42,8 @@
 
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Codemon — Monitoring your coding agents has never been easier">
-  <meta name="twitter:description" content="Track coding sessions, unread replies, and system stats from your Mac menu bar or iPhone.">
+  <meta name="twitter:title" content="Codemon — macOS Menu-Bar Monitor for Codex, Claude Code &amp; Antigravity">
+  <meta name="twitter:description" content="Free, open-source macOS menu-bar monitor for Codex, Claude Code, and Antigravity. Local-only, zero sign-up, with unread reminders, context alerts, and MCP.">
   <meta name="twitter:image" content="https://codemon.io/assets/og-card.png">
   <meta name="twitter:image:alt" content="Codemon — macOS menu-bar monitor for Codex, Claude Code, and Antigravity">
 
@@ -61,6 +61,110 @@
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
   </script>
   <script defer src="/_vercel/insights/script.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "Codemon",
+        "url": "https://codemon.io/",
+        "downloadUrl": "https://github.com/Lingfei-Li/Codemon/releases/download/v1.4/Codemon-v1.4.dmg",
+        "softwareVersion": "1.4",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "macOS 14+",
+        "description": "Free, open-source macOS menu-bar monitor for Codex, Claude Code, and Antigravity. Local-only, zero sign-up, with unread reply reminders, context-window alerts, usage limit projections, Mac system stats, and a local MCP server.",
+        "license": "https://github.com/Lingfei-Li/Codemon/blob/main/LICENSE",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "featureList": [
+          "Real-time monitoring for Codex, Claude Code, and Antigravity",
+          "Unread reply notifications and five-minute reminders",
+          "Codex context-window alerts (default 80%, configurable)",
+          "Agent usage limit tracking and exhaustion time projections",
+          "Mac CPU, RAM, and SSD usage monitoring with >90% warnings",
+          "Local MCP server for plain-language customization",
+          "Optional private Apple iCloud sync to iPhone companion"
+        ],
+        "sameAs": [
+          "https://github.com/Lingfei-Li/Codemon",
+          "https://codemon.io/releases/"
+        ]
+      },
+      {
+        "@type": "HowTo",
+        "name": "How to install Codemon on macOS and connect MCP",
+        "step": [
+          {
+            "@type": "HowToStep",
+            "name": "Download and install the macOS DMG",
+            "text": "Download Codemon-v1.4.dmg from the latest GitHub release, open it, and drag Codemon into /Applications.",
+            "url": "https://github.com/Lingfei-Li/Codemon/releases/latest"
+          },
+          {
+            "@type": "HowToStep",
+            "name": "Allow notifications and choose alert settings",
+            "text": "Open Codemon from Applications, allow macOS notifications, and adjust alert thresholds and appearance in Settings."
+          },
+          {
+            "@type": "HowToStep",
+            "name": "Connect Codemon's local MCP server (optional)",
+            "text": "Run codex mcp add codemon -- \"/Applications/Codemon.app/Contents/MacOS/Codemon\" --mcp (or the equivalent command for Claude Code or Gemini CLI) to customize Codemon in plain language."
+          }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How do I install Codemon on my Mac?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Visit the latest Codemon release on GitHub, download and open the DMG, and drag Codemon into Applications. Then open Codemon from Applications."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How to customize Codemon with MCP?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "With Codemon.app in /Applications, register the local MCP server with Codex CLI (codex mcp add codemon -- \"/Applications/Codemon.app/Contents/MacOS/Codemon\" --mcp), Claude Code (claude mcp add --scope user codemon -- \"/Applications/Codemon.app/Contents/MacOS/Codemon\" --mcp), or Gemini CLI (gemini mcp add --scope user codemon \"/Applications/Codemon.app/Contents/MacOS/Codemon\" -- --mcp)."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does Codemon send my code or chats anywhere?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Codemon needs no account and runs no servers. Message previews stay in memory on your Mac and are never sent in notifications or iCloud. Optional iCloud sync only shares session titles, counts, read status, and Mac system stats through your private Apple iCloud account."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does marking a reply read change Claude Code or Antigravity?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Clicking the checkmark or Mark all read only clears the item inside Codemon and never edits those apps' files. For Codex, Codemon reads native read receipts, so reading a reply in Codex clears it here too."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is Codemon free and open source?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Codemon is free and open source under the MIT license at github.com/Lingfei-Li/Codemon."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -785,6 +889,11 @@
         <a href="#features">Features</a>
         <a href="#how-it-works">How it works</a>
         <a href="#faq">FAQ</a>
+        <a href="/claude-code/">Claude Code</a>
+        <a href="/codex/">Codex</a>
+        <a href="/antigravity/">Antigravity</a>
+        <a href="/mcp/">MCP</a>
+        <a href="/compare/">Compare</a>
         <a href="/releases/">Release notes</a>
         <a href="https://github.com/Lingfei-Li/Codemon" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="https://github.com/Lingfei-Li/Codemon/blob/main/Apple/README.md" target="_blank" rel="noopener noreferrer">Apple/README.md</a>
@@ -800,7 +909,7 @@
           <img src="assets/favicon.png" alt="" width="30" height="30">
           <div>
             <h2 class="setup-dialog-title" id="setup-dialog-title">Get Codemon</h2>
-            <p class="setup-dialog-sub">Build from source with Xcode · No packaged installer yet</p>
+            <p class="setup-dialog-sub">Codemon v1.4 for macOS 14+ · Free &amp; open source (MIT)</p>
           </div>
         </div>
         <button class="dialog-close-btn" type="button" id="setup-dialog-close" aria-label="Close setup dialog">
@@ -811,14 +920,34 @@
       </div>
 
       <div class="setup-dialog-body">
-        <!-- Tab 1 / Block 1: Quick Local Mac Build -->
-        <section class="setup-block" aria-labelledby="setup-local-heading">
+        <!-- Block 1: Download Prebuilt macOS DMG (Recommended) -->
+        <section class="setup-block" aria-labelledby="setup-dmg-heading">
           <div class="setup-block-head">
-            <h3 id="setup-local-heading">1. Local Mac build (no Apple signing needed)</h3>
-            <span class="setup-pill">macOS 14+ &amp; Xcode</span>
+            <h3 id="setup-dmg-heading">1. Install on Mac (recommended)</h3>
+            <span class="setup-pill">v1.4 DMG · macOS 14+</span>
           </div>
           <p class="setup-block-desc">
-            Builds a local <code>Codemon.app</code> for Codex, Claude Code, Antigravity, Codex Cloud, and optional user-configured SSH Mac checks (e.g., a separate Mac mini). Copy <code>.build/Codemon.app</code> into <code>~/Applications</code> to keep it.
+            Download the packaged <code>Codemon-v1.4.dmg</code> installer, open it, and drag <strong>Codemon</strong> into <code>/Applications</code>. Codemon checks for updates automatically in the app and needs no account or server.
+          </p>
+          <div class="code-box">
+            <pre><code id="cmd-dmg">open /Applications/Codemon.app</code></pre>
+            <button class="copy-btn" type="button" data-copy-target="cmd-dmg">Copy</button>
+          </div>
+          <p class="setup-mini-tip">
+            Optional read-only console check
+            <code>/Applications/Codemon.app/Contents/MacOS/Codemon --diagnose</code>
+            <button class="copy-inline-btn" type="button" data-copy-text="/Applications/Codemon.app/Contents/MacOS/Codemon --diagnose">Copy</button>
+          </p>
+        </section>
+
+        <!-- Block 2: Optional Build from Source -->
+        <section class="setup-block" aria-labelledby="setup-local-heading">
+          <div class="setup-block-head">
+            <h3 id="setup-local-heading">2. Build from source (optional)</h3>
+            <span class="setup-pill">Xcode &amp; SwiftPM</span>
+          </div>
+          <p class="setup-block-desc">
+            Want to inspect or modify Codemon locally? Clone the MIT-licensed repo and build <code>.build/Codemon.app</code> with SwiftPM.
           </p>
           <div class="code-box">
             <pre><code id="cmd-local">git clone https://github.com/Lingfei-Li/Codemon.git
@@ -828,17 +957,12 @@ swift test
 open .build/Codemon.app</code></pre>
             <button class="copy-btn" type="button" data-copy-target="cmd-local">Copy</button>
           </div>
-          <p class="setup-mini-tip">
-            Optional read-only console check
-            <code>.build/Codemon.app/Contents/MacOS/Codemon --diagnose</code>
-            <button class="copy-inline-btn" type="button" data-copy-text=".build/Codemon.app/Contents/MacOS/Codemon --diagnose">Copy</button>
-          </p>
         </section>
 
-        <!-- Block 2: Signed Xcode Build for iCloud Sync -->
+        <!-- Block 3: Signed Xcode Build for iCloud Sync -->
         <section class="setup-block" aria-labelledby="setup-icloud-heading">
           <div class="setup-block-head">
-            <h3 id="setup-icloud-heading">2. Signed Xcode build (for iCloud sync)</h3>
+            <h3 id="setup-icloud-heading">3. Signed Xcode build (for iCloud sync)</h3>
             <span class="setup-pill setup-pill-violet">CLOUDKIT_BUILD</span>
           </div>
           <p class="setup-block-desc">
@@ -863,11 +987,9 @@ open Codemon.xcodeproj</code></pre>
       <div class="setup-dialog-foot">
         <a
           class="pixel-btn pixel-btn-primary pixel-btn-sm"
-          href="https://github.com/Lingfei-Li/Codemon/archive/refs/heads/main.zip"
-          target="_blank"
-          rel="noopener noreferrer"
+          href="https://github.com/Lingfei-Li/Codemon/releases/download/v1.4/Codemon-v1.4.dmg"
         >
-          <span>Download Mac source</span>
+          <span>Download v1.4 DMG</span>
         </a>
         <a
           class="github-btn"
