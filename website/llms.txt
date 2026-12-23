@@ -27,9 +27,9 @@
 
 ## Install
 
-1. Download [Codemon-v1.4.dmg](https://github.com/Lingfei-Li/Codemon/releases/download/v1.4/Codemon-v1.4.dmg).
-2. Open the DMG and drag **Codemon** into `/Applications`.
-3. Open **Codemon** from Applications and allow macOS notifications.
+- **Homebrew (one-line):** `brew install --cask lingfei-li/tap/codemon`
+- **DMG:** Download [Codemon-v1.4.dmg](https://github.com/Lingfei-Li/Codemon/releases/download/v1.4/Codemon-v1.4.dmg), open it, and drag **Codemon** into `/Applications`.
+- Open **Codemon** from Applications and allow macOS notifications.
 
 ## MCP Setup
 

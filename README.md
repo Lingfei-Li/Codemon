@@ -36,7 +36,13 @@ Running multiple **Codex**, **Claude Code**, and **Antigravity** sessions in par
 
 ## Quick Start (macOS 14+)
 
-### Option 1: Download the DMG (Recommended)
+### Option 1: Install via Homebrew
+
+```bash
+brew install --cask lingfei-li/tap/codemon
+```
+
+### Option 2: Download the DMG
 
 1. Download [**Codemon-v1.4.dmg**](https://github.com/Lingfei-Li/Codemon/releases/download/v1.4/Codemon-v1.4.dmg) (or browse the [latest release](https://github.com/Lingfei-Li/Codemon/releases/latest)).
 2. Open the DMG and drag **Codemon** into `/Applications`.
@@ -48,7 +54,7 @@ Optional read-only diagnostic check:
 /Applications/Codemon.app/Contents/MacOS/Codemon --diagnose
 ```
 
-### Option 2: Build from Source (SwiftPM)
+### Option 3: Build from Source (SwiftPM)
 
 ```bash
 git clone https://github.com/Lingfei-Li/Codemon.git
