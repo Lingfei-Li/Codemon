@@ -1,9 +1,3 @@
-<p align="center">
-  <a href="https://codemon.io/">
-    <img src="website/assets/homepage-readme.png" alt="Codemon — macOS menu-bar monitor for Codex, Claude Code, and Antigravity" width="100%">
-  </a>
-</p>
-
 <h1 align="center">Codemon</h1>
 
 <p align="center">
@@ -126,3 +120,11 @@ Yes. Codemon is free and open source under the [MIT license](LICENSE).
 - **Latest DMG (v1.4):** [Codemon-v1.4.dmg](https://github.com/Lingfei-Li/Codemon/releases/download/v1.4/Codemon-v1.4.dmg)
 - **Installer instructions:** [`installer/README.md`](installer/README.md)
 - **Apple / iCloud / iPhone build notes:** [`Apple/README.md`](Apple/README.md)
+
+---
+
+<p align="center">
+  <a href="https://codemon.io/">
+    <img src="website/assets/homepage-readme.png" alt="Codemon — macOS menu-bar monitor for Codex, Claude Code, and Antigravity" width="100%">
+  </a>
+</p>
