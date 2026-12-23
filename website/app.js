@@ -339,6 +339,16 @@
         : "Unable to copy automatically.";
     }
 
+    if (copied && typeof window.codemonTrack === "function") {
+      const target = text.includes("mcp add codemon")
+        ? "MCP Copy"
+        : "CLI Copy";
+      window.codemonTrack(target, {
+        page: window.location.pathname || "/",
+        source: button.getAttribute("data-copy-target") || "inline",
+      });
+    }
+
     window.setTimeout(() => {
       button.textContent = originalLabel;
       button.classList.remove("is-copied");
@@ -889,6 +899,7 @@
       if (!r.checked) return;
       setAppearance(r.value);
       setLog("Appearance: " + appearanceNames[r.value] + " (demo style only).");
+      window.codemonTrack?.("Demo Interact", { action: "appearance", value: r.value });
     });
   });
 
@@ -937,6 +948,9 @@
     macStatusItem.addEventListener("click", () => {
       setPopoverOpen(!state.popoverOpen);
       setLog(state.popoverOpen ? "Opened Codemon menu-bar popover." : "Closed popover — click the menu-bar icon to reopen.");
+      if (state.popoverOpen) {
+        window.codemonTrack?.("Demo Interact", { action: "open_panel" });
+      }
     });
   }
 
@@ -995,11 +1009,17 @@
   }
 
   if (demoSimulateReplyBtn) {
-    demoSimulateReplyBtn.addEventListener("click", simulateNewReply);
+    demoSimulateReplyBtn.addEventListener("click", () => {
+      simulateNewReply();
+      window.codemonTrack?.("Demo Interact", { action: "simulate_reply" });
+    });
   }
 
   if (demoSimulateReminderBtn) {
-    demoSimulateReminderBtn.addEventListener("click", simulateFiveMinReminder);
+    demoSimulateReminderBtn.addEventListener("click", () => {
+      simulateFiveMinReminder();
+      window.codemonTrack?.("Demo Interact", { action: "simulate_reminder" });
+    });
   }
 
   if (demoToggleLoadBtn) {
@@ -1011,6 +1031,7 @@
           ? "Simulated >90% CPU & RAM spike — orange warnings appeared in the menu bar."
           : "Cleared load spike — menu-bar warnings disappear automatically at or below 90%."
       );
+      window.codemonTrack?.("Demo Interact", { action: "toggle_ram_spike", on: state.highLoad });
     });
   }
 
