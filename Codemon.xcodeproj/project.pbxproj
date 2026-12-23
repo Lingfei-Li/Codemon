@@ -44,6 +44,7 @@
 		CE03C1BB8BFCBC0ABF677894 /* SyncStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B97CDA83807658A5163A65BC /* SyncStore.swift */; };
 		D1B05FA5E2315177B86E16EF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8997724C1329F846BFF985CA /* Assets.xcassets */; };
 		D1FEC3AF5B83B1B3AA71048B /* SyncStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B97CDA83807658A5163A65BC /* SyncStore.swift */; };
+		D42A9335EFF390B042D6BD72 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 1A1CB7A36BD6DED4A2D55F1E /* Sparkle */; };
 		D9B0C0DCEF54A8AE325FF0D2 /* MacAssets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB238C0E2B2B1E1660EF2070 /* MacAssets.xcassets */; };
 /* End PBXBuildFile section */
 
@@ -101,6 +102,17 @@
 		FD903337212FF95CF2F5EB60 /* PhoneNotifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneNotifications.swift; sourceTree = "<group>"; };
 		FED7932A9BA8A5766ED88A31 /* SyncModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncModel.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		8D4B98D8CCA6CAB08634E42E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D42A9335EFF390B042D6BD72 /* Sparkle in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		23BE1B30DA6E98DF9595FDB7 /* Apple */ = {
@@ -193,8 +205,10 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = BDE2B932E1B4D26163B682A6 /* Build configuration list for PBXNativeTarget "CodemonMac" */;
 			buildPhases = (
+				5BB3FDB59458F0476E2193EC /* Validate update signing key */,
 				11112B5C211E27671F111F1D /* Sources */,
 				6F37F9AF34FAF4DCDCA869A8 /* Resources */,
+				8D4B98D8CCA6CAB08634E42E /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -202,6 +216,7 @@
 			);
 			name = CodemonMac;
 			packageProductDependencies = (
+				1A1CB7A36BD6DED4A2D55F1E /* Sparkle */,
 			);
 			productName = CodemonMac;
 			productReference = 43EFC0FD7EB84F0BA7333DC4 /* CodemonMac.app */;
@@ -276,6 +291,9 @@
 			);
 			mainGroup = EF9DFCCBA48A8C994F977248;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				7F833C7C2145DE79772B8904 /* XCRemoteSwiftPackageReference "Sparkle" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 9B016C95BE8E5B4FCAB507E0 /* Products */;
 			projectDirPath = "";
@@ -306,6 +324,28 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		5BB3FDB59458F0476E2193EC /* Validate update signing key */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Validate update signing key";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ \"$CONFIGURATION\" = Release ]; then\n  if ! printf '%s' \"${SPARKLE_PUBLIC_KEY:-}\" | /usr/bin/base64 -D 2>/dev/null | /usr/bin/wc -c | /usr/bin/grep -Eq '^[[:space:]]*32[[:space:]]*$'; then\n    echo \"error: Set SPARKLE_PUBLIC_KEY to the 32-byte Sparkle public key before a Release build.\"\n    exit 1\n  fi\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		11112B5C211E27671F111F1D /* Sources */ = {
@@ -403,8 +443,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = CodemonIcon;
 				CODE_SIGN_ENTITLEMENTS = Apple/MacRelease.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 7;
-				MARKETING_VERSION = 1.1;
+				CURRENT_PROJECT_VERSION = 9;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = Apple/Mac.plist;
 				INFOPLIST_KEY_LSUIElement = YES;
@@ -412,9 +451,11 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "com.lingfei-li.Codemon";
+				MARKETING_VERSION = 1.3;
+				PRODUCT_BUNDLE_IDENTIFIER = io.codemon.macos;
 				PRODUCT_NAME = Codemon;
 				SDKROOT = macosx;
+				SPARKLE_PUBLIC_KEY = "CEuH40xh6EiQYLqkDbByCYK4AjxXbDezRbE5zUq01Gc=";
 			};
 			name = Release;
 		};
@@ -614,8 +655,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = CodemonIcon;
 				CODE_SIGN_ENTITLEMENTS = Apple/Mac.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 7;
-				MARKETING_VERSION = 1.1;
+				CURRENT_PROJECT_VERSION = 9;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = Apple/Mac.plist;
 				INFOPLIST_KEY_LSUIElement = YES;
@@ -623,9 +663,11 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "com.lingfei-li.Codemon";
+				MARKETING_VERSION = 1.3;
+				PRODUCT_BUNDLE_IDENTIFIER = io.codemon.macos;
 				PRODUCT_NAME = Codemon;
 				SDKROOT = macosx;
+				SPARKLE_PUBLIC_KEY = "CEuH40xh6EiQYLqkDbByCYK4AjxXbDezRbE5zUq01Gc=";
 			};
 			name = Debug;
 		};
@@ -669,6 +711,25 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		7F833C7C2145DE79772B8904 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.8.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		1A1CB7A36BD6DED4A2D55F1E /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7F833C7C2145DE79772B8904 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 44AB5D169BD3C4D6295F93FF /* Project object */;
 }

@@ -1,6 +1,23 @@
 import AppKit
 import SwiftUI
 import UserNotifications
+#if canImport(Sparkle)
+import Sparkle
+
+@MainActor
+final class AppUpdater {
+  static let shared = AppUpdater()
+  let controller: SPUStandardUpdaterController?
+  private init() {
+    let key = Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String ?? ""
+    if let data = Data(base64Encoded: key), data.count == 32 {
+      controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+    } else {
+      controller = nil
+    }
+  }
+}
+#endif
 
 // The MCP transport is line-delimited JSON-RPC over stdin/stdout. It runs before
 // the application is initialized and only exposes the settings below.
@@ -164,6 +181,7 @@ final class Monitor: ObservableObject {
   var usage: SystemUsage? { sample?.applying(thresholds) }
   nonisolated private let scanner = Scanner()
   nonisolated private let sampler = SystemSampler()
+  @Published var agentLimits: [AgentLimit] = []
   @Published var snapshot = Snapshot()
   @Published var ledger = Ledger()
   @Published var denied = false
@@ -245,9 +263,11 @@ final class Monitor: ObservableObject {
     DispatchQueue.global(qos: .utility).async {
       let value = self.scanner.scan()
       let usage = self.sampler.sample()
+      let limits = self.scanner.codexLimits() + self.scanner.gravityLimits()
       DispatchQueue.main.async {
         self.busy = false
         self.sample = usage
+        self.agentLimits = limits
         self.local = value
         self.updated = Date()
         self.combine()
@@ -356,6 +376,9 @@ struct Dashboard: View {
   @AppStorage(SyncPublisher.enabledKey) var icloudSync = false
   @AppStorage(AppearanceStorage.key) var appearanceID = AppearanceStorage.defaultID
   @State private var expanded: String?
+  #if canImport(Sparkle)
+  @State private var automaticUpdateChecks = AppUpdater.shared.controller?.updater.automaticallyChecksForUpdates ?? false
+  #endif
 
   private var style: AppearanceStyle {
     AppearanceCatalog.style(for: appearanceID)
@@ -466,9 +489,11 @@ struct Dashboard: View {
     }
     VStack(spacing: contentSpacing) {
       HStack {
-        Image(systemName: "waveform.path.ecg")
-          .font(.title2.weight(style.typography.titleWeight.swiftUI))
-          .foregroundStyle(style.isSystemDefault ? .teal : style.accents.primary.color)
+        Image(nsImage: NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath))
+          .resizable()
+          .interpolation(.high)
+          .frame(width: 28, height: 28)
+          .accessibilityHidden(true)
         Text("Codemon")
           .font(
             .system(
@@ -478,15 +503,18 @@ struct Dashboard: View {
             )
           )
           .foregroundStyle(style.isSystemDefault ? .primary : style.text.primary.color)
-        Spacer()
-        Button {
-          monitor.refresh(manual: true)
-        } label: {
-          Image(systemName: "arrow.clockwise")
-            .foregroundStyle(style.isSystemDefault ? .primary : style.text.secondary.color)
+        if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+          let notes = URL(string: "https://www.codemon.io/releases/#v\(version)")
+        {
+          Link(destination: notes) {
+            Text("v\(version)").underline()
+          }
+            .font(.caption)
+            .foregroundStyle(style.isSystemDefault ? Color.accentColor : style.accents.primaryInk.color)
+            .help("Read the release notes for Codemon v\(version)")
+            .accessibilityLabel("Codemon v\(version) release notes")
         }
-        .help("Refresh")
-        .accessibilityIdentifier("mac.refreshButton")
+        Spacer()
         Button {
           navigation.preferences.toggle()
         } label: {
@@ -578,6 +606,38 @@ struct Dashboard: View {
               .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
               .fixedSize(horizontal: false, vertical: true)
             }
+            #if canImport(Sparkle)
+            styledDivider
+            VStack(alignment: .leading, spacing: 7) {
+              Toggle("Automatically check for Codemon updates", isOn: Binding(
+                get: { automaticUpdateChecks },
+                set: { value in
+                  automaticUpdateChecks = value
+                  AppUpdater.shared.controller?.updater.automaticallyChecksForUpdates = value
+                }))
+                .disabled(AppUpdater.shared.controller == nil)
+              if let controller = AppUpdater.shared.controller {
+                HStack {
+                  Group {
+                    if let date = controller.updater.lastUpdateCheckDate {
+                      Text("Last checked \(date.formatted(date: .abbreviated, time: .shortened))")
+                    } else {
+                      Text("No software update checks yet.")
+                    }
+                  }
+                  .font(.caption)
+                  .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
+                  Spacer()
+                  Button("Check Now") { controller.checkForUpdates(nil) }
+                    .fixedSize()
+                    .accessibilityLabel("Check for Codemon updates now")
+                }
+              } else {
+                Text("Software updates are unavailable in this build.")
+                  .font(.caption).foregroundStyle(.secondary)
+              }
+            }
+            #endif
           }
           .toggleStyle(.switch)
           .controlSize(.small)
@@ -827,6 +887,46 @@ struct Dashboard: View {
           }.frame(maxHeight: .infinity)
         }
 
+        if !monitor.agentLimits.isEmpty {
+          VStack(alignment: .leading, spacing: 4) {
+            sectionHeader("Agent limits")
+            ScrollView {
+              VStack(alignment: .leading, spacing: 6) {
+            ForEach(monitor.agentLimits) { limit in
+              VStack(alignment: .leading, spacing: 2) {
+                Text("\(limit.provider) · \(limit.window)").font(.caption.weight(.medium))
+                HStack {
+                  Text("\(limit.remaining)% remaining")
+                  Spacer()
+                  if let reset = limit.reset, !(limit.remaining == 100 && reset <= Date()) {
+                    TimelineView(.periodic(from: .now, by: 60)) { context in
+                      Text(AgentLimit.resetDescription(reset, now: context.date))
+                    }
+                  }
+                }.font(.caption)
+                if let exhaustion = limit.projectedExhaustion {
+                  TimelineView(.periodic(from: .now, by: 60)) { context in
+                    Text(AgentLimit.exhaustionDescription(exhaustion, now: context.date))
+                      .foregroundStyle(limit.reset.map { exhaustion < $0 } == true ? Color.orange : Color.secondary)
+                  }
+                  .font(.caption2)
+                  .help("Estimated from average usage since the current limit window began.")
+                }
+              }
+            }
+              }
+            }.frame(maxHeight: 140)
+            if let observed = monitor.agentLimits.first(where: { $0.provider == "Codex" })?.observed {
+              Text("Codex last recorded \(observed.formatted(date: .abbreviated, time: .shortened)); updates when Codex records usage.")
+                .font(.caption2).foregroundStyle(.secondary)
+            }
+            if let observed = monitor.agentLimits.first(where: { $0.provider.hasPrefix("Antigravity") })?.observed {
+              Text("Antigravity last checked \(observed.formatted(date: .omitted, time: .shortened)).")
+                .font(.caption2).foregroundStyle(.secondary)
+            }
+          }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+
       }
       if monitor.denied {
         Button("Allow Codemon alerts in System Settings") {
@@ -838,9 +938,19 @@ struct Dashboard: View {
       }
       styledDivider
       HStack {
+        Button {
+          monitor.refresh(manual: true)
+        } label: {
+          Label("Refresh dashboard", systemImage: "arrow.clockwise")
+            .labelStyle(.iconOnly)
+        }
+        .buttonStyle(.plain)
+        .help("Refresh sessions and system usage")
+        .accessibilityIdentifier("mac.refreshButton")
         if let date = monitor.updated {
-          Text("Checked")
-          Text(date, style: .time)
+          Text("Last updated \(date, style: .time)")
+        } else {
+          Text("Refreshing dashboard…")
         }
         Spacer()
         Button("Quit Codemon") { NSApp.terminate(nil) }
@@ -886,6 +996,9 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
     }
   }
   func applicationDidFinishLaunching(_ notification: Notification) {
+    #if canImport(Sparkle)
+    _ = AppUpdater.shared
+    #endif
     DistributedNotificationCenter.default().addObserver(
       forName: SettingsMCP.changed, object: nil, queue: .main
     ) { [weak self] notification in
@@ -929,6 +1042,7 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
       let contextCount = ContextAlarm.exceedingCount(
         monitor.snapshot.sessions, threshold: ContextAlarm.threshold(.standard))
       let menuFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+      if contextCount > 0 {
       title.append(NSAttributedString(string: "  "))
       if let symbol = NSImage(systemSymbolName: "brain", accessibilityDescription: "Large context windows")?
         .withSymbolConfiguration(.init(pointSize: 15, weight: .medium)) {
@@ -947,6 +1061,7 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
         title.append(NSAttributedString(attachment: attachment))
       }
       title.append(NSAttributedString(string: " \(contextCount)", attributes: [.foregroundColor: NSColor.systemOrange]))
+      }
       let suffix = monitor.usage?.attributedWarnings ?? NSAttributedString(string: "")
       title.append(suffix)
       title.addAttribute(
