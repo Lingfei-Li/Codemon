@@ -5,6 +5,12 @@
 ## Key Links
 
 - [Homepage & interactive demo](https://codemon.io/)
+- [Claude Code menu-bar monitor](https://codemon.io/claude-code/)
+- [Codex context alerts & monitor](https://codemon.io/codex/)
+- [Antigravity session & quota monitor](https://codemon.io/antigravity/)
+- [MCP server setup guide](https://codemon.io/mcp/)
+- [Workflow comparison (bells vs. scripts vs. Codemon)](https://codemon.io/compare/)
+- [Why Codemon (vs. iStat Menus, Stats, CodexBar, ccusage & SessionWatcher)](https://codemon.io/why-codemon/)
 - [Release notes](https://codemon.io/releases/)
 - [Latest macOS DMG (v1.4)](https://github.com/Lingfei-Li/Codemon/releases/download/v1.4/Codemon-v1.4.dmg)
 - [GitHub repository](https://github.com/Lingfei-Li/Codemon)
