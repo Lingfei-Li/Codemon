@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Antigravity Session &amp; Quota Monitor for Mac — Codemon</title>
+  <meta name="description" content="Monitor Antigravity running sessions, unread replies, and five-hour or weekly model-group quotas from your macOS menu bar with Codemon. Local read-only tracking, zero sign-up, MIT open source.">
+  <link rel="canonical" href="https://codemon.io/antigravity/">
+  <meta name="theme-color" content="#fff9ed">
+  <script>
+    (function () {
+      var theme = "light";
+      try {
+        var saved = localStorage.getItem("codemon-theme");
+        if (saved === "light" || saved === "dark") theme = saved;
+      } catch (e) {}
+      document.documentElement.dataset.theme = theme;
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", theme === "light" ? "#fff9ed" : "#121024");
+    })();
+  </script>
+
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Codemon">
+  <meta property="og:title" content="Antigravity Session &amp; Quota Monitor for Mac — Codemon">
+  <meta property="og:description" content="Track Antigravity sessions, unread replies, and five-hour/weekly quota limits from your Mac menu bar.">
+  <meta property="og:url" content="https://codemon.io/antigravity/">
+  <meta property="og:image" content="https://codemon.io/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Antigravity Session &amp; Quota Monitor for Mac — Codemon">
+  <meta name="twitter:description" content="Track Antigravity sessions, unread replies, and five-hour/weekly quota limits from your Mac menu bar.">
+  <meta name="twitter:image" content="https://codemon.io/assets/og-card.png">
+
+  <link rel="icon" type="image/png" sizes="64x64" href="/assets/favicon.png">
+  <link rel="icon" type="image/png" sizes="128x128" href="/assets/app-icon-128.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/jersey-10-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    .guide-wrap { max-width: 820px; margin: 0 auto; }
+    .guide-hero { padding: 56px 0 28px; }
+    .guide-hero h1 { font-family: var(--font-pixel); font-size: clamp(2.4rem, 5vw, 3.6rem); line-height: 1.02; color: var(--ink); margin: 10px 0 18px; }
+    .guide-answer { padding: 20px 24px; background: var(--violet-tint); border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); font-size: 1.04rem; line-height: 1.65; color: var(--ink-body); }
+    .guide-section { padding: 26px 0; }
+    .guide-section h2 { font-family: var(--font-pixel); font-size: 2rem; color: var(--ink); margin-bottom: 12px; }
+    .guide-section p, .guide-section li { font-size: 1rem; line-height: 1.7; color: var(--ink-body); }
+    .guide-section ul { padding-left: 22px; margin: 12px 0; }
+    .guide-section li { margin-bottom: 8px; }
+    .guide-code { background: var(--code-bg); color: var(--code-fg); border: 2px solid var(--code-border); padding: 14px 16px; overflow-x: auto; font-family: var(--font-mono); font-size: 0.9rem; line-height: 1.55; margin: 14px 0; }
+    .guide-table-wrap { overflow-x: auto; margin: 16px 0; }
+    .guide-cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+    .guide-links { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 16px; font-weight: 600; }
+  </style>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How does Codemon monitor Antigravity sessions on macOS?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Codemon reads top-level running sessions from ~/.gemini/antigravity/conversation_summaries.db strictly read-only, tracks idle step changes after your input for unread alerts, and uses the signed-in Antigravity CLI to display five-hour and weekly quota limits by model group."
+        }
+      }
+    ]
+  }
+  </script>
+  <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+  <script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header" id="top">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="Codemon home">
+        <img class="brand-icon" src="/assets/app-icon-128.png" alt="" width="46" height="46" decoding="async">
+        <span class="brand-wordmark">Codemon</span>
+      </a>
+      <a class="nav-link" href="/">← Home</a>
+    </div>
+  </header>
+
+  <main id="main" class="section">
+    <div class="container guide-wrap">
+      <div class="guide-hero">
+        <p class="section-kicker">ANTIGRAVITY · MACOS MENU-BAR MONITOR</p>
+        <h1>Monitor Antigravity sessions and model quotas from your Mac menu bar</h1>
+        <p class="guide-answer">
+          <strong>Codemon</strong> is a free, open-source macOS menu-bar monitor that tracks Antigravity alongside Codex and Claude Code. It reads <code>~/.gemini/antigravity/conversation_summaries.db</code> read-only to detect running sessions and unread replies, and surfaces five-hour and weekly Antigravity quota limits by model group with predicted exhaustion times.
+        </p>
+        <div class="guide-cta-row">
+          <a class="pixel-btn pixel-btn-primary" href="https://github.com/Lingfei-Li/Codemon/releases/download/v1.4/Codemon-v1.4.dmg">Download Codemon v1.4 (DMG)</a>
+          <a class="pixel-btn pixel-btn-ivory" href="/#demo">Try live demo</a>
+        </div>
+      </div>
+
+      <section class="guide-section">
+        <h2>Live session status, unread alerts &amp; quota tracking</h2>
+        <ul>
+          <li><strong>Local read-only session tracking:</strong> Monitors top-level running sessions in <code>~/.gemini/antigravity/conversation_summaries.db</code> without modifying Antigravity state.</li>
+          <li><strong>Unread reply detection:</strong> Tracks idle step changes after your input and sends a single tidy macOS notification—plus a five-minute reminder if a reply remains unread.</li>
+          <li><strong>Five-hour &amp; weekly quota limits:</strong> Uses your signed-in Antigravity CLI to display remaining quota and reset countdowns by model group.</li>
+          <li><strong>Exhaustion time projections (v1.4):</strong> Highlights limits that are projected to run out before their next reset window.</li>
+        </ul>
+      </section>
+
+      <section class="guide-section">
+        <h2>Customize Codemon via Gemini CLI MCP</h2>
+        <pre class="guide-code"><code>gemini mcp add --scope user codemon "/Applications/Codemon.app/Contents/MacOS/Codemon" -- --mcp</code></pre>
+        <p>Ask in plain language to change Codemon's appearance, reply alerts, or five-minute unread reminders.</p>
+        <div class="guide-table-wrap">
+          <table class="source-table">
+            <thead>
+              <tr>
+                <th scope="col">Detail</th>
+                <th scope="col">Codemon behavior</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Database scanned</th><td><code>~/.gemini/antigravity/conversation_summaries.db</code> (read-only)</td></tr>
+              <tr><th scope="row">Quota source</th><td>Signed-in Antigravity CLI (5-hour &amp; weekly limits by model group)</td></tr>
+              <tr><th scope="row">Mark read behavior</th><td>Clears locally inside Codemon; never modifies Antigravity files</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="guide-links">
+          <a href="/claude-code/">Claude Code monitor guide →</a>
+          <a href="/codex/">Codex monitor guide →</a>
+          <a href="/mcp/">Full MCP setup guide →</a>
+          <a href="/compare/">Compare monitoring approaches →</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <a class="brand" href="/" aria-label="Codemon home">
+          <img class="brand-icon brand-icon-sm" src="/assets/app-icon-128.png" alt="" width="34" height="34" decoding="async">
+          <span class="brand-wordmark brand-wordmark-sm">Codemon</span>
+        </a>
+        <p class="footer-note">Native macOS 14+ menu-bar monitor. Free and open source under the <a href="https://github.com/Lingfei-Li/Codemon/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT license</a>.</p>
+      </div>
+      <div class="footer-links">
+        <a href="/claude-code/">Claude Code</a>
+        <a href="/codex/">Codex</a>
+        <a href="/antigravity/">Antigravity</a>
+        <a href="/mcp/">MCP</a>
+        <a href="/compare/">Compare</a>
+        <a href="/releases/">Release notes</a>
+        <a href="https://github.com/Lingfei-Li/Codemon" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

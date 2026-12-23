@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Codemon MCP Server Setup — Codex CLI, Claude Code &amp; Gemini CLI</title>
+  <meta name="description" content="Connect Codemon's local MCP server to Codex CLI, Claude Code, or Gemini CLI. Change your macOS menu-bar appearance, reply alerts, and 5-minute reminders in plain language.">
+  <link rel="canonical" href="https://codemon.io/mcp/">
+  <meta name="theme-color" content="#fff9ed">
+  <script>
+    (function () {
+      var theme = "light";
+      try {
+        var saved = localStorage.getItem("codemon-theme");
+        if (saved === "light" || saved === "dark") theme = saved;
+      } catch (e) {}
+      document.documentElement.dataset.theme = theme;
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", theme === "light" ? "#fff9ed" : "#121024");
+    })();
+  </script>
+
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Codemon">
+  <meta property="og:title" content="Codemon MCP Server Setup — Codex CLI, Claude Code &amp; Gemini CLI">
+  <meta property="og:description" content="Configure your macOS coding-agent menu bar in plain language with Codemon's local MCP server.">
+  <meta property="og:url" content="https://codemon.io/mcp/">
+  <meta property="og:image" content="https://codemon.io/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Codemon MCP Server Setup — Codex CLI, Claude Code &amp; Gemini CLI">
+  <meta name="twitter:description" content="Configure your macOS coding-agent menu bar in plain language with Codemon's local MCP server.">
+  <meta name="twitter:image" content="https://codemon.io/assets/og-card.png">
+
+  <link rel="icon" type="image/png" sizes="64x64" href="/assets/favicon.png">
+  <link rel="icon" type="image/png" sizes="128x128" href="/assets/app-icon-128.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/jersey-10-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    .guide-wrap { max-width: 820px; margin: 0 auto; }
+    .guide-hero { padding: 56px 0 28px; }
+    .guide-hero h1 { font-family: var(--font-pixel); font-size: clamp(2.4rem, 5vw, 3.6rem); line-height: 1.02; color: var(--ink); margin: 10px 0 18px; }
+    .guide-answer { padding: 20px 24px; background: var(--violet-tint); border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); font-size: 1.04rem; line-height: 1.65; color: var(--ink-body); }
+    .guide-section { padding: 26px 0; }
+    .guide-section h2 { font-family: var(--font-pixel); font-size: 2rem; color: var(--ink); margin-bottom: 12px; }
+    .guide-section p, .guide-section li { font-size: 1rem; line-height: 1.7; color: var(--ink-body); }
+    .guide-section ul { padding-left: 22px; margin: 12px 0; }
+    .guide-section li { margin-bottom: 8px; }
+    .guide-code { background: var(--code-bg); color: var(--code-fg); border: 2px solid var(--code-border); padding: 14px 16px; overflow-x: auto; font-family: var(--font-mono); font-size: 0.9rem; line-height: 1.55; margin: 12px 0 20px; }
+    .guide-cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+    .guide-links { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 16px; font-weight: 600; }
+  </style>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "HowTo",
+    "name": "How to add Codemon's local MCP server",
+    "step": [
+      { "@type": "HowToStep", "name": "Install Codemon in /Applications", "text": "Download Codemon-v1.4.dmg and drag Codemon into /Applications." },
+      { "@type": "HowToStep", "name": "Register the MCP server", "text": "Run the mcp add command for Codex CLI, Claude Code, or Gemini CLI pointing to /Applications/Codemon.app/Contents/MacOS/Codemon with the --mcp flag." },
+      { "@type": "HowToStep", "name": "Restart and customize in plain language", "text": "Restart your coding assistant if needed and ask it to change Codemon's appearance, reply alerts, or five-minute reminders." }
+    ]
+  }
+  </script>
+  <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+  <script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header" id="top">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="Codemon home">
+        <img class="brand-icon" src="/assets/app-icon-128.png" alt="" width="46" height="46" decoding="async">
+        <span class="brand-wordmark">Codemon</span>
+      </a>
+      <a class="nav-link" href="/">← Home</a>
+    </div>
+  </header>
+
+  <main id="main" class="section">
+    <div class="container guide-wrap">
+      <div class="guide-hero">
+        <p class="section-kicker">MCP · LOCAL SERVER</p>
+        <h1>Customize Codemon in plain language with MCP</h1>
+        <p class="guide-answer">
+          <strong>Codemon includes a built-in local MCP server</strong> launched with the <code>--mcp</code> flag. Register it once with Codex CLI, Claude Code, or Gemini CLI and ask your assistant to change Codemon's appearance, reply alerts, or five-minute unread reminders. Everything runs locally on your Mac with no external server.
+        </p>
+        <div class="guide-cta-row">
+          <a class="pixel-btn pixel-btn-primary" href="https://github.com/Lingfei-Li/Codemon/releases/download/v1.4/Codemon-v1.4.dmg">Download Codemon v1.4 (DMG)</a>
+          <a class="pixel-btn pixel-btn-ivory" href="https://github.com/Lingfei-Li/Codemon" target="_blank" rel="noopener noreferrer">View source on GitHub</a>
+        </div>
+      </div>
+
+      <section class="guide-section">
+        <h2>Copy-paste setup commands</h2>
+        <p>Assuming the DMG installed <code>Codemon.app</code> in <code>/Applications</code> (if elsewhere, substitute the full path to <code>Contents/MacOS/Codemon</code>):</p>
+
+        <h3>Codex CLI</h3>
+        <pre class="guide-code"><code>codex mcp add codemon -- "/Applications/Codemon.app/Contents/MacOS/Codemon" --mcp</code></pre>
+
+        <h3>Claude Code</h3>
+        <pre class="guide-code"><code>claude mcp add --scope user codemon -- "/Applications/Codemon.app/Contents/MacOS/Codemon" --mcp</code></pre>
+
+        <h3>Gemini CLI</h3>
+        <pre class="guide-code"><code>gemini mcp add --scope user codemon "/Applications/Codemon.app/Contents/MacOS/Codemon" -- --mcp</code></pre>
+      </section>
+
+      <section class="guide-section">
+        <h2>What you can ask your agent</h2>
+        <ul>
+          <li><em>"Switch Codemon to the Gaming / Native / Dark / Paper appearance."</em></li>
+          <li><em>"Turn off new reply alerts while I'm in a meeting."</em></li>
+          <li><em>"Enable five-minute unread reminders in Codemon."</em></li>
+        </ul>
+        <p>Restart your coding assistant if needed after adding the server. Because Codemon's MCP server runs locally over stdio, no ports are opened and no data leaves your Mac.</p>
+        <div class="guide-links">
+          <a href="/claude-code/">Claude Code monitor guide →</a>
+          <a href="/codex/">Codex monitor guide →</a>
+          <a href="/antigravity/">Antigravity monitor guide →</a>
+          <a href="/compare/">Compare monitoring approaches →</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <a class="brand" href="/" aria-label="Codemon home">
+          <img class="brand-icon brand-icon-sm" src="/assets/app-icon-128.png" alt="" width="34" height="34" decoding="async">
+          <span class="brand-wordmark brand-wordmark-sm">Codemon</span>
+        </a>
+        <p class="footer-note">Native macOS 14+ menu-bar monitor. Free and open source under the <a href="https://github.com/Lingfei-Li/Codemon/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT license</a>.</p>
+      </div>
+      <div class="footer-links">
+        <a href="/claude-code/">Claude Code</a>
+        <a href="/codex/">Codex</a>
+        <a href="/antigravity/">Antigravity</a>
+        <a href="/mcp/">MCP</a>
+        <a href="/compare/">Compare</a>
+        <a href="/releases/">Release notes</a>
+        <a href="https://github.com/Lingfei-Li/Codemon" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
