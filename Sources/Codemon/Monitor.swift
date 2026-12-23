@@ -41,6 +41,8 @@ struct Session: Identifiable {
   var preview: String? = nil
   // Native UI thread ID can differ from the history file ID used for receipts.
   var navigationKey: String? = nil
+  // Fraction of the model context window reported by the agent.
+  var contextFraction: Double? = nil
 
   static func excerpt(_ text: String?) -> String? {
     guard let text else { return nil }
@@ -49,6 +51,9 @@ struct Session: Identifiable {
     return clean.count > 1600 ? String(clean.prefix(1600)) + "…" : clean
   }
   var id: String { provider.rawValue + "/" + key }
+  var conversationURL: URL? {
+    NotificationAgent.conversationURL(provider: provider.rawValue, key: navigationKey ?? key)
+  }
 }
 
 struct Snapshot {
@@ -108,5 +113,39 @@ struct Ledger: Codable {
       alerts.append(Alert(reply: unread[i], reminder: true))
     }
     return alerts
+  }
+}
+
+struct ContextAlarm {
+  static let key = "contextWarningPercent"
+  static let standard = 80
+  static func threshold(_ defaults: UserDefaults) -> Int {
+    let value = defaults.object(forKey: key) as? Int ?? standard
+    return (1...100).contains(value) ? value : standard
+  }
+
+  static func exceedingSessions(_ sessions: [Session], threshold: Int) -> [Session] {
+    sessions.filter { session in
+      session.running && session.contextFraction.map { $0 >= Double(threshold) / 100 } == true
+    }
+  }
+
+  static func exceedingCount(_ sessions: [Session], threshold: Int) -> Int {
+    exceedingSessions(sessions, threshold: threshold).count
+  }
+
+  // Keep state for temporarily unavailable sessions; rearm when usage drops.
+  var alerted: Set<String> = []
+  mutating func update(_ sessions: [Session], threshold: Int) -> [Session] {
+    var alarms = [Session]()
+    for session in sessions {
+      guard let fraction = session.contextFraction else { continue }
+      if fraction < Double(threshold) / 100 {
+        alerted.remove(session.id)
+      } else if session.running && alerted.insert(session.id).inserted {
+        alarms.append(session)
+      }
+    }
+    return alarms
   }
 }

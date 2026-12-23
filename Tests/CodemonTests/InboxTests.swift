@@ -77,4 +77,13 @@ final class InboxTests: XCTestCase {
     XCTAssertEqual(request.content.userInfo[InboxNotification.sessionKey] as? String, "thread")
   }
 
+  func testActivityConversationLinkUsesNavigationID() {
+    let id = "01234567-89ab-cdef-0123-456789abcdef"
+    let session = Session(provider: .codex, key: "history", title: "Test", running: false,
+      markers: [], navigationKey: id)
+    XCTAssertEqual(session.conversationURL?.absoluteString, "codex://threads/" + id)
+    XCTAssertNil(Session(provider: .gravity, key: id, title: "Test", running: false,
+      markers: []).conversationURL)
+  }
+
 }

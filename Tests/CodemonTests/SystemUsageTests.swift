@@ -62,6 +62,10 @@ final class SystemUsageTests: XCTestCase {
     XCTAssertNotNil(SettingsMCP.update(["icloudSync": true], defaults: defaults, syncAvailable: false, notify: false))
     XCTAssertNil(SettingsMCP.update(["icloudSync": true], defaults: defaults, syncAvailable: true, notify: false))
     XCTAssertEqual(SettingsMCP.settings(defaults)["cpuWarningPercent"] as? Int, 75)
+    XCTAssertEqual(SettingsMCP.settings(defaults)["contextWarningPercent"] as? Int, 80)
+    XCTAssertNil(SettingsMCP.update(["contextWarningPercent": 65], defaults: defaults, syncAvailable: false, notify: false))
+    XCTAssertEqual(ContextAlarm.threshold(defaults), 65)
+    XCTAssertNotNil(SettingsMCP.update(["contextWarningPercent": 101], defaults: defaults, syncAvailable: false, notify: false))
     XCTAssertTrue(defaults.bool(forKey: "icloudSync"))
   }
 

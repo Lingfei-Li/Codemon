@@ -18,7 +18,8 @@ enum SettingsMCP {
      "icloudSyncAvailable": SyncStore.isLiveCloudKitAvailable,
      "cpuWarningPercent": WarningThresholds.load(from: defaults).cpu,
      "ramWarningPercent": WarningThresholds.load(from: defaults).ram,
-     "ssdWarningPercent": WarningThresholds.load(from: defaults).ssd]
+     "ssdWarningPercent": WarningThresholds.load(from: defaults).ssd,
+     "contextWarningPercent": ContextAlarm.threshold(defaults)]
   }
 
   // Validate the entire request before writing any settings.
@@ -42,12 +43,16 @@ enum SettingsMCP {
           return "Unknown appearance; no changes were made."
         }
         changes[AppearanceStorage.key] = style
-      case "cpuWarningPercent", "ramWarningPercent", "ssdWarningPercent":
+      case "cpuWarningPercent", "ramWarningPercent", "ssdWarningPercent", "contextWarningPercent":
         guard let number = value as? NSNumber,
           CFGetTypeID(number) != CFBooleanGetTypeID(),
           number.doubleValue.rounded() == number.doubleValue,
           (1...100).contains(number.doubleValue) else {
           return "\(key) must be a whole number from 1 to 100; no changes were made."
+        }
+        if key == "contextWarningPercent" {
+          changes[ContextAlarm.key] = number.intValue
+          continue
         }
         switch key {
         case "cpuWarningPercent": thresholds.cpu = number.intValue
@@ -88,7 +93,8 @@ enum SettingsMCP {
       "icloudSync": ["type": "boolean", "description": "Enable iCloud sync when available"],
       "cpuWarningPercent": ["type": "integer", "minimum": 1, "maximum": 100],
       "ramWarningPercent": ["type": "integer", "minimum": 1, "maximum": 100],
-      "ssdWarningPercent": ["type": "integer", "minimum": 1, "maximum": 100]]
+      "ssdWarningPercent": ["type": "integer", "minimum": 1, "maximum": 100],
+      "contextWarningPercent": ["type": "integer", "minimum": 1, "maximum": 100]]
     while let line = readLine() {
       guard let data = line.data(using: .utf8),
         let request = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
@@ -109,7 +115,7 @@ enum SettingsMCP {
         result = ["tools": [
           ["name": "get_settings", "description": "Read Codemon's Mac settings and available appearances.",
            "inputSchema": ["type": "object", "properties": [:], "additionalProperties": false]],
-          ["name": "update_settings", "description": "Update Codemon's Mac notification preferences, appearance, iCloud sync, or resource warning thresholds.",
+          ["name": "update_settings", "description": "Update Codemon's Mac notification preferences, appearance, iCloud sync, or resource and context warning thresholds.",
            "inputSchema": ["type": "object", "properties": properties, "additionalProperties": false]]]]
       case "tools/call":
         let name = params["name"] as? String ?? ""
@@ -176,6 +182,7 @@ final class Monitor: ObservableObject {
   private let defaults = UserDefaults.standard
   private let center = UNUserNotificationCenter.current()
   private let inbox = InboxDelivery()
+  private var contextAlarm = ContextAlarm()
   private let sync: SyncPublisher
   var changed: (() -> Void)?
 
@@ -188,6 +195,7 @@ final class Monitor: ObservableObject {
     {
       ledger = saved
     }
+    contextAlarm.alerted = Set(defaults.stringArray(forKey: "contextAlarmSessions") ?? [])
     sync = SyncPublisher(defaults: defaults)
     syncStatus = sync.status
     sync.onStatusChange = { [weak self] status in
@@ -261,6 +269,17 @@ final class Monitor: ObservableObject {
       value.errors[.cloud] = cloudStatus
     }
     self.snapshot = value
+    for session in contextAlarm.update(value.sessions, threshold: ContextAlarm.threshold(defaults)) {
+      let content = UNMutableNotificationContent()
+      content.title = "Codex · Context window nearly full"
+      let name = session.title.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+      content.body = "\(name.isEmpty ? "Session " + session.key.prefix(8) : name) · \(Int((session.contextFraction! * 100).rounded()))% used"
+      content.sound = .default
+      content.userInfo = [InboxNotification.providerKey: session.provider.rawValue,
+                          InboxNotification.sessionKey: session.navigationKey ?? session.key]
+      center.add(UNNotificationRequest(identifier: "context/" + session.id, content: content, trigger: nil))
+    }
+    defaults.set(Array(contextAlarm.alerted), forKey: "contextAlarmSessions")
     let previous = self.ledger.unread
     let alerts = self.ledger.update(value, at: Date())
     let pending = Set(ledger.unread.map(\.session))
@@ -323,14 +342,19 @@ extension Provider {
   }
 }
 
+final class DashboardNavigation: ObservableObject {
+  @Published var preferences = false
+}
+
 struct Dashboard: View {
   @ObservedObject var monitor: Monitor
+  @ObservedObject var navigation: DashboardNavigation
   var onAppearanceChange: ((AppearanceStyle) -> Void)? = nil
   @AppStorage("newAlerts") var newAlerts = true
   @AppStorage("reminders") var reminders = true
+  @AppStorage("contextWarningPercent") var contextWarningPercent = ContextAlarm.standard
   @AppStorage(SyncPublisher.enabledKey) var icloudSync = false
   @AppStorage(AppearanceStorage.key) var appearanceID = AppearanceStorage.defaultID
-  @State var preferences = false
   @State private var expanded: String?
 
   private var style: AppearanceStyle {
@@ -381,7 +405,7 @@ struct Dashboard: View {
   private func thresholdRow(_ label: String, _ value: Binding<Int>) -> some View {
     let limits = WarningThresholds.range
     return HStack(spacing: 10) {
-      Text(label).font(.callout.weight(.medium)).frame(width: 36, alignment: .leading)
+      Text(label).font(.callout.weight(.medium)).frame(width: label == "Context" ? 58 : 36, alignment: .leading)
       Slider(
         value: Binding(
           get: { Double(value.wrappedValue) },
@@ -433,6 +457,7 @@ struct Dashboard: View {
   var body: some View {
     let unread = monitor.ledger.unread
     let active = monitor.snapshot.sessions.filter(\.running)
+    let highContext = ContextAlarm.exceedingSessions(active, threshold: contextWarningPercent)
     let groups = Dictionary(grouping: unread, by: \.session)
     let ids = Array(Set(groups.keys).union(active.map(\.id))).sorted {
       let lhs = groups[$0]?.last?.since ?? .distantPast
@@ -463,23 +488,32 @@ struct Dashboard: View {
         .help("Refresh")
         .accessibilityIdentifier("mac.refreshButton")
         Button {
-          preferences.toggle()
+          navigation.preferences.toggle()
         } label: {
-          Image(systemName: preferences ? "xmark.circle.fill" : "gearshape")
+          Image(systemName: navigation.preferences ? "xmark.circle.fill" : "gearshape")
             .foregroundStyle(
-              preferences
+              navigation.preferences
                 ? (style.isSystemDefault ? .primary : style.accents.primaryInk.color)
                 : (style.isSystemDefault ? .primary : style.text.secondary.color)
             )
         }
         .help("Settings")
-        .accessibilityLabel(preferences ? "Close Settings" : "Settings")
+        .accessibilityLabel(navigation.preferences ? "Close Settings" : "Settings")
         .accessibilityIdentifier("mac.settingsButton")
       }.buttonStyle(.plain)
-      if preferences {
+      if navigation.preferences {
         ScrollView {
           VStack(alignment: .leading, spacing: 11) {
             resourceWarnings
+            styledDivider
+            VStack(alignment: .leading, spacing: 7) {
+              sectionHeader("Context window alarm")
+              thresholdRow("Context", $contextWarningPercent)
+              Text("Alert when a local Codex agent reaches this percentage of its context window.")
+                .font(.caption)
+                .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
+                .fixedSize(horizontal: false, vertical: true)
+            }
             styledDivider
 
             VStack(alignment: .leading, spacing: 7) {
@@ -621,6 +655,34 @@ struct Dashboard: View {
               .strokeBorder(style.borders.subtle.color, lineWidth: CGFloat(style.borders.width))
           }
         }
+        if !highContext.isEmpty {
+          VStack(alignment: .leading, spacing: 6) {
+            sectionHeader("Large Context Window")
+            ScrollView {
+              VStack(spacing: 5) {
+                ForEach(highContext.sorted { ($0.contextFraction ?? 0) > ($1.contextFraction ?? 0) }) { session in
+                  HStack(spacing: 7) {
+                    Image(systemName: session.provider.symbol)
+                      .foregroundStyle(session.provider.tint).frame(width: 19)
+                    Text(session.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                      ? "Untitled session" : session.title)
+                      .lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(session.contextFraction.map { "\(Int(($0 * 100).rounded()))%" } ?? "—")
+                      .monospacedDigit()
+                      .foregroundStyle(style.isSystemDefault ? Color.orange : style.accents.warningInk.color)
+                      .help("Reported context window usage")
+                  }
+                  .font(.caption)
+                  .frame(height: 18)
+                  .accessibilityElement(children: .combine)
+                }
+              }
+            }
+            .frame(height: min(CGFloat(highContext.count * 23 - 5), 110))
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+        }
         HStack {
           sectionHeader("Activity")
           Spacer()
@@ -733,6 +795,21 @@ struct Dashboard: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                   }.frame(maxWidth: .infinity, alignment: .leading)
+                  Button {
+                    if let url = row?.conversationURL,
+                      let bundleID = row.flatMap({ NotificationAgent.bundleIdentifier(for: $0.provider.rawValue) }),
+                      let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
+                    {
+                      NSWorkspace.shared.open(
+                        [url], withApplicationAt: appURL, configuration: NSWorkspace.OpenConfiguration())
+                    }
+                  } label: {
+                    Image(systemName: "arrow.up.right.square")
+                      .font(.title3)
+                  }
+                  .buttonStyle(.plain)
+                  .disabled(row?.conversationURL == nil)
+                  .help(row?.conversationURL == nil ? "Direct thread link unavailable" : "Open thread in \(agent)")
                   if !items.isEmpty {
                     Button {
                       monitor.clear(id)
@@ -749,6 +826,7 @@ struct Dashboard: View {
             }
           }.frame(maxHeight: .infinity)
         }
+
       }
       if monitor.denied {
         Button("Allow Codemon alerts in System Settings") {
@@ -796,6 +874,7 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
   let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   let popover = NSPopover()
   let monitor = Monitor()
+  let navigation = DashboardNavigation()
   private func applyPopoverAppearance(_ style: AppearanceStyle) {
     switch style.colorScheme {
     case .system:
@@ -812,7 +891,7 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
     ) { [weak self] notification in
       guard let changes = notification.userInfo else { return }
       MainActor.assumeIsolated {
-      for key in ["newAlerts", "reminders", AppearanceStorage.key] {
+      for key in ["newAlerts", "reminders", AppearanceStorage.key, ContextAlarm.key] {
         if let value = changes[key] { UserDefaults.standard.set(value, forKey: key) }
       }
       if let values = changes["resourceWarningPercent"] as? [String: Int] {
@@ -836,7 +915,7 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
     applyPopoverAppearance(
       AppearanceCatalog.style(for: UserDefaults.standard.string(forKey: AppearanceStorage.key)))
     let host = NSHostingController(
-      rootView: Dashboard(monitor: monitor) { [weak self] style in
+      rootView: Dashboard(monitor: monitor, navigation: navigation) { [weak self] style in
         self?.applyPopoverAppearance(style)
       })
     host.sizingOptions = []
@@ -847,13 +926,35 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
       let unread = monitor.ledger.unread.count
       let title = NSMutableAttributedString(
         string: " \(running)  \(unread > 0 ? "●":"○") \(unread)")
+      let contextCount = ContextAlarm.exceedingCount(
+        monitor.snapshot.sessions, threshold: ContextAlarm.threshold(.standard))
+      let menuFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+      title.append(NSAttributedString(string: "  "))
+      if let symbol = NSImage(systemSymbolName: "brain", accessibilityDescription: "Large context windows")?
+        .withSymbolConfiguration(.init(pointSize: 15, weight: .medium)) {
+        let size = NSSize(width: 16, height: 16)
+        let image = NSImage(size: size, flipped: false) { rect in
+          symbol.draw(in: rect)
+          NSColor.systemOrange.setFill()
+          rect.fill(using: .sourceAtop)
+          return true
+        }
+        let attachment = NSTextAttachment()
+        attachment.image = image
+        attachment.bounds = NSRect(
+          x: 0, y: (menuFont.ascender + menuFont.descender - size.height) / 2,
+          width: size.width, height: size.height)
+        title.append(NSAttributedString(attachment: attachment))
+      }
+      title.append(NSAttributedString(string: " \(contextCount)", attributes: [.foregroundColor: NSColor.systemOrange]))
       let suffix = monitor.usage?.attributedWarnings ?? NSAttributedString(string: "")
       title.append(suffix)
       title.addAttribute(
-        .font, value: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium),
+        .font, value: menuFont,
         range: NSRange(location: 0, length: title.length))
       item.button?.attributedTitle = title
-      item.button?.toolTip = "Codemon · \(running) running · \(unread) unread" + suffix.string
+      item.button?.toolTip = "Codemon · \(running) running · \(unread) unread"
+        + " · \(contextCount) sessions at or above context limit" + suffix.string
     }
     let center = UNUserNotificationCenter.current()
     center.delegate = self
@@ -878,6 +979,7 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
   }
   func show() {
     guard let button = item.button else { return }
+    navigation.preferences = false
     monitor.permission()
     monitor.refresh()
     applyPopoverAppearance(
