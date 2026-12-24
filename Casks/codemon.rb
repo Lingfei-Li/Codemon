@@ -1,6 +1,6 @@
 cask "codemon" do
-  version "1.4.1"
-  sha256 "847c0237217598aac9d5bff1fc87dbd8844a3e3c60b50ff9e3bbce66cc315a2d"
+  version "1.5"
+  sha256 "472d1a7d141f0e2c8b5d564a433610a8828329869ebbc9018a93028d9dbd4734"
 
   url "https://github.com/Lingfei-Li/Codemon/releases/download/v#{version}/Codemon-v#{version}.dmg"
   name "Codemon"
