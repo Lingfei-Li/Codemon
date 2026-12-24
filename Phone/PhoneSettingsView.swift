@@ -220,6 +220,14 @@ struct PhoneSettingsView: View {
       )
       .font(.footnote)
       .foregroundStyle(style.text.secondary.color)
+      if let url = URL(string: "https://codemon.io/privacy/") {
+        Link("Privacy Policy", destination: url)
+          .foregroundStyle(style.accents.primaryInk.color)
+      }
+      if let url = URL(string: "https://codemon.io/support/") {
+        Link("Support", destination: url)
+          .foregroundStyle(style.accents.primaryInk.color)
+      }
     } header: {
       sectionHeader("Privacy")
     }

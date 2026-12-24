@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Codemon support — Codemon</title>
+  <meta name="description" content="Get help setting up Codemon for Mac and iPhone, or contact the project maintainers.">
+  <link rel="canonical" href="https://codemon.io/support/">
+  <link rel="icon" type="image/png" sizes="64x64" href="/assets/favicon.png">
+  <link rel="stylesheet" href="/styles.css">
+  <script>
+    try {
+      if (localStorage.getItem("codemon-theme") === "dark") {
+        document.documentElement.dataset.theme = "dark";
+      }
+    } catch (error) {}
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="Codemon home">
+        <img class="brand-icon" src="/assets/app-icon-128.png" alt="" width="46" height="46">
+        <span class="brand-wordmark">Codemon</span>
+      </a>
+      <a class="nav-link" href="/">← Home</a>
+    </div>
+  </header>
+  <main id="main">
+    <section class="section release-section" aria-labelledby="page-heading">
+      <div class="container">
+        <div class="section-head">
+          <h1 class="section-title" id="page-heading">Codemon support</h1>
+        </div>
+        <div class="release-list">
+          <article class="release-entry">
+            <h2>Set up your iPhone dashboard</h2>
+            <ol>
+              <li>Install and open <a href="https://github.com/Lingfei-Li/Codemon/releases/latest">Codemon for Mac</a>, then turn on iCloud sync in Codemon Settings.</li>
+              <li>Use the same Apple Account with iCloud enabled on your Mac and iPhone.</li>
+              <li>Open Codemon on iPhone and pull down to refresh after the Mac publishes a report.</li>
+            </ol>
+          </article>
+          <article class="release-entry">
+            <h2>Sync and alerts</h2>
+            <p>If your Mac is missing or appears stale, make sure Codemon is running on the Mac and iCloud sync is enabled. Refresh from the iPhone dashboard once both devices are online.</p>
+            <p>Check Codemon Settings and iOS notification permissions if alerts are missing. iPhone alerts wait until the reporting Mac has been idle for at least five minutes and depend on iOS delivering the background iCloud update.</p>
+          </article>
+          <article class="release-entry">
+            <h2>Contact the maintainers</h2>
+            <p>Use the <a href="https://github.com/Lingfei-Li/Codemon/issues/new">Codemon issue tracker</a> for help or to report a bug. Include the Codemon version, iOS and macOS versions, and steps to reproduce the issue. Remove session titles, account details, and other private information before posting publicly.</p>
+            <p>See the <a href="/privacy/">privacy policy</a> for details about app data and iCloud sync.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
