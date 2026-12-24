@@ -19,7 +19,56 @@ struct Activity: Codable, Equatable, Identifiable {
   let title: String
   let running: Bool
   var replies: [String: Date]
+  var contextWarningPercent: Int? = nil
 }
+struct AgentLimit: Codable, Equatable, Identifiable {
+  let id: String
+  let provider: String
+  let window: String
+  let remaining: Int
+  let reset: Date?
+  let observed: Date?
+  var windowDuration: TimeInterval? = nil
+
+  // Extrapolate the average consumption since the current window began.
+  var projectedExhaustion: Date? {
+    guard let reset, let observed, let windowDuration, windowDuration > 0,
+      remaining > 0, remaining < 100 else { return nil }
+    let elapsed = observed.timeIntervalSince(reset.addingTimeInterval(-windowDuration))
+    guard elapsed > 0, observed < reset else { return nil }
+    return observed.addingTimeInterval(elapsed * Double(remaining) / Double(100 - remaining))
+  }
+
+  static func observationDescription(_ observed: Date, now: Date = Date()) -> String {
+    let formatter = RelativeDateTimeFormatter()
+    formatter.unitsStyle = .abbreviated
+    return formatter.localizedString(for: observed, relativeTo: now)
+  }
+
+  static func exhaustionDescription(_ exhaustion: Date, now: Date = Date()) -> String {
+    let seconds = exhaustion.timeIntervalSince(now)
+    guard seconds > 0 else { return "Predicted exhaustion: now" }
+    let minutes = Int(ceil(seconds / 60))
+    let days = minutes / 1440
+    let hours = (minutes % 1440) / 60
+    if days > 0 { return "Predicted exhaustion in \(days)d \(hours)h" }
+    if hours > 0 { return "Predicted exhaustion in \(hours)h \(minutes % 60)m" }
+    return "Predicted exhaustion in \(minutes)m"
+  }
+
+  static func resetDescription(_ reset: Date, now: Date = Date()) -> String {
+    let seconds = reset.timeIntervalSince(now)
+    guard seconds > 0 else { return "Reset time passed" }
+    let minutes = Int(ceil(seconds / 60))
+    let days = minutes / 1440
+    let hours = (minutes % 1440) / 60
+    let remainingMinutes = minutes % 60
+    if days > 0 { return "Resets in \(days)d \(hours)h" }
+    if hours > 0 { return "Resets in \(hours)h \(remainingMinutes)m" }
+    return "Resets in \(remainingMinutes)m"
+  }
+}
+
 struct MacReport: Codable, Equatable, Identifiable {
   let id: String
   let name: String
@@ -27,6 +76,10 @@ struct MacReport: Codable, Equatable, Identifiable {
   let metrics: [Metric]
   var agents: [AgentCount]
   var activities: [Activity]
+  var agentLimits: [AgentLimit]? = nil
+  var contextWarnings: [Activity] {
+    activities.filter { $0.running && $0.contextWarningPercent != nil }
+  }
   var running: Int { agents.reduce(0) { $0 + $1.running } }
   var unread: Int { activities.reduce(0) { $0 + $1.replies.count } }
   var stale: Bool { Date().timeIntervalSince(updated) > 180 }
