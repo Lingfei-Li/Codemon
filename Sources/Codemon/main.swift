@@ -201,6 +201,7 @@ final class Monitor: ObservableObject {
   private let center = UNUserNotificationCenter.current()
   private let inbox = InboxDelivery()
   private var contextAlarm = ContextAlarm()
+  private var phoneAlertsAllowed: Bool?
   private let sync: SyncPublisher
   var changed: (() -> Void)?
 
@@ -224,9 +225,14 @@ final class Monitor: ObservableObject {
     }
   }
   func setSyncEnabled(_ enabled: Bool) {
+    if enabled { publishSyncReport(phoneAlertsAllowed: MacInputActivity.phoneAlertsAllowed()) }
     sync.setEnabled(enabled)
   }
   func refresh(manual: Bool = false) {
+    let allowsAlerts = MacInputActivity.phoneAlertsAllowed()
+    if phoneAlertsAllowed != allowsAlerts {
+      publishSyncReport(phoneAlertsAllowed: allowsAlerts)
+    }
     if manual { sync.requestSync() }
     if !cloudBusy, Date() >= cloudNext {
       cloudBusy = true
@@ -334,16 +340,21 @@ final class Monitor: ObservableObject {
       InboxNotification(unread: ledger.unread, sessions: snapshot.sessions, alerts: alerts),
       unreadChanged: previous.map(\.id) != ledger.unread.map(\.id))
     if let data = try? JSONEncoder().encode(ledger) { defaults.set(data, forKey: "ledger") }
-    if updated != nil {
-      sync.update(
-        snapshot: snapshot,
-        ledger: ledger,
-        usage: sample,
-        agentLimits: agentLimits,
-        contextWarningThreshold: ContextAlarm.threshold(defaults)
-      )
-    }
+    publishSyncReport(phoneAlertsAllowed: MacInputActivity.phoneAlertsAllowed())
     changed?()
+  }
+
+  private func publishSyncReport(phoneAlertsAllowed: Bool?) {
+    self.phoneAlertsAllowed = phoneAlertsAllowed
+    guard updated != nil else { return }
+    sync.update(
+      snapshot: snapshot,
+      ledger: ledger,
+      usage: sample,
+      agentLimits: agentLimits,
+      contextWarningThreshold: ContextAlarm.threshold(defaults),
+      phoneAlertsAllowed: phoneAlertsAllowed
+    )
   }
 }
 
