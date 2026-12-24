@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 
 @testable import Codemon
@@ -22,6 +23,42 @@ final class AppearanceTests: XCTestCase {
     XCTAssertTrue(AppearanceCatalog.codemon.isSystemDefault)
     XCTAssertFalse(AppearanceCatalog.defaultStyle.isSystemDefault)
     XCTAssertEqual(AppearanceCatalog.all.filter(\.isSystemDefault).count, 1)
+  }
+
+  func testGamingFollowsSystemAppearanceWithBrandedPalettes() {
+    let style = AppearanceCatalog.style(for: "gaming")
+
+    XCTAssertNil(style.preferredColorScheme)
+    XCTAssertEqual(style.surfaces.canvas.light.hexString, "#F6EEDB")
+    XCTAssertEqual(style.surfaces.canvas.dark.hexString, "#121024")
+    XCTAssertEqual(style.text.primary.dark.hexString, "#F4EFE6")
+    XCTAssertEqual(style.accents.primaryFill.dark.hexString, "#8F73FF")
+  }
+
+  func testGamingTextContrastInBothAppearances() {
+    let style = AppearanceCatalog.gaming
+
+    for colorScheme in [ColorScheme.light, .dark] {
+      let card = style.surfaces.card.resolvedRGB(for: colorScheme)
+      let textAndBackgrounds = [
+        (style.text.primary, style.surfaces.card),
+        (style.text.secondary, style.surfaces.canvas),
+        (style.text.tertiary, style.surfaces.card),
+        (style.text.onAccent, style.accents.primaryFill),
+        (style.accents.primaryInk, style.accents.primaryTint),
+        (style.accents.warningInk, style.accents.warningTint),
+        (style.accents.infoInk, style.accents.infoTint),
+      ]
+
+      for (text, background) in textAndBackgrounds {
+        let ink = text.resolvedRGB(for: colorScheme)
+        let fill = background.resolvedRGB(for: colorScheme).composited(over: card)
+        XCTAssertGreaterThanOrEqual(
+          ink.contrastRatio(with: fill), 4.5,
+          "\(colorScheme) contrast for \(ink.hexString) on \(fill.hexString)"
+        )
+      }
+    }
   }
 
   func testLookupFallsBackToDefault() {

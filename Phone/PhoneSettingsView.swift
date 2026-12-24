@@ -92,7 +92,7 @@ struct PhoneSettingsView: View {
       sectionHeader("Appearance")
         .accessibilityIdentifier("settings.appearanceSection")
     } footer: {
-      Text("\(AppearanceCatalog.defaultStyle.name) is the default. System follows your iPhone’s Light and Dark setting.")
+      Text("Gaming is the default. Gaming and System follow your iPhone’s Light and Dark setting.")
         .foregroundStyle(style.isSystemDefault ? Color(uiColor: .secondaryLabel) : style.text.secondary.color)
     }
   }

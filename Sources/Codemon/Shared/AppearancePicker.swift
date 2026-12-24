@@ -77,7 +77,7 @@ struct AppearanceStyleSwatch: View {
       }
 
       HStack(spacing: 3) {
-        RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+        RoundedRectangle(cornerRadius: miniCardCorner, style: .continuous)
           .fill(candidate.surfaces.card.light.color)
           .overlay(
             VStack(alignment: .leading, spacing: 2.5) {
@@ -92,7 +92,7 @@ struct AppearanceStyleSwatch: View {
             alignment: .leading
           )
 
-        RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+        RoundedRectangle(cornerRadius: miniCardCorner, style: .continuous)
           .fill(candidate.surfaces.card.dark.color)
           .overlay(
             VStack(alignment: .leading, spacing: 2.5) {
