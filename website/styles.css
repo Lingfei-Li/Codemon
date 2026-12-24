@@ -756,7 +756,8 @@ code {
   border-bottom: 3px solid var(--ink);
 }
 
-.release-section {
+.release-section,
+.monitoring-section {
   background-color: var(--ivory-warm);
   border-bottom: 3px solid var(--ink);
 }
@@ -1812,6 +1813,10 @@ code {
   gap: 22px;
 }
 
+.features-grid.monitoring-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .feature-card {
   padding: 24px;
   display: flex;
@@ -2500,6 +2505,7 @@ code {
   }
 
   .features-grid,
+  .features-grid.monitoring-grid,
   .steps-grid {
     grid-template-columns: minmax(0, 1fr);
   }
