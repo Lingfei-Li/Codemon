@@ -307,7 +307,7 @@ struct UsagePanel: View {
         }
       }
     }
-    .font(.system(.caption, design: style.typography.numericDesign.swiftUI))
+    .font(.system(.footnote, design: style.typography.numericDesign.swiftUI))
     .monospacedDigit()
     .lineLimit(1)
     .minimumScaleFactor(0.85)
