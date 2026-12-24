@@ -12,7 +12,7 @@
 - [Workflow comparison (bells vs. scripts vs. Codemon)](https://codemon.io/compare/)
 - [Why Codemon (vs. iStat Menus, Stats, CodexBar, ccusage & SessionWatcher)](https://codemon.io/why-codemon/)
 - [Release notes](https://codemon.io/releases/)
-- [Latest macOS DMG (v1.4.1)](https://github.com/Lingfei-Li/Codemon/releases/download/v1.4.1/Codemon-v1.4.1.dmg)
+- [Latest macOS DMG (v1.5)](https://github.com/Lingfei-Li/Codemon/releases/download/v1.5/Codemon-v1.5.dmg)
 - [GitHub repository](https://github.com/Lingfei-Li/Codemon)
 - [Full LLM reference](https://codemon.io/llms-full.txt)
 
@@ -20,7 +20,7 @@
 
 - **Platform**: macOS 14+ (native Swift menu-bar app); iPhone app and Home Screen widget coming soon.
 - **License**: Free and open source under the MIT license.
-- **Current version**: v1.4.1 (released Dec 24, 2026), with built-in automatic update checks.
+- **Current version**: v1.5 (released Dec 24, 2026), with built-in automatic update checks.
 - **Supported agents**: Codex (local, Codex Cloud, and optional SSH remote Mac such as Mac mini), Claude Code, and Antigravity.
 - **Privacy**: No Codemon account, no Codemon servers, read-only access to local agent files. Message previews stay in memory on your Mac and are never sent in notifications or iCloud.
 - **Customization**: Built-in local MCP server (`--mcp`) so Codex CLI, Claude Code, or Gemini CLI can change appearance, reply alerts, and five-minute reminders in plain language.
@@ -28,7 +28,7 @@
 ## Install
 
 - **Homebrew (one-line):** `brew install --cask lingfei-li/tap/codemon`
-- **DMG:** Download [Codemon-v1.4.1.dmg](https://github.com/Lingfei-Li/Codemon/releases/download/v1.4.1/Codemon-v1.4.1.dmg), open it, and drag **Codemon** into `/Applications`.
+- **DMG:** Download [Codemon-v1.5.dmg](https://github.com/Lingfei-Li/Codemon/releases/download/v1.5/Codemon-v1.5.dmg), open it, and drag **Codemon** into `/Applications`.
 - Open **Codemon** from Applications and allow macOS notifications.
 
 ## MCP Setup

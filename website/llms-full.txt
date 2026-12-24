@@ -9,8 +9,8 @@
 - **Source code**: https://github.com/Lingfei-Li/Codemon
 - **License**: MIT (https://github.com/Lingfei-Li/Codemon/blob/main/LICENSE)
 - **Requirements**: macOS 14.0+ (native Swift app)
-- **Latest release**: v1.4.1 (Dec 24, 2026)
-- **Direct download**: https://github.com/Lingfei-Li/Codemon/releases/download/v1.4.1/Codemon-v1.4.1.dmg
+- **Latest release**: v1.5 (Dec 24, 2026)
+- **Direct download**: https://github.com/Lingfei-Li/Codemon/releases/download/v1.5/Codemon-v1.5.dmg
 - **Updates**: In-app automatic update checks (available from v1.2+); dashboard refresh is separate from software update checks in v1.4.
 - **iPhone companion & widget**: Coming soon (private Apple iCloud sync; invited testers can use TestFlight or build `CodemonPhone` and `CodemonWidget` from `Codemon.xcodeproj` with an Apple Developer account).
 
@@ -40,9 +40,9 @@ All local reads are strictly read-only. Codemon never modifies Claude Code or An
 
 ## Installation
 
-### Recommended: Packaged macOS DMG (v1.4.1)
+### Recommended: Packaged macOS DMG (v1.5)
 
-1. Download https://github.com/Lingfei-Li/Codemon/releases/download/v1.4.1/Codemon-v1.4.1.dmg (or visit https://github.com/Lingfei-Li/Codemon/releases/latest).
+1. Download https://github.com/Lingfei-Li/Codemon/releases/download/v1.5/Codemon-v1.5.dmg (or visit https://github.com/Lingfei-Li/Codemon/releases/latest).
 2. Open the DMG and drag **Codemon** into `/Applications`.
 3. Launch `/Applications/Codemon.app` and allow macOS notifications.
 4. Optional read-only diagnostic check:

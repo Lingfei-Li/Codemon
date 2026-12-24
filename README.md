@@ -44,7 +44,7 @@ brew install --cask lingfei-li/tap/codemon
 
 ### Option 2: Download the DMG
 
-1. Download [**Codemon-v1.4.1.dmg**](https://github.com/Lingfei-Li/Codemon/releases/download/v1.4.1/Codemon-v1.4.1.dmg) (or browse the [latest release](https://github.com/Lingfei-Li/Codemon/releases/latest)).
+1. Download [**Codemon-v1.5.dmg**](https://github.com/Lingfei-Li/Codemon/releases/download/v1.5/Codemon-v1.5.dmg) (or browse the [latest release](https://github.com/Lingfei-Li/Codemon/releases/latest)).
 2. Open the DMG and drag **Codemon** into `/Applications`.
 3. Launch **Codemon** from Applications and allow macOS notifications.
 
@@ -123,7 +123,7 @@ Yes. Codemon is free and open source under the [MIT license](LICENSE).
 
 - **Website & live demo:** [https://codemon.io/](https://codemon.io/)
 - **Release notes:** [https://codemon.io/releases/](https://codemon.io/releases/)
-- **Latest DMG (v1.4.1):** [Codemon-v1.4.1.dmg](https://github.com/Lingfei-Li/Codemon/releases/download/v1.4.1/Codemon-v1.4.1.dmg)
+- **Latest DMG (v1.5):** [Codemon-v1.5.dmg](https://github.com/Lingfei-Li/Codemon/releases/download/v1.5/Codemon-v1.5.dmg)
 - **Installer instructions:** [`installer/README.md`](installer/README.md)
 - **Apple / iCloud / iPhone build notes:** [`Apple/README.md`](Apple/README.md)
 

@@ -18,6 +18,7 @@
 		2ED48494AAF1FC12BD373ACB /* PhoneNotificationPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70F66DE7A2E4708F797954BE /* PhoneNotificationPlanner.swift */; };
 		2FCF23FEC138B6136128409E /* LiveRoundTripSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1129F55CC4221E8C5A5A25D /* LiveRoundTripSupport.swift */; };
 		361C864BE7349E879CFDE2C3 /* CodemonActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20E81E8C58AB5BEED34BDC1B /* CodemonActivityAttributes.swift */; };
+		3E8C87A1966D906E9AFFA554 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B833BC45D18DD67FC230187E /* PrivacyInfo.xcprivacy */; };
 		3EB8FF757288B571D83C90AA /* CodemonLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7DF4192C3E9C9920AE6DF84 /* CodemonLiveActivity.swift */; };
 		415C4E1B3430BBDA3A0EE186 /* CodemonActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20E81E8C58AB5BEED34BDC1B /* CodemonActivityAttributes.swift */; };
 		420FC8B76D5390A1F5130D8F /* SyncStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B97CDA83807658A5163A65BC /* SyncStore.swift */; };
@@ -93,6 +94,7 @@
 		8997724C1329F846BFF985CA /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		98FF2324FD21B152ABBB886E /* PhoneRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneRootView.swift; sourceTree = "<group>"; };
 		B33C267D64692F60C0B33A2E /* AppearanceStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearanceStyle.swift; sourceTree = "<group>"; };
+		B833BC45D18DD67FC230187E /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		B97CDA83807658A5163A65BC /* SyncStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncStore.swift; sourceTree = "<group>"; };
 		BB238C0E2B2B1E1660EF2070 /* MacAssets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = MacAssets.xcassets; sourceTree = "<group>"; };
 		C29F73B2D29F6DC346EDAB5B /* Scanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Scanner.swift; sourceTree = "<group>"; };
@@ -188,6 +190,7 @@
 				FD903337212FF95CF2F5EB60 /* PhoneNotifications.swift */,
 				98FF2324FD21B152ABBB886E /* PhoneRootView.swift */,
 				D32698AD7876E31143B9A65F /* PhoneSettingsView.swift */,
+				B833BC45D18DD67FC230187E /* PrivacyInfo.xcprivacy */,
 			);
 			path = Phone;
 			sourceTree = "<group>";
@@ -320,6 +323,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D1B05FA5E2315177B86E16EF /* Assets.xcassets in Resources */,
+				3E8C87A1966D906E9AFFA554 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -506,7 +510,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 6;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 5672L74FQG;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -529,7 +533,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 1.5;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -593,7 +597,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 6;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = 5672L74FQG;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -610,7 +614,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 1.5;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
