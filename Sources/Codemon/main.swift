@@ -185,6 +185,7 @@ final class Monitor: ObservableObject {
   @Published var snapshot = Snapshot()
   @Published var ledger = Ledger()
   @Published var denied = false
+  @Published private(set) var spendWatches: [String: Bool] = [:]
   @Published var updated: Date?
   @Published var syncStatus: SyncStatus = .off
   private var busy = false
@@ -214,6 +215,7 @@ final class Monitor: ObservableObject {
     {
       ledger = saved
     }
+    spendWatches = defaults.dictionary(forKey: SessionSpendAlert.watchesKey) as? [String: Bool] ?? [:]
     contextAlarm.alerted = Set(defaults.stringArray(forKey: "contextAlarmSessions") ?? [])
     sync = SyncPublisher(defaults: defaults)
     syncStatus = sync.status
@@ -228,6 +230,17 @@ final class Monitor: ObservableObject {
     if enabled { publishSyncReport(phoneAlertsAllowed: MacInputActivity.phoneAlertsAllowed()) }
     sync.setEnabled(enabled)
   }
+  func setSpendWatch(_ id: String, enabled: Bool) {
+    if enabled {
+      guard spendWatches[id] == nil else { return }
+      spendWatches[id] = false
+    } else {
+      spendWatches.removeValue(forKey: id)
+    }
+    defaults.set(spendWatches, forKey: SessionSpendAlert.watchesKey)
+    refresh()
+  }
+
   func refresh(manual: Bool = false) {
     let allowsAlerts = MacInputActivity.phoneAlertsAllowed()
     if phoneAlertsAllowed != allowsAlerts {
@@ -266,8 +279,9 @@ final class Monitor: ObservableObject {
     }
     guard !busy else { return }
     busy = true
+    let trackedSessions = Set(spendWatches.keys)
     DispatchQueue.global(qos: .utility).async {
-      let value = self.scanner.scan()
+      let value = self.scanner.scan(spendWatches: trackedSessions)
       let usage = self.sampler.sample()
       let limits = self.scanner.codexLimits() + self.scanner.gravityLimits()
       DispatchQueue.main.async {
@@ -306,6 +320,7 @@ final class Monitor: ObservableObject {
       center.add(UNNotificationRequest(identifier: "context/" + session.id, content: content, trigger: nil))
     }
     defaults.set(Array(contextAlarm.alerted), forKey: "contextAlarmSessions")
+    checkSessionSpend(value.sessions)
     let previous = self.ledger.unread
     let alerts = self.ledger.update(value, at: Date())
     let pending = Set(ledger.unread.map(\.session))
@@ -316,6 +331,28 @@ final class Monitor: ObservableObject {
         defaults.bool(forKey: $0.reminder ? "reminders" : "newAlerts")
       })
   }
+  private func checkSessionSpend(_ sessions: [Session]) {
+    let stored = defaults.object(forKey: SessionSpendAlert.budgetKey) as? Int
+    let budget = stored.flatMap { SessionSpendAlert.budgets.contains($0) ? $0 : nil }
+      ?? SessionSpendAlert.defaultBudget
+    var watches = spendWatches
+    let crossed = SessionSpendAlert.crossings(sessions, watches: &watches, budget: budget)
+    guard !crossed.isEmpty else { return }
+    spendWatches = watches
+    defaults.set(watches, forKey: SessionSpendAlert.watchesKey)
+    for session in crossed {
+      guard let estimate = session.estimatedSpendUSD else { continue }
+      let content = UNMutableNotificationContent()
+      content.title = "Codex · Estimated spend limit reached"
+      let title = ReportMapper.sanitizeTitle(session.title, fallbackKey: session.key)
+      content.body = "\(title) · \(estimate.formatted(.currency(code: "USD"))) estimated API spend"
+      content.sound = .default
+      content.userInfo = [InboxNotification.providerKey: session.provider.rawValue,
+                          InboxNotification.sessionKey: session.navigationKey ?? session.key]
+      center.add(UNNotificationRequest(identifier: "spend/" + session.id, content: content, trigger: nil))
+    }
+  }
+
   func permission() {
     center.getNotificationSettings { settings in
       DispatchQueue.main.async { self.denied = settings.authorizationStatus == .denied }
@@ -392,7 +429,9 @@ struct Dashboard: View {
   @AppStorage("contextWarningPercent") var contextWarningPercent = ContextAlarm.standard
   @AppStorage(SyncPublisher.enabledKey) var icloudSync = false
   @AppStorage(AppearanceStorage.key) var appearanceID = AppearanceStorage.defaultID
+  @AppStorage(SessionSpendAlert.budgetKey) private var spendBudget = SessionSpendAlert.defaultBudget
   @State private var expanded: String?
+  @State private var spendSessionToTrack: String?
   #if canImport(Sparkle)
   @State private var automaticUpdateChecks = AppUpdater.shared.controller?.updater.automaticallyChecksForUpdates ?? false
   #endif
@@ -499,7 +538,8 @@ struct Dashboard: View {
     let active = monitor.snapshot.sessions.filter(\.running)
     let highContext = ContextAlarm.exceedingSessions(active, threshold: contextWarningPercent)
     let groups = Dictionary(grouping: unread, by: \.session)
-    let ids = Array(Set(groups.keys).union(active.map(\.id))).sorted {
+    let tracked = monitor.snapshot.sessions.filter { monitor.spendWatches[$0.id] != nil }
+    let ids = Set(groups.keys).union(active.map(\.id)).union(tracked.map(\.id)).sorted {
       let lhs = groups[$0]?.last?.since ?? .distantPast
       let rhs = groups[$1]?.last?.since ?? .distantPast
       return lhs == rhs ? $0 < $1 : lhs > rhs
@@ -555,6 +595,20 @@ struct Dashboard: View {
               sectionHeader("Context window alarm")
               thresholdRow("Context", $contextWarningPercent)
               Text("Alert when a local Codex agent reaches this percentage of its context window.")
+                .font(.caption)
+                .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            styledDivider
+
+            VStack(alignment: .leading, spacing: 7) {
+              sectionHeader("Estimated session spend")
+              Stepper(
+                "Alert at $\(spendBudget) per session",
+                value: $spendBudget,
+                in: SessionSpendAlert.budgets
+              )
+              Text("Enable Track API spend from a local Codex session in Activity. Estimates use standard OpenAI text-token rates and 30-minute cache writes.")
                 .font(.caption)
                 .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
                 .fixedSize(horizontal: false, vertical: true)
@@ -859,7 +913,7 @@ struct Dashboard: View {
                         .foregroundStyle(style.isSystemDefault ? .primary : style.text.primary.color)
                         .lineLimit(open ? nil : 1)
                         Spacer(minLength: 0)
-                        if row?.preview != nil {
+                        if row?.preview != nil || live?.provider == .codex {
                           Image(systemName: open ? "chevron.up" : "chevron.down").font(.caption2)
                             .foregroundStyle(
                               style.isSystemDefault ? .secondary : style.text.tertiary.color)
@@ -921,6 +975,25 @@ struct Dashboard: View {
                     .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
+                    if live?.provider == .codex {
+                      if monitor.spendWatches[id] != nil {
+                        HStack {
+                          if let estimate = live?.estimatedSpendUSD {
+                            Text("\(estimate.formatted(.currency(code: "USD"))) estimated")
+                              .monospacedDigit()
+                          } else {
+                            Text("Cost unavailable")
+                          }
+                          Button("Stop tracking") { monitor.setSpendWatch(id, enabled: false) }
+                            .buttonStyle(.link)
+                        }
+                        .font(.caption)
+                      } else if open {
+                        Button("Track API spend") { spendSessionToTrack = id }
+                          .font(.caption)
+                          .buttonStyle(.link)
+                      }
+                    }
                   }.frame(maxWidth: .infinity, alignment: .leading)
                   Button {
                     if let url = row?.conversationURL,
@@ -997,6 +1070,19 @@ struct Dashboard: View {
     .environment(\.appearanceStyle, style)
     .tint(style.isSystemDefault ? .teal : style.accents.primary.color)
     .preferredColorScheme(style.preferredColorScheme)
+    .alert(
+      "Track this API-key session?",
+      isPresented: Binding(
+        get: { spendSessionToTrack != nil },
+        set: { if !$0 { spendSessionToTrack = nil } }
+      ),
+      presenting: spendSessionToTrack
+    ) { id in
+      Button("Track API spend") { monitor.setSpendWatch(id, enabled: true) }
+      Button("Cancel", role: .cancel) {}
+    } message: { _ in
+      Text("Use this for sessions billed at standard OpenAI API rates. Codemon reads local usage and never asks for an API key.")
+    }
     .onAppear {
       onAppearanceChange?(style)
     }
