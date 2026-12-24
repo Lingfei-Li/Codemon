@@ -149,6 +149,7 @@ final class SyncTests: XCTestCase {
     let isoDecoded = try SyncCoding.decode(SyncState.self, from: Data(isoJSON.utf8))
     XCTAssertEqual(isoDecoded.devices["mac-iso"]?.unread, 1)
     XCTAssertNil(isoDecoded.devices["mac-iso"]?.agentLimits)
+    XCTAssertNil(isoDecoded.devices["mac-iso"]?.phoneAlertsAllowed)
     XCTAssertNil(isoDecoded.devices["mac-iso"]?.activities.first?.contextWarningPercent)
   }
 
@@ -626,6 +627,33 @@ final class SyncTests: XCTestCase {
     await publisher.waitForIdle()
     XCTAssertEqual(published.value.count, 4)
     XCTAssertTrue(try XCTUnwrap(published.value.last).contextWarnings.isEmpty)
+  }
+
+  @MainActor
+  func testPublisherSendsMacInactivityChangesBeforeHeartbeat() async {
+    let suiteName = "codemon.test.idle.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suiteName)!
+    defaults.set(true, forKey: SyncPublisher.enabledKey)
+    defer { defaults.removePersistentDomain(forName: suiteName) }
+
+    let allowed = Box<[Bool?]>([])
+    let publisher = SyncPublisher(
+      defaults: defaults,
+      isAvailable: true,
+      heartbeatInterval: 3600,
+      clock: { self.t0 },
+      publishHandler: { report in
+        allowed.modify { $0.append(report.phoneAlertsAllowed) }
+        return SyncPublishResult(state: SyncState(devices: [report.id: report]), acknowledged: [])
+      }
+    )
+
+    for status in [false, true, true, false] {
+      publisher.update(snapshot: Snapshot(), ledger: Ledger(), usage: nil,
+        phoneAlertsAllowed: status, includeMini: false)
+      await publisher.waitForIdle()
+    }
+    XCTAssertEqual(allowed.value, [false, true, false])
   }
 
   @MainActor
