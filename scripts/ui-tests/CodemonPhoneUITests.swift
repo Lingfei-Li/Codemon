@@ -91,10 +91,10 @@ final class CodemonPhoneUITests: XCTestCase {
       )
     }
 
-    let agentsSection = app.descendants(matching: .any)["dashboard.agentsSection"]
+    let sessionsSection = app.descendants(matching: .any)["dashboard.sessionsSection"]
     let metricsSection = app.descendants(matching: .any)["dashboard.metricsSection"]
     let activitySection = app.descendants(matching: .any)["dashboard.activitySection"]
-    XCTAssertTrue(agentsSection.exists, "Expected Agents section")
+    XCTAssertTrue(sessionsSection.exists, "Expected Sessions section")
     XCTAssertTrue(metricsSection.exists, "Expected System metrics section")
     XCTAssertTrue(activitySection.exists, "Expected Activity section")
   }
@@ -110,6 +110,17 @@ final class CodemonPhoneUITests: XCTestCase {
 
     let dashboard = app.descendants(matching: .any)["phoneDashboard"]
     XCTAssertTrue(dashboard.waitForExistence(timeout: 10), "Expected phoneDashboard to appear")
+
+    let expectedSections = [
+      "dashboard.metricsSection",
+      "dashboard.sessionsSection",
+      "dashboard.agentLimitsSection",
+      "dashboard.contextWarningsSection",
+      "dashboard.activitySection",
+    ]
+    let sections = dashboard.descendants(matching: .any)
+      .matching(NSPredicate(format: "identifier IN %@", expectedSections))
+    XCTAssertEqual(sections.allElementsBoundByIndex.map(\.identifier), expectedSections)
 
     let runningCard = app.descendants(matching: .any)["dashboard.runningCard"]
     let unreadCard = app.descendants(matching: .any)["dashboard.unreadCard"]
