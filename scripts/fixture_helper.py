@@ -47,7 +47,7 @@ def summarize_sync_state(path: Path) -> dict:
     activities = primary.get("activities", [])
     metrics = primary.get("metrics", [])
     running = sum(int(agent.get("running", 0)) for agent in agents)
-    unread = sum(len(activity.get("replies", {})) for activity in activities)
+    unread = sum(bool(activity.get("replies")) for activity in activities)
     return {
         "device_count": len(devices),
         "running": running,

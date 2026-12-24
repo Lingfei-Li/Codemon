@@ -16,7 +16,7 @@ final class PhoneLiveActivityManager {
   private func apply(report: MacReport?, enabled: Bool) async {
     let activities = ActivityKit.Activity<CodemonActivityAttributes>.activities
     guard enabled, ActivityAuthorizationInfo().areActivitiesEnabled,
-      let report, report.running > 0 || report.unread > 0
+      let report, report.running > 0 || report.unreadThreadCount > 0
     else {
       for activity in activities {
         await activity.end(nil, dismissalPolicy: .immediate)
@@ -25,7 +25,7 @@ final class PhoneLiveActivityManager {
     }
 
     let state = CodemonActivityAttributes.ContentState(
-      deviceName: report.name, running: report.running, unread: report.unread,
+      deviceName: report.name, running: report.running, unread: report.unreadThreadCount,
       updated: report.updated
     )
     let content = ActivityContent(state: state, staleDate: report.updated.addingTimeInterval(180))

@@ -93,6 +93,7 @@ struct MacReport: Codable, Equatable, Identifiable {
   }
   var running: Int { agents.reduce(0) { $0 + $1.running } }
   var unread: Int { activities.reduce(0) { $0 + $1.replies.count } }
+  var unreadThreadCount: Int { activities.lazy.filter { !$0.replies.isEmpty }.count }
   var stale: Bool { Date().timeIntervalSince(updated) > 180 }
 }
 

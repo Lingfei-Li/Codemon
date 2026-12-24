@@ -80,7 +80,7 @@ enum PhoneNotificationPlanner {
     )
 
     return PhoneNotificationPlan(
-      totalUnread: items.count,
+      totalUnread: state.devices.values.reduce(0) { $0 + $1.unreadThreadCount },
       multiDevice: state.devices.count > 1,
       immediate: immediate,
       contextWarning: contextWarning,

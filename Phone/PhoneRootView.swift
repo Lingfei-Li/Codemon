@@ -292,8 +292,8 @@ private struct DevicePickerStrip: View {
                   .font(.subheadline.weight(style.typography.rowTitleWeight.swiftUI))
                   .lineLimit(1)
 
-                if device.unread > 0 {
-                  Text("\(device.unread)")
+                if device.unreadThreadCount > 0 {
+                  Text("\(device.unreadThreadCount)")
                     .font(.caption2.weight(.bold))
                     .monospacedDigit()
                     .foregroundStyle(isSelected ? style.accents.primaryInk.color : style.accents.warningInk.color)
@@ -377,7 +377,7 @@ private struct DeviceHeaderCard: View {
                   } label: {
                     let deviceStale = context.date.timeIntervalSince(device.updated) > 180
                     let detail =
-                      "\(device.running) running · \(device.unread) unread"
+                      "\(device.running) running · \(device.unreadThreadCount) unread"
                       + (deviceStale ? " · Stale" : "")
                     Label {
                       Text(device.name)
