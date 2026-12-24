@@ -110,12 +110,24 @@ def generate_synthetic(path: Path) -> dict:
                         "unread": 0,
                     },
                 ],
+                "agentLimits": [
+                    {
+                        "id": "primary",
+                        "provider": "Codex",
+                        "window": "5-hour",
+                        "remaining": 20,
+                        "reset": apple_now(3600),
+                        "observed": apple_now(-18),
+                        "windowDuration": 18000,
+                    },
+                ],
                 "activities": [
                     {
                         "id": "Codex/synth-1",
                         "agent": "Codex",
                         "title": "Refactor SQLite connection pool for async readers",
                         "running": True,
+                        "contextWarningPercent": 87,
                         "replies": {
                             "Codex/synth-1/r1": apple_now(-145),
                             "Codex/synth-1/r2": apple_now(-32),

@@ -43,12 +43,11 @@ struct PhoneDashboard: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: CGFloat(style.typography.sectionSpacing)) {
-      summarySection
-      contextWarningsSection
-      agentLimitsSection
-      activitySection
-      agentsSection
       metricsSection
+      sessionsSection
+      agentLimitsSection
+      contextWarningsSection
+      activitySection
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .accessibilityElement(children: .contain)
@@ -100,7 +99,7 @@ struct PhoneDashboard: View {
   private var contextWarningsSection: some View {
     if !report.contextWarnings.isEmpty {
       VStack(alignment: .leading, spacing: 8) {
-        SectionHeading(title: "Context window warnings")
+        SectionHeading(title: "Large Context Window")
           .padding(.horizontal, 4)
         DashboardCard {
           VStack(alignment: .leading, spacing: 8) {
@@ -115,6 +114,7 @@ struct PhoneDashboard: View {
           .padding(CGFloat(style.typography.cardPaddingHorizontal))
         }
       }
+      .accessibilityElement(children: .contain)
       .accessibilityIdentifier("dashboard.contextWarningsSection")
     }
   }
@@ -136,6 +136,7 @@ struct PhoneDashboard: View {
           }
         }
       }
+      .accessibilityElement(children: .contain)
       .accessibilityIdentifier("dashboard.agentLimitsSection")
     }
   }
@@ -160,12 +161,12 @@ struct PhoneDashboard: View {
     .foregroundStyle(style.text.secondary.color)
   }
 
-  // MARK: - Agent Breakdown
+  // MARK: - Sessions
 
-  private var agentsSection: some View {
+  private var sessionsSection: some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(alignment: .firstTextBaseline) {
-        SectionHeading(title: "Agents")
+        SectionHeading(title: "Sessions")
         Spacer()
         if !report.agents.isEmpty {
           Text("\(activeAgentCount)/\(report.agents.count) active")
@@ -175,6 +176,8 @@ struct PhoneDashboard: View {
         }
       }
       .padding(.horizontal, 4)
+
+      summarySection
 
       DashboardCard {
         if report.agents.isEmpty {
@@ -196,7 +199,7 @@ struct PhoneDashboard: View {
       }
     }
     .accessibilityElement(children: .contain)
-    .accessibilityIdentifier("dashboard.agentsSection")
+    .accessibilityIdentifier("dashboard.sessionsSection")
   }
 
   // MARK: - System Metrics (CPU / RAM / SSD)
@@ -314,6 +317,7 @@ private struct SectionHeading: View {
       )
       .tracking(style.typography.headingTracking)
       .foregroundStyle(style.text.secondary.color)
+      .accessibilityAddTraits(.isHeader)
   }
 }
 
