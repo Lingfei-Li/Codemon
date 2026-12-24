@@ -1,0 +1,4 @@
+interface:
+  display_name: "Clean Worktree"
+  short_description: "Clean worktree build artifacts safely"
+  default_prompt: "Use $clean-worktree to clean this worktree and its unshared build artifacts."
