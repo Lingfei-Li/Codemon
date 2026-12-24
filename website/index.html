@@ -203,6 +203,10 @@
       </nav>
 
       <div class="header-controls">
+        <a class="indiedrop-badge" href="https://indiedrop.dev/drops/codemonio-2026-12-22?from=badge" target="_blank" rel="noopener noreferrer">
+          <img class="indiedrop-badge-light" src="https://indiedrop.dev/drops/codemonio-2026-12-22/badge.svg" alt="Featured on IndieDrop" width="220" height="56">
+          <img class="indiedrop-badge-dark" src="https://indiedrop.dev/drops/codemonio-2026-12-22/badge-dark.svg" alt="Featured on IndieDrop" width="220" height="56">
+        </a>
         <button
           class="theme-toggle"
           type="button"
@@ -358,21 +362,37 @@
       </div>
     </section>
 
-    <section class="section monitoring-section" id="agent-monitoring" aria-labelledby="agent-monitoring-heading">
+    <!-- Release highlights -->
+    <section class="section release-section" id="whats-new" aria-labelledby="release-heading">
       <div class="container">
         <div class="section-head">
-          <h2 class="section-title" id="agent-monitoring-heading">Agent limits and context warnings</h2>
+          <p class="section-kicker">NEW IN CODEMON 1.6 FOR MAC</p>
+          <h2 class="section-title" id="release-heading">More insight at a glance.</h2>
+          <p class="section-lead">Keep an eye on network activity, appearance, and conversations that need your attention.</p>
         </div>
-        <div class="features-grid monitoring-grid">
+        <div class="features-grid release-grid">
           <article class="pixel-card feature-card">
-            <h3>See when usage resets</h3>
-            <p>Check how much Codex and Antigravity usage remains, when each limit resets, and when you might run out at your current pace. Codex shows the latest recorded usage. Antigravity uses its signed-in CLI.</p>
+            <div class="release-number" aria-hidden="true">01</div>
+            <h3>Network rates in your menu bar</h3>
+            <p>See upload and download rates at a glance. Turn them on in Resource warnings, now with compact stacked labels and values.</p>
           </article>
           <article class="pixel-card feature-card">
-            <h3>Get a heads-up before context fills</h3>
-            <p>Codemon alerts you on your Mac when a running local Codex session reaches 80% of its context window. You can change that threshold in Settings and see which sessions triggered the warning.</p>
+            <div class="release-number" aria-hidden="true">02</div>
+            <h3>Spot threads waiting for you</h3>
+            <p>Identify unread threads that are waiting for your answer, so you can get back to the conversations that need you.</p>
+          </article>
+          <article class="pixel-card feature-card">
+            <div class="release-number" aria-hidden="true">03</div>
+            <h3>Gaming theme, your way</h3>
+            <p>Choose light, dark, or system appearance for the Gaming theme.</p>
+          </article>
+          <article class="pixel-card feature-card" id="agent-monitoring">
+            <div class="release-number" aria-hidden="true">04</div>
+            <h3>Agent limits and context warnings</h3>
+            <p>See Codex and Antigravity usage, reset times, and projected exhaustion. Get a Mac alert when a running local Codex session reaches your context threshold, which defaults to 80%.</p>
           </article>
         </div>
+        <p class="release-link"><a href="/releases/#v1.6">See the full v1.6 release notes →</a></p>
       </div>
     </section>
 
@@ -939,7 +959,7 @@
           <img src="assets/favicon.png" alt="" width="30" height="30">
           <div>
             <h2 class="setup-dialog-title" id="setup-dialog-title">Get Codemon</h2>
-            <p class="setup-dialog-sub">Codemon v1.5 for macOS 14+ · Free &amp; open source (MIT)</p>
+            <p class="setup-dialog-sub">Codemon v1.6 for macOS 14+ · Free &amp; open source (MIT)</p>
           </div>
         </div>
         <button class="dialog-close-btn" type="button" id="setup-dialog-close" aria-label="Close setup dialog">
@@ -996,7 +1016,7 @@ open .build/Codemon.app</code></pre>
             <span class="setup-pill setup-pill-violet">CLOUDKIT_BUILD</span>
           </div>
           <p class="setup-block-desc">
-            SwiftPM builds do not include iCloud sync. To mirror status to your iPhone via private Apple iCloud, sign in under <strong>Xcode → Settings → Accounts</strong>, enable automatic signing for your team, and run <code>CodemonMac</code> from Xcode.
+            SwiftPM builds do not include iCloud sync. To enable it in a source build, sign in under <strong>Xcode → Settings → Accounts</strong>, enable automatic signing for your team, and run <code>CodemonMac</code> from Xcode.
           </p>
           <div class="code-box">
             <pre><code id="cmd-xcode">xcodegen generate

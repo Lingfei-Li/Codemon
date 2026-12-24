@@ -756,8 +756,7 @@ code {
   border-bottom: 3px solid var(--ink);
 }
 
-.release-section,
-.monitoring-section {
+.release-section {
   background-color: var(--ivory-warm);
   border-bottom: 3px solid var(--ink);
 }
@@ -1813,7 +1812,7 @@ code {
   gap: 22px;
 }
 
-.features-grid.monitoring-grid {
+.features-grid.release-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
@@ -1916,6 +1915,18 @@ code {
 
 .release-entry li::marker {
   color: var(--violet);
+}
+
+.release-number {
+  color: var(--violet);
+  font-family: var(--font-pixel);
+  font-size: 32px;
+  line-height: 1;
+}
+
+.release-link {
+  margin: 30px 0 0;
+  font-weight: 700;
 }
 
 /* ==========================================================================
@@ -2180,6 +2191,27 @@ code {
   margin: 10px 0 0;
   font-size: 13.5px;
   color: var(--ink-muted);
+}
+
+.indiedrop-badge {
+  display: inline-block;
+  width: clamp(110px, 13vw, 160px);
+  flex: none;
+}
+
+.indiedrop-badge img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.indiedrop-badge .indiedrop-badge-dark,
+:root[data-theme="dark"] .indiedrop-badge .indiedrop-badge-light {
+  display: none;
+}
+
+:root[data-theme="dark"] .indiedrop-badge .indiedrop-badge-dark {
+  display: block;
 }
 
 .footer-links {
@@ -2505,7 +2537,7 @@ code {
   }
 
   .features-grid,
-  .features-grid.monitoring-grid,
+  .features-grid.release-grid,
   .steps-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2676,4 +2708,10 @@ code {
 
 .hero-brew-box pre {
   padding-right: 76px;
+}
+
+@media (max-width: 520px) {
+  .header-controls { gap: 6px; }
+  .header-controls .indiedrop-badge { width: clamp(75px, 22vw, 110px); }
+  .header-inner { gap: 8px; }
 }
