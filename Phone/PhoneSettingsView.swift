@@ -4,13 +4,10 @@ import UserNotifications
 
 struct PhoneSettingsView: View {
   @ObservedObject var controller: PhoneController
-  @AppStorage(AppearanceStorage.key) private var appearanceID = AppearanceStorage.defaultID
+  @Binding var appearanceID: String
+  @Environment(\.appearanceStyle) private var style
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
-
-  private var style: AppearanceStyle {
-    AppearanceCatalog.style(for: appearanceID)
-  }
 
   var body: some View {
     NavigationStack {
@@ -52,8 +49,6 @@ struct PhoneSettingsView: View {
         }
       }
     }
-    .environment(\.appearanceStyle, style)
-    .tint(style.accents.primary.color)
     .preferredColorScheme(style.preferredColorScheme)
     .task {
       await controller.refreshNotificationStatus()
@@ -95,11 +90,11 @@ struct PhoneSettingsView: View {
       }
     } header: {
       sectionHeader("Appearance")
+        .accessibilityIdentifier("settings.appearanceSection")
     } footer: {
-      Text("Applies instantly on this iPhone. System follows your iPhone’s Light and Dark setting.")
+      Text("\(AppearanceCatalog.defaultStyle.name) is the default. System follows your iPhone’s Light and Dark setting.")
         .foregroundStyle(style.isSystemDefault ? Color(uiColor: .secondaryLabel) : style.text.secondary.color)
     }
-    .accessibilityIdentifier("settings.appearanceSection")
   }
 
   private var notificationsSection: some View {

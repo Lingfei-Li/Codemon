@@ -3,12 +3,9 @@ import UIKit
 
 struct PhoneRootView: View {
   @ObservedObject var controller: PhoneController
-  @AppStorage(AppearanceStorage.key) private var appearanceID = AppearanceStorage.defaultID
+  @Binding var appearanceID: String
+  @Environment(\.appearanceStyle) private var style
   @State private var showingSettings = false
-
-  private var style: AppearanceStyle {
-    AppearanceCatalog.style(for: appearanceID)
-  }
 
   var body: some View {
     NavigationStack {
@@ -70,12 +67,9 @@ struct PhoneRootView: View {
         }
       }
       .sheet(isPresented: $showingSettings) {
-        PhoneSettingsView(controller: controller)
+        PhoneSettingsView(controller: controller, appearanceID: $appearanceID)
       }
     }
-    .environment(\.appearanceStyle, style)
-    .tint(style.accents.primary.color)
-    .preferredColorScheme(style.preferredColorScheme)
   }
 
   // MARK: - Dashboard Content
