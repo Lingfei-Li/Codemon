@@ -1,10 +1,58 @@
 (() => {
   "use strict";
 
-  function trackEvent(name, data) {
-    if (typeof window.va !== "function") return;
+  const MIXPANEL_SDK_URL = "https://cdn.mxpnl.com/libs/mixpanel-2-latest.min.js";
+  const MAXPANEL_PUBLIC_KEY = "oa_pub_-XQ1DfD0uLbzrBCcKFv72z9rqEBcGVGdInAWDGZwT7E";
+  const MAXPANEL_API_HOST = "https://app.maxpanel.io/mixpanel";
+
+  const pendingMaxpanelEvents = [];
+  let maxpanelReady = false;
+
+  function initMaxpanel() {
+    if (maxpanelReady) return;
+    if (!window.mixpanel || typeof window.mixpanel.init !== "function") return;
+
     try {
-      window.va("event", data ? { name, data } : { name });
+      window.mixpanel.init(MAXPANEL_PUBLIC_KEY, {
+        api_host: MAXPANEL_API_HOST,
+        track_pageview: "url-with-path",
+        persistence: "localStorage",
+      });
+
+      maxpanelReady = true;
+      while (pendingMaxpanelEvents.length > 0) {
+        const [name, data] = pendingMaxpanelEvents.shift();
+        window.mixpanel.track(name, data);
+      }
+    } catch {}
+  }
+
+  if (location.protocol === "http:" || location.protocol === "https:") {
+    if (window.mixpanel && typeof window.mixpanel.init === "function") {
+      initMaxpanel();
+    } else {
+      const script = document.createElement("script");
+      script.src = MIXPANEL_SDK_URL;
+      script.async = true;
+      script.addEventListener("load", initMaxpanel);
+      document.head.appendChild(script);
+    }
+  }
+
+  function trackEvent(name, data) {
+    if (typeof window.va === "function") {
+      try {
+        window.va("event", data ? { name, data } : { name });
+      } catch {}
+    }
+
+    if (location.protocol !== "http:" && location.protocol !== "https:") return;
+    try {
+      if (maxpanelReady && window.mixpanel && typeof window.mixpanel.track === "function") {
+        window.mixpanel.track(name, data || {});
+      } else if (pendingMaxpanelEvents.length < 50) {
+        pendingMaxpanelEvents.push([name, data || {}]);
+      }
     } catch {}
   }
 
@@ -17,7 +65,7 @@
     const href = link.getAttribute("href") || "";
     if (!href.includes(".dmg") && !href.includes("/releases/latest")) return;
 
-    const location = link.closest("dialog")
+    const locationName = link.closest("dialog")
       ? "setup_dialog"
       : link.closest(".hero")
         ? "hero"
@@ -29,7 +77,7 @@
 
     trackEvent("DMG Download", {
       page: window.location.pathname || "/",
-      location,
+      location: locationName,
     });
   });
 
