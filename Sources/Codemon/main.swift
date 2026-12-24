@@ -743,6 +743,56 @@ struct Dashboard: View {
           }
           .frame(maxWidth: .infinity, alignment: .leading)
         }
+        if !monitor.agentLimits.isEmpty {
+          VStack(alignment: .leading, spacing: 4) {
+            sectionHeader("Agent limits")
+            ScrollView {
+              VStack(alignment: .leading, spacing: 6) {
+                ForEach(monitor.agentLimits) { limit in
+                  TimelineView(.periodic(from: .now, by: 60)) { context in
+                    VStack(alignment: .leading, spacing: 2) {
+                      HStack(spacing: 4) {
+                        Text("\(limit.provider) · \(limit.window)")
+                          .font(.caption.weight(.medium))
+                          .lineLimit(1)
+                          .minimumScaleFactor(0.7)
+                        Spacer(minLength: 4)
+                        if let reset = limit.reset, !(limit.remaining == 100 && reset <= context.date) {
+                          Text(AgentLimit.resetDescription(reset, now: context.date))
+                            .font(.caption)
+                            .fixedSize()
+                        }
+                      }
+                      HStack(spacing: 4) {
+                        HStack(spacing: 3) {
+                          Text("\(limit.remaining)% remaining")
+                          if let observed = limit.observed {
+                            Text("(as of \(AgentLimit.observationDescription(observed, now: context.date)))")
+                              .foregroundStyle(.secondary)
+                          }
+                        }
+                        .font(.caption)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        Spacer(minLength: 4)
+                        if let exhaustion = limit.projectedExhaustion {
+                          Text(AgentLimit.exhaustionDescription(exhaustion, now: context.date))
+                            .font(.caption2)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .foregroundStyle(limit.reset.map { exhaustion < $0 } == true ? Color.orange : Color.secondary)
+                            .help("Estimated from average usage since the current limit window began.")
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            .frame(height: min(120, max(60, monitor.panelHeight * 0.17)))
+            .layoutPriority(1)
+          }.frame(maxWidth: .infinity, alignment: .leading)
+        }
         HStack {
           sectionHeader("Activity")
           Spacer()
@@ -885,46 +935,6 @@ struct Dashboard: View {
               }
             }
           }.frame(maxHeight: .infinity)
-        }
-
-        if !monitor.agentLimits.isEmpty {
-          VStack(alignment: .leading, spacing: 4) {
-            sectionHeader("Agent limits")
-            ScrollView {
-              VStack(alignment: .leading, spacing: 6) {
-            ForEach(monitor.agentLimits) { limit in
-              VStack(alignment: .leading, spacing: 2) {
-                Text("\(limit.provider) · \(limit.window)").font(.caption.weight(.medium))
-                HStack {
-                  Text("\(limit.remaining)% remaining")
-                  Spacer()
-                  if let reset = limit.reset, !(limit.remaining == 100 && reset <= Date()) {
-                    TimelineView(.periodic(from: .now, by: 60)) { context in
-                      Text(AgentLimit.resetDescription(reset, now: context.date))
-                    }
-                  }
-                }.font(.caption)
-                if let exhaustion = limit.projectedExhaustion {
-                  TimelineView(.periodic(from: .now, by: 60)) { context in
-                    Text(AgentLimit.exhaustionDescription(exhaustion, now: context.date))
-                      .foregroundStyle(limit.reset.map { exhaustion < $0 } == true ? Color.orange : Color.secondary)
-                  }
-                  .font(.caption2)
-                  .help("Estimated from average usage since the current limit window began.")
-                }
-              }
-            }
-              }
-            }.frame(maxHeight: 140)
-            if let observed = monitor.agentLimits.first(where: { $0.provider == "Codex" })?.observed {
-              Text("Codex last recorded \(observed.formatted(date: .abbreviated, time: .shortened)); updates when Codex records usage.")
-                .font(.caption2).foregroundStyle(.secondary)
-            }
-            if let observed = monitor.agentLimits.first(where: { $0.provider.hasPrefix("Antigravity") })?.observed {
-              Text("Antigravity last checked \(observed.formatted(date: .omitted, time: .shortened)).")
-                .font(.caption2).foregroundStyle(.secondary)
-            }
-          }.frame(maxWidth: .infinity, alignment: .leading)
         }
 
       }
