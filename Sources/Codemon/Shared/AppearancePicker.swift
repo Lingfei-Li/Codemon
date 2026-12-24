@@ -1,5 +1,28 @@
 import SwiftUI
 
+struct AppearanceDarkModePicker: View {
+  @Binding var selection: AppearanceColorScheme
+  @Environment(\.appearanceStyle) private var style
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text("Dark Mode")
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(style.text.primary.color)
+        .accessibilityHidden(true)
+
+      Picker("Dark Mode", selection: $selection) {
+        Text("System").tag(AppearanceColorScheme.system)
+        Text("Off").tag(AppearanceColorScheme.light)
+        Text("On").tag(AppearanceColorScheme.dark)
+      }
+      .pickerStyle(.segmented)
+      .labelsHidden()
+      .accessibilityIdentifier("appearance.darkMode")
+    }
+  }
+}
+
 struct AppearanceCanvasBackground: View {
   let style: AppearanceStyle
 

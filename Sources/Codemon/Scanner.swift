@@ -43,6 +43,31 @@ private final class DB {
   }
 }
 
+enum CodexQuestion {
+  // Look for a direct question at the end of a reply. Ignore code, quotations,
+  // and questions the reply immediately goes on to answer.
+  static func endsWithQuestion(_ reply: String?) -> Bool {
+    guard let reply else { return false }
+    var inCodeBlock = false
+    var lastLine: String?
+    for line in reply.split(separator: "\n") {
+      let clean = line.trimmingCharacters(in: .whitespaces)
+      if clean.hasPrefix("```") || clean.hasPrefix("~~~") {
+        inCodeBlock.toggle()
+        continue
+      }
+      guard !inCodeBlock, !clean.isEmpty, !clean.hasPrefix(">") else { continue }
+      lastLine = clean
+    }
+    guard let lastLine else { return false }
+    let text = lastLine.trimmingCharacters(in: CharacterSet(charactersIn: "#*-_ "))
+    return text.range(
+      of: #"(?:^|[.!?:]\s+)[*_]*(?:what|which|where|when|who|why|how|can|could|should|would|do|does|did|will|may|is|are|have|has)\b[^?]*[?？]$"#,
+      options: [.regularExpression, .caseInsensitive]
+    ) != nil
+  }
+}
+
 final class Scanner {
   let home: URL
   init(home: URL = FileManager.default.homeDirectoryForCurrentUser) { self.home = home }
@@ -193,11 +218,23 @@ final class Scanner {
         ORDER BY (t.turn_id=?2) DESC,i.rollout_ordinal DESC LIMIT 1
         """, [key, markers.isEmpty ? "" : r[4]]
       ).first?.first
+      let questionMarker: String?
+      if !running, markers.contains(r[4]), CodexQuestion.endsWithQuestion(preview),
+        let latest = try? history.rows(
+          "SELECT turn_id FROM thread_turns WHERE thread_id=?1 ORDER BY rollout_ordinal DESC LIMIT 1",
+          [key]
+        ).first?.first,
+        latest == r[4]
+      {
+        questionMarker = latest
+      } else {
+        questionMarker = nil
+      }
       return Session(
         provider: .codex, key: r[0], title: r[2], running: running, markers: markers,
         preview: Session.excerpt(preview), navigationKey: r[0],
         contextFraction: running ? Self.contextFraction(at: rollout) : nil,
-        estimatedSpendUSD: estimatedSpend)
+        estimatedSpendUSD: estimatedSpend, questionMarker: questionMarker)
     }
   }
   // Token-count events report the last request, rather than cumulative billed tokens.

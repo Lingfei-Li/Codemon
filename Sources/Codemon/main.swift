@@ -423,12 +423,13 @@ final class DashboardNavigation: ObservableObject {
 struct Dashboard: View {
   @ObservedObject var monitor: Monitor
   @ObservedObject var navigation: DashboardNavigation
-  var onAppearanceChange: ((AppearanceStyle) -> Void)? = nil
+  var onAppearanceChange: ((AppearanceColorScheme) -> Void)? = nil
   @AppStorage("newAlerts") var newAlerts = true
   @AppStorage("reminders") var reminders = true
   @AppStorage("contextWarningPercent") var contextWarningPercent = ContextAlarm.standard
   @AppStorage(SyncPublisher.enabledKey) var icloudSync = false
   @AppStorage(AppearanceStorage.key) var appearanceID = AppearanceStorage.defaultID
+  @AppStorage(AppearanceStorage.darkModeKey) private var darkMode = AppearanceColorScheme.system
   @AppStorage(SessionSpendAlert.budgetKey) private var spendBudget = SessionSpendAlert.defaultBudget
   @State private var expanded: String?
   @State private var spendSessionToTrack: String?
@@ -438,6 +439,10 @@ struct Dashboard: View {
 
   private var style: AppearanceStyle {
     AppearanceCatalog.style(for: appearanceID)
+  }
+
+  private var effectiveColorScheme: AppearanceColorScheme {
+    style.effectiveColorScheme(darkMode: darkMode)
   }
 
   private func syncDotColor(_ status: SyncStatus) -> Color {
@@ -622,6 +627,9 @@ struct Dashboard: View {
                 Text(style.name)
                   .font(.caption.weight(.medium))
                   .foregroundStyle(style.isSystemDefault ? .secondary : style.accents.primaryInk.color)
+              }
+              if style.colorScheme == .system {
+                AppearanceDarkModePicker(selection: $darkMode)
               }
               VStack(spacing: 5) {
                 ForEach(AppearanceCatalog.all) { option in
@@ -891,6 +899,9 @@ struct Dashboard: View {
                 let title = row?.title.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 let agent = String(id.prefix(while: { $0 != "/" }))
                 let items = groups[id] ?? []
+                let needsReply = live?.questionMarker.map { marker in
+                  items.contains { $0.marker == marker }
+                } ?? false
                 let open = expanded == id
                 if id != ids.first { styledDivider }
                 HStack(alignment: .top, spacing: 9) {
@@ -965,9 +976,16 @@ struct Dashboard: View {
                         }
                       }
                       if let first = items.first {
-                        Text("· Unread ·")
-                          .foregroundStyle(
-                            style.isSystemDefault ? .secondary : style.accents.warningInk.color)
+                        if needsReply {
+                          Label("Needs reply", systemImage: "questionmark.bubble.fill")
+                            .fontWeight(.semibold)
+                            .foregroundStyle(style.accents.infoInk.color)
+                          Text("·")
+                        } else {
+                          Text("· Unread ·")
+                            .foregroundStyle(
+                              style.isSystemDefault ? .secondary : style.accents.warningInk.color)
+                        }
                         Text(first.since, style: .relative)
                       }
                     }
@@ -1069,7 +1087,7 @@ struct Dashboard: View {
     }
     .environment(\.appearanceStyle, style)
     .tint(style.isSystemDefault ? .teal : style.accents.primary.color)
-    .preferredColorScheme(style.preferredColorScheme)
+    .preferredColorScheme(effectiveColorScheme.preferredColorScheme)
     .alert(
       "Track this API-key session?",
       isPresented: Binding(
@@ -1083,11 +1101,8 @@ struct Dashboard: View {
     } message: { _ in
       Text("Use this for sessions billed at standard OpenAI API rates. Codemon reads local usage and never asks for an API key.")
     }
-    .onAppear {
-      onAppearanceChange?(style)
-    }
-    .onChange(of: appearanceID) { _, newValue in
-      onAppearanceChange?(AppearanceCatalog.style(for: newValue))
+    .onChange(of: effectiveColorScheme, initial: true) { _, scheme in
+      onAppearanceChange?(scheme)
     }
   }
 }
@@ -1098,8 +1113,8 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
   let popover = NSPopover()
   let monitor = Monitor()
   let navigation = DashboardNavigation()
-  private func applyPopoverAppearance(_ style: AppearanceStyle) {
-    switch style.colorScheme {
+  private func applyPopoverAppearance(_ scheme: AppearanceColorScheme) {
+    switch scheme {
     case .system:
       popover.appearance = nil
     case .light:
@@ -1108,6 +1123,15 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
       popover.appearance = NSAppearance(named: .darkAqua)
     }
   }
+
+  private func applySavedPopoverAppearance() {
+    let defaults = UserDefaults.standard
+    let style = AppearanceCatalog.style(for: defaults.string(forKey: AppearanceStorage.key))
+    let darkMode = defaults.string(forKey: AppearanceStorage.darkModeKey)
+      .flatMap(AppearanceColorScheme.init(rawValue:)) ?? .system
+    applyPopoverAppearance(style.effectiveColorScheme(darkMode: darkMode))
+  }
+
   func applicationDidFinishLaunching(_ notification: Notification) {
     #if canImport(Sparkle)
     _ = AppUpdater.shared
@@ -1138,11 +1162,10 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
       systemSymbolName: "waveform.path.ecg", accessibilityDescription: "Codemon")
     item.button?.imagePosition = .imageLeading
     popover.behavior = .transient
-    applyPopoverAppearance(
-      AppearanceCatalog.style(for: UserDefaults.standard.string(forKey: AppearanceStorage.key)))
+    applySavedPopoverAppearance()
     let host = NSHostingController(
-      rootView: Dashboard(monitor: monitor, navigation: navigation) { [weak self] style in
-        self?.applyPopoverAppearance(style)
+      rootView: Dashboard(monitor: monitor, navigation: navigation) { [weak self] scheme in
+        self?.applyPopoverAppearance(scheme)
       })
     host.sizingOptions = []
     popover.contentViewController = host
@@ -1210,8 +1233,7 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
     navigation.preferences = false
     monitor.permission()
     monitor.refresh()
-    applyPopoverAppearance(
-      AppearanceCatalog.style(for: UserDefaults.standard.string(forKey: AppearanceStorage.key)))
+    applySavedPopoverAppearance()
     NSApp.activate(ignoringOtherApps: true)
     // Keep the top anchored as the activity list grows or replies expand.
     let screen = button.window?.screen ?? NSScreen.main

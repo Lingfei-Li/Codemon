@@ -28,11 +28,21 @@ final class AppearanceTests: XCTestCase {
   func testGamingFollowsSystemAppearanceWithBrandedPalettes() {
     let style = AppearanceCatalog.style(for: "gaming")
 
-    XCTAssertNil(style.preferredColorScheme)
+    XCTAssertNil(style.effectiveColorScheme(darkMode: .system).preferredColorScheme)
     XCTAssertEqual(style.surfaces.canvas.light.hexString, "#F6EEDB")
     XCTAssertEqual(style.surfaces.canvas.dark.hexString, "#121024")
     XCTAssertEqual(style.text.primary.dark.hexString, "#F4EFE6")
     XCTAssertEqual(style.accents.primaryFill.dark.hexString, "#8F73FF")
+  }
+
+  func testDarkModePreferenceAppliesToAdaptiveThemes() {
+    for style in [AppearanceCatalog.gaming, AppearanceCatalog.codemon] {
+      XCTAssertEqual(style.effectiveColorScheme(darkMode: .system), .system)
+      XCTAssertEqual(style.effectiveColorScheme(darkMode: .light).preferredColorScheme, .light)
+      XCTAssertEqual(style.effectiveColorScheme(darkMode: .dark).preferredColorScheme, .dark)
+    }
+    XCTAssertEqual(AppearanceCatalog.paper.effectiveColorScheme(darkMode: .dark), .light)
+    XCTAssertEqual(AppearanceCatalog.ember.effectiveColorScheme(darkMode: .light), .dark)
   }
 
   func testGamingTextContrastInBothAppearances() {

@@ -138,6 +138,7 @@ enum ReportMapper {
       for item in groups[sessionID] ?? [] {
         replies[item.id] = item.since
       }
+      let questionReplyID = row?.questionMarker.map { "\(sessionID)/\($0)" }
       return Activity(
         id: sessionID,
         agent: agent,
@@ -146,7 +147,8 @@ enum ReportMapper {
         replies: replies,
         contextWarningPercent: warningIDs.contains(sessionID)
           ? row?.contextFraction.map { Int(($0 * 100).rounded()) }
-          : nil
+          : nil,
+        questionReplyID: questionReplyID.flatMap { replies[$0] == nil ? nil : $0 }
       )
     }
 
