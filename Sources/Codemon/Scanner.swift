@@ -61,6 +61,12 @@ struct AgentLimit: Identifiable {
     return observed.addingTimeInterval(elapsed * Double(remaining) / Double(100 - remaining))
   }
 
+  static func observationDescription(_ observed: Date, now: Date = Date()) -> String {
+    let formatter = RelativeDateTimeFormatter()
+    formatter.unitsStyle = .abbreviated
+    return formatter.localizedString(for: observed, relativeTo: now)
+  }
+
   static func exhaustionDescription(_ exhaustion: Date, now: Date = Date()) -> String {
     let seconds = exhaustion.timeIntervalSince(now)
     guard seconds > 0 else { return "Predicted exhaustion: now" }
