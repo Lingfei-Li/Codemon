@@ -262,6 +262,7 @@
 
   function openSetupDialog(trigger) {
     if (!setupDialog) return;
+    const wasOpen = setupDialog.open;
     lastDialogTrigger = trigger || document.activeElement;
     if (typeof setupDialog.showModal === "function") {
       if (!setupDialog.open) setupDialog.showModal();
@@ -269,6 +270,11 @@
       setupDialog.setAttribute("open", "");
     }
     if (setupDialogClose) setupDialogClose.focus();
+    if (!wasOpen && setupDialog.open) {
+      window.codemonTrack?.("Setup Dialog Open", {
+        page: window.location.pathname || "/",
+      });
+    }
   }
 
   function closeSetupDialog() {
@@ -880,6 +886,10 @@
     themeToggle.addEventListener("click", () => {
       const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
       applySiteTheme(next);
+      window.codemonTrack?.("Theme Toggle", {
+        page: window.location.pathname || "/",
+        theme: next,
+      });
       try {
         localStorage.setItem("codemon-theme", next);
       } catch (e) {}
