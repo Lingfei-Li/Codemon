@@ -2,8 +2,7 @@ cask "codemon" do
   version "1.4.1"
   sha256 "847c0237217598aac9d5bff1fc87dbd8844a3e3c60b50ff9e3bbce66cc315a2d"
 
-  url "https://github.com/Lingfei-Li/Codemon/releases/download/v#{version}/Codemon-v#{version}.dmg",
-      verified: "github.com/Lingfei-Li/Codemon/"
+  url "https://github.com/Lingfei-Li/Codemon/releases/download/v#{version}/Codemon-v#{version}.dmg"
   name "Codemon"
   desc "Menu-bar monitor for Codex, Claude Code, and Antigravity"
   homepage "https://codemon.io/"
