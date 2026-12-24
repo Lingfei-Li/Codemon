@@ -17,6 +17,8 @@
         api_host: MAXPANEL_API_HOST,
         track_pageview: "url-with-path",
         persistence: "localStorage",
+        api_transport: "XHR",
+        batch_requests: false,
       });
 
       maxpanelReady = true;
@@ -28,9 +30,12 @@
   }
 
   if (location.protocol === "http:" || location.protocol === "https:") {
-    if (window.mixpanel && typeof window.mixpanel.init === "function") {
+    if (window.mixpanel && window.mixpanel.__loaded) {
       initMaxpanel();
     } else {
+      window.mixpanel = window.mixpanel || [];
+      window.mixpanel.__SV = window.mixpanel.__SV || 1.2;
+      window.mixpanel._i = window.mixpanel._i || [];
       const script = document.createElement("script");
       script.src = MIXPANEL_SDK_URL;
       script.async = true;
