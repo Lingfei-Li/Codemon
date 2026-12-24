@@ -33,6 +33,7 @@ enum SettingsMCP {
      "availableAppearances": appearances,
      "icloudSync": defaults.bool(forKey: SyncPublisher.enabledKey),
      "icloudSyncAvailable": SyncStore.isLiveCloudKitAvailable,
+     "networkMonitoring": defaults.bool(forKey: "networkMonitoring"),
      "cpuWarningPercent": WarningThresholds.load(from: defaults).cpu,
      "ramWarningPercent": WarningThresholds.load(from: defaults).ram,
      "ssdWarningPercent": WarningThresholds.load(from: defaults).ssd,
@@ -47,7 +48,7 @@ enum SettingsMCP {
     var thresholdsChanged = false
     for (key, value) in args {
       switch key {
-      case "newAlerts", "reminders", "icloudSync":
+      case "newAlerts", "reminders", "icloudSync", "networkMonitoring":
         guard CFGetTypeID(value as CFTypeRef) == CFBooleanGetTypeID(), let enabled = value as? Bool else {
           return "\(key) must be a boolean; no changes were made."
         }
@@ -108,6 +109,7 @@ enum SettingsMCP {
       "reminders": ["type": "boolean", "description": "Remind after five minutes unread"],
       "appearance": ["type": "string", "enum": appearances],
       "icloudSync": ["type": "boolean", "description": "Enable iCloud sync when available"],
+      "networkMonitoring": ["type": "boolean", "description": "Show network transfer rates in the menu bar"],
       "cpuWarningPercent": ["type": "integer", "minimum": 1, "maximum": 100],
       "ramWarningPercent": ["type": "integer", "minimum": 1, "maximum": 100],
       "ssdWarningPercent": ["type": "integer", "minimum": 1, "maximum": 100],
@@ -175,6 +177,12 @@ final class Monitor: ObservableObject {
   @Published var thresholds = WarningThresholds.load(from: .standard) {
     didSet {
       thresholds.save(to: defaults)
+      changed?()
+    }
+  }
+  @Published var networkMonitoring = UserDefaults.standard.bool(forKey: "networkMonitoring") {
+    didSet {
+      defaults.set(networkMonitoring, forKey: "networkMonitoring")
       changed?()
     }
   }
@@ -523,6 +531,8 @@ struct Dashboard: View {
       thresholdRow("CPU", $monitor.thresholds.cpu)
       thresholdRow("RAM", $monitor.thresholds.ram)
       thresholdRow("SSD", $monitor.thresholds.ssd)
+      Toggle("Network activity in menu bar", isOn: $monitor.networkMonitoring)
+        .accessibilityIdentifier("mac.networkMonitoring")
       Text("Usage appears in the menu bar when it exceeds the limit. Set a limit to 100% to turn off that warning.")
         .font(.caption)
         .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
@@ -1150,6 +1160,9 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
           cpu: values["cpu"] ?? current.cpu, ram: values["ram"] ?? current.ram,
           ssd: values["ssd"] ?? current.ssd)
       }
+      if let enabled = changes["networkMonitoring"] as? Bool {
+        self?.monitor.networkMonitoring = enabled
+      }
       if let enabled = changes[SyncPublisher.enabledKey] as? Bool {
         UserDefaults.standard.set(enabled, forKey: SyncPublisher.enabledKey)
         self?.monitor.setSyncEnabled(enabled)
@@ -1199,13 +1212,41 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
       title.append(NSAttributedString(string: " \(contextCount)", attributes: [.foregroundColor: NSColor.systemOrange]))
       }
       let suffix = monitor.usage?.attributedWarnings ?? NSAttributedString(string: "")
-      title.append(suffix)
+      func stacked(_ top: String, _ bottom: String, color: NSColor) -> NSAttributedString {
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .medium)
+        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
+        let width = ceil(max((top as NSString).size(withAttributes: attributes).width,
+                             (bottom as NSString).size(withAttributes: attributes).width)) + 3
+        let size = NSSize(width: width, height: 22)
+        let image = NSImage(size: size, flipped: false) { _ in
+          (top as NSString).draw(at: NSPoint(x: 0, y: 11), withAttributes: attributes)
+          (bottom as NSString).draw(at: NSPoint(x: 0, y: 1), withAttributes: attributes)
+          return true
+        }
+        let attachment = NSTextAttachment()
+        attachment.image = image
+        attachment.bounds = NSRect(x: 0, y: (menuFont.ascender + menuFont.descender - size.height) / 2,
+                                   width: size.width, height: size.height)
+        return NSAttributedString(attachment: attachment)
+      }
+      if monitor.networkMonitoring {
+        let rates = monitor.usage?.network
+        title.append(NSAttributedString(string: "  "))
+        title.append(stacked("↑ " + (rates.map { NetworkRates.format($0.upload) } ?? "—"),
+                             "↓ " + (rates.map { NetworkRates.format($0.download) } ?? "—"), color: .labelColor))
+      }
+      for reading in monitor.usage?.readings ?? [] {
+        guard let color = reading.warningColor else { continue }
+        title.append(NSAttributedString(string: "  "))
+        title.append(stacked(reading.label, reading.percent, color: color))
+      }
       title.addAttribute(
         .font, value: menuFont,
         range: NSRange(location: 0, length: title.length))
       item.button?.attributedTitle = title
       item.button?.toolTip = "Codemon · \(running) running · \(unread) unread"
         + " · \(contextCount) sessions at or above context limit" + suffix.string
+        + (monitor.networkMonitoring ? " · Network ↑ \(monitor.usage?.network.map { NetworkRates.format($0.upload) } ?? "—") ↓ \(monitor.usage?.network.map { NetworkRates.format($0.download) } ?? "—")" : "")
     }
     let center = UNUserNotificationCenter.current()
     center.delegate = self

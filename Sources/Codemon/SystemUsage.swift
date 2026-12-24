@@ -62,6 +62,7 @@ struct SystemUsage {
   var cpu: UsageReading
   var memory: UsageReading
   var disk: UsageReading
+  var network: NetworkRates? = nil
 
   func applying(_ thresholds: WarningThresholds) -> Self {
     var result = self
@@ -110,10 +111,29 @@ extension UsageReading {
   }
 }
 
+struct NetworkRates {
+  let download: Double
+  let upload: Double
+
+  static func format(_ bytes: Double) -> String {
+    let units = ["B/s", "KB/s", "MB/s", "GB/s"]
+    var value = max(0, bytes)
+    var unit = 0
+    while value >= 1000 && unit < units.count - 1 {
+      value /= 1000
+      unit += 1
+    }
+    return String(format: value < 10 && unit > 0 ? "%.1f %@" : "%.0f %@", value, units[unit])
+  }
+}
+
 final class SystemSampler {
   private var previous = ticks()
   private var previousTime = ProcessInfo.processInfo.systemUptime
   private var lastCPU: Double?
+  private var previousNetwork: [String: (UInt64, UInt64)]?
+  private var previousNetworkTime: TimeInterval?
+  private var lastNetwork: NetworkRates?
 
   func sample() -> SystemUsage {
     // Opening the panel right after a timer tick should not erase the last sample.
@@ -123,10 +143,48 @@ final class SystemSampler {
       lastCPU = previous.flatMap { old in current?.utilization(since: old) }
       if let current { previous = current }
       previousTime = now
+      if let counters = Self.networkCounters() {
+        if let previousNetwork, let previousNetworkTime {
+          let elapsed = now - previousNetworkTime
+          var received: UInt64 = 0
+          var sent: UInt64 = 0
+          for (name, current) in counters {
+            guard let old = previousNetwork[name], current.0 >= old.0, current.1 >= old.1 else { continue }
+            received += current.0 - old.0
+            sent += current.1 - old.1
+          }
+          if elapsed > 0 { lastNetwork = NetworkRates(download: Double(received) / elapsed, upload: Double(sent) / elapsed) }
+        }
+        previousNetwork = counters
+        previousNetworkTime = now
+      } else {
+        previousNetwork = nil
+        previousNetworkTime = nil
+        lastNetwork = nil
+      }
     }
     return SystemUsage(
       cpu: UsageReading("CPU", fraction: lastCPU, detail: "All cores"),
-      memory: Self.memory(), disk: Self.disk())
+      memory: Self.memory(), disk: Self.disk(), network: lastNetwork)
+  }
+
+  private static func networkCounters() -> [String: (UInt64, UInt64)]? {
+    var head: UnsafeMutablePointer<ifaddrs>?
+    guard getifaddrs(&head) == 0 else { return nil }
+    defer { freeifaddrs(head) }
+    var result: [String: (UInt64, UInt64)] = [:]
+    var cursor = head
+    while let entry = cursor {
+      let item = entry.pointee
+      if let address = item.ifa_addr, address.pointee.sa_family == UInt8(AF_LINK),
+        item.ifa_flags & UInt32(IFF_UP) != 0, item.ifa_flags & UInt32(IFF_LOOPBACK) == 0,
+        let data = item.ifa_data {
+        let stats = data.assumingMemoryBound(to: if_data.self).pointee
+        result[String(cString: item.ifa_name)] = (UInt64(stats.ifi_ibytes), UInt64(stats.ifi_obytes))
+      }
+      cursor = item.ifa_next
+    }
+    return result
   }
 
   private static func ticks() -> CPUTicks? {

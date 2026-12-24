@@ -69,6 +69,20 @@ final class SystemUsageTests: XCTestCase {
     XCTAssertTrue(defaults.bool(forKey: "icloudSync"))
   }
 
+  func testNetworkSettingAndRateFormatting() throws {
+    let name = "CodemonNetworkTests.\(UUID().uuidString)"
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    XCTAssertEqual(SettingsMCP.settings(defaults)["networkMonitoring"] as? Bool, false)
+    XCTAssertNil(SettingsMCP.update(["networkMonitoring": true], defaults: defaults, syncAvailable: false, notify: false))
+    XCTAssertEqual(SettingsMCP.settings(defaults)["networkMonitoring"] as? Bool, true)
+    XCTAssertNotNil(SettingsMCP.update(["networkMonitoring": 1], defaults: defaults, syncAvailable: false, notify: false))
+    XCTAssertTrue(defaults.bool(forKey: "networkMonitoring"))
+    XCTAssertEqual(NetworkRates.format(0), "0 B/s")
+    XCTAssertEqual(NetworkRates.format(1_500), "1.5 KB/s")
+    XCTAssertEqual(NetworkRates.format(12_000_000), "12 MB/s")
+  }
+
   func testIndependentWarnings() {
     XCTAssertEqual(warnings(0.92, 0.91, 0.93), "CPU 92%  RAM 91%  SSD 93%")
     XCTAssertEqual(warnings(0.9, 0.91, 0.93), "RAM 91%  SSD 93%")
