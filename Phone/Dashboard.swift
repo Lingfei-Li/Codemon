@@ -46,6 +46,8 @@ struct PhoneDashboard: View {
 
   private var summarySection: some View {
     let totalUnread = report.unreadThreadCount
+    let questions = report.activities.lazy.filter(\.hasUnreadQuestion).count
+    let hasQuestions = questions > 0
     return HStack(spacing: style.elevation == .crisp ? 10 : 12) {
       SummaryMetricTile(
         title: "Running",
@@ -62,11 +64,12 @@ struct PhoneDashboard: View {
       SummaryMetricTile(
         title: "Unread",
         count: totalUnread,
-        subtitle: unreadSubtitle,
-        systemImage: totalUnread > 0 ? "bell.badge.fill" : "checkmark.circle.fill",
-        accent: style.accents.warning.color,
-        ink: style.accents.warningInk.color,
-        tint: style.accents.warningTint.color,
+        subtitle: hasQuestions ? "\(questions) \(questions == 1 ? "needs" : "need") a reply" : unreadSubtitle,
+        systemImage: hasQuestions
+          ? "questionmark.bubble.fill" : (totalUnread > 0 ? "bell.badge.fill" : "checkmark.circle.fill"),
+        accent: hasQuestions ? style.accents.info.color : style.accents.warning.color,
+        ink: hasQuestions ? style.accents.infoInk.color : style.accents.warningInk.color,
+        tint: hasQuestions ? style.accents.infoTint.color : style.accents.warningTint.color,
         isActive: totalUnread > 0,
         accessibilityID: "dashboard.unreadCard"
       )
@@ -766,6 +769,7 @@ private struct ActivityRow: View {
   }
 
   private var accentBarColor: Color {
+    if activity.hasUnreadQuestion { return style.accents.info.color }
     if hasUnread { return style.accents.warning.color }
     if activity.running { return style.accents.primary.color }
     return style.borders.divider.color
@@ -803,7 +807,11 @@ private struct ActivityRow: View {
                 .accessibilityHidden(true)
             }
 
-            if hasUnread {
+            if activity.hasUnreadQuestion {
+              Label("Needs reply", systemImage: "questionmark.bubble.fill")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(style.accents.infoInk.color)
+            } else if hasUnread {
               Text("Unread")
                 .font(.caption.weight(.semibold))
                 .monospacedDigit()

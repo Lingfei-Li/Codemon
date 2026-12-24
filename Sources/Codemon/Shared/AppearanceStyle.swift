@@ -8,6 +8,7 @@ import SwiftUI
 
 enum AppearanceStorage {
   static let key = "appearanceStyleID"
+  static let darkModeKey = "appearanceDarkMode"
   static let defaultID = "gaming"
 }
 
@@ -325,8 +326,8 @@ struct AppearanceStyle: Identifiable, Hashable, Sendable {
     id == "codemon" && colorScheme == .system
   }
 
-  var preferredColorScheme: ColorScheme? {
-    colorScheme.preferredColorScheme
+  func effectiveColorScheme(darkMode: AppearanceColorScheme) -> AppearanceColorScheme {
+    colorScheme == .system ? darkMode : colorScheme
   }
 
   func badgeCornerRadius(height: CGFloat = 24) -> CGFloat {

@@ -5,6 +5,7 @@ import UserNotifications
 struct PhoneSettingsView: View {
   @ObservedObject var controller: PhoneController
   @Binding var appearanceID: String
+  @Binding var darkMode: AppearanceColorScheme
   @Environment(\.appearanceStyle) private var style
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
@@ -49,7 +50,7 @@ struct PhoneSettingsView: View {
         }
       }
     }
-    .preferredColorScheme(style.preferredColorScheme)
+    .preferredColorScheme(style.effectiveColorScheme(darkMode: darkMode).preferredColorScheme)
     .task {
       await controller.refreshNotificationStatus()
     }
@@ -78,6 +79,9 @@ struct PhoneSettingsView: View {
 
   private var appearanceSection: some View {
     Section {
+      if style.colorScheme == .system {
+        AppearanceDarkModePicker(selection: $darkMode)
+      }
       ForEach(AppearanceCatalog.all) { option in
         AppearanceStyleOptionRow(
           candidate: option,
@@ -91,9 +95,6 @@ struct PhoneSettingsView: View {
     } header: {
       sectionHeader("Appearance")
         .accessibilityIdentifier("settings.appearanceSection")
-    } footer: {
-      Text("Gaming is the default. Gaming and System follow your iPhone’s Light and Dark setting.")
-        .foregroundStyle(style.isSystemDefault ? Color(uiColor: .secondaryLabel) : style.text.secondary.color)
     }
   }
 

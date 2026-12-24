@@ -4,6 +4,7 @@ import UIKit
 struct PhoneRootView: View {
   @ObservedObject var controller: PhoneController
   @Binding var appearanceID: String
+  @Binding var darkMode: AppearanceColorScheme
   @Environment(\.appearanceStyle) private var style
   @State private var showingSettings = false
 
@@ -67,7 +68,7 @@ struct PhoneRootView: View {
         }
       }
       .sheet(isPresented: $showingSettings) {
-        PhoneSettingsView(controller: controller, appearanceID: $appearanceID)
+        PhoneSettingsView(controller: controller, appearanceID: $appearanceID, darkMode: $darkMode)
       }
     }
   }

@@ -40,7 +40,10 @@ enum Mini {
             OR (t.status='inProgress' AND json_extract(i.item_json,'$.phase') IN ('commentary','final_answer')))
         ORDER BY (t.turn_id=last_id) DESC,i.rollout_ordinal DESC LIMIT 1
       ),
-      'first',first_id,'markers',(
+      'first',first_id,'last',last_id,'latest',(
+        SELECT turn_id FROM history.thread_turns
+        WHERE thread_id=history_id ORDER BY rollout_ordinal DESC LIMIT 1
+      ),'markers',(
         SELECT json_group_array(turn_id) FROM history.thread_turns
         WHERE thread_id=history_id AND status='completed' AND rollout_ordinal BETWEEN
         (SELECT rollout_ordinal FROM history.thread_turns WHERE thread_id=history_id AND turn_id=first_id)
@@ -55,6 +58,8 @@ enum Mini {
     let running: Int
     let first: String?
     let preview: String?
+    let last: String?
+    let latest: String?
     let markers: [String]
   }
 
@@ -62,9 +67,14 @@ enum Mini {
     let rows = try JSONDecoder().decode([Row].self, from: data)
     return rows.map { row in
       let fallback = row.first.flatMap { $0.isEmpty ? nil : [$0] } ?? []
+      let markers = row.markers.isEmpty ? fallback : row.markers
+      let questionMarker = row.last.flatMap { last in
+        row.running == 0 && row.latest == last && markers.contains(last)
+          && CodexQuestion.endsWithQuestion(row.preview) ? last : nil
+      }
       return Session(
         provider: .mini, key: row.key, title: row.title, running: row.running != 0,
-        markers: row.markers.isEmpty ? fallback : row.markers, preview: Session.excerpt(row.preview)
+        markers: markers, preview: Session.excerpt(row.preview), questionMarker: questionMarker
       )
     }
   }

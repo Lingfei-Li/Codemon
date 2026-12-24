@@ -8,6 +8,7 @@ struct CodemonPhoneApp: App {
   @UIApplicationDelegateAdaptor(PhoneAppDelegate.self) private var appDelegate
   @StateObject private var controller = PhoneController.shared
   @AppStorage(AppearanceStorage.key) private var appearanceID = AppearanceStorage.defaultID
+  @AppStorage(AppearanceStorage.darkModeKey) private var darkMode = AppearanceColorScheme.system
   @Environment(\.scenePhase) private var scenePhase
 
   private var style: AppearanceStyle {
@@ -16,10 +17,10 @@ struct CodemonPhoneApp: App {
 
   var body: some Scene {
     WindowGroup {
-      PhoneRootView(controller: controller, appearanceID: $appearanceID)
+      PhoneRootView(controller: controller, appearanceID: $appearanceID, darkMode: $darkMode)
         .environment(\.appearanceStyle, style)
         .tint(style.accents.primary.color)
-        .preferredColorScheme(style.preferredColorScheme)
+        .preferredColorScheme(style.effectiveColorScheme(darkMode: darkMode).preferredColorScheme)
         .task(id: scenePhase) {
           guard scenePhase == .active else { return }
           await controller.refresh(reason: .foreground)

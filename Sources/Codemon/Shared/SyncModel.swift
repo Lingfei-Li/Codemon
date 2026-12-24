@@ -20,6 +20,11 @@ struct Activity: Codable, Equatable, Identifiable {
   let running: Bool
   var replies: [String: Date]
   var contextWarningPercent: Int? = nil
+  var questionReplyID: String? = nil
+
+  var hasUnreadQuestion: Bool {
+    questionReplyID.map { replies[$0] != nil } ?? false
+  }
 }
 struct AgentLimit: Codable, Equatable, Identifiable {
   let id: String
