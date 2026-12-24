@@ -1,6 +1,6 @@
 # Homebrew Cask for Codemon
 
-[`codemon.rb`](codemon.rb) is a ready-to-publish Homebrew Cask pointing to the latest packaged macOS release (`v1.4`).
+[`codemon.rb`](codemon.rb) is a ready-to-publish Homebrew Cask pointing to the latest packaged macOS release (`v1.4.1`).
 
 ## Option A: Publish as a personal tap (fastest)
 
