@@ -792,45 +792,51 @@ enum AppearanceCatalog {
     )
   )
 
-  // Inspired by the ivory, ink, and violet palette of codemon.io.
+  // The Gaming palettes use the light and dark colors of codemon.io.
   static let gaming = AppearanceStyle(
     id: "gaming",
     name: "Gaming",
-    subtitle: "8-bit · Arcade",
-    colorScheme: .light,
+    subtitle: "8-bit · Light & Dark",
+    colorScheme: .system,
     elevation: .crisp,
     surfaces: AppearanceSurfaces(
-      canvas: .fixed(0xF6EEDB),
-      card: .fixed(0xFFF9ED),
-      elevatedCard: .fixed(0xFFFFFF),
-      barTrack: .fixed(0xDED6FF),
+      canvas: .adaptive(lightHex: 0xF6EEDB, darkHex: 0x121024),
+      card: .adaptive(lightHex: 0xFFF9ED, darkHex: 0x1B1834),
+      elevatedCard: .adaptive(lightHex: 0xFFFFFF, darkHex: 0x231F42),
+      barTrack: .adaptive(lightHex: 0xDED6FF, darkHex: 0x352F5C),
       ambientGlow: nil,
       ambientGlowOpacity: 0,
       usesNativeMaterial: false
     ),
     text: AppearanceText(
-      primary: .fixed(0x1A1638),
-      secondary: .fixed(0x4E4873),
-      tertiary: .fixed(0x625A80),
-      onAccent: .fixed(0xFFFFFF)
+      primary: .adaptive(lightHex: 0x1A1638, darkHex: 0xF4EFE6),
+      secondary: .adaptive(lightHex: 0x4E4873, darkHex: 0xBDB6DB),
+      tertiary: .adaptive(lightHex: 0x625A80, darkHex: 0x938BB8),
+      onAccent: .adaptive(lightHex: 0xFFFFFF, darkHex: 0x121024)
     ),
     accents: AppearanceAccents(
-      primary: .fixed(0x5A34E8),
-      primaryInk: .fixed(0x4724CA),
-      primaryFill: .fixed(0x5A34E8),
-      primaryTint: .fixed(0xECE7FF),
-      warning: .fixed(0xA55B00),
-      warningInk: .fixed(0x874700),
-      warningTint: .fixed(0xFFF3C2),
-      danger: .fixed(0xC62935),
-      dangerInk: .fixed(0xAB202A),
-      info: .fixed(0x3456C4),
-      infoInk: .fixed(0x2945A4),
-      infoTint: .fixed(0xE1EDFF)
+      primary: .adaptive(lightHex: 0x5A34E8, darkHex: 0x8F73FF),
+      primaryInk: .adaptive(lightHex: 0x4724CA, darkHex: 0xBBAAFF),
+      primaryFill: .adaptive(lightHex: 0x5A34E8, darkHex: 0x8F73FF),
+      primaryTint: .adaptive(lightHex: 0xECE7FF, darkHex: 0x26204B),
+      warning: .adaptive(lightHex: 0xA55B00, darkHex: 0xFFD447),
+      warningInk: .adaptive(lightHex: 0x874700, darkHex: 0xFFE28A),
+      warningTint: .adaptive(
+        light: AppearanceRGB(hex: 0xFFF3C2),
+        dark: AppearanceRGB(hex: 0xFFD447, alpha: 0.18)
+      ),
+      danger: .adaptive(lightHex: 0xC62935, darkHex: 0xFF6E76),
+      dangerInk: .adaptive(lightHex: 0xAB202A, darkHex: 0xFF9A9F),
+      info: .adaptive(lightHex: 0x3456C4, darkHex: 0x60A5FA),
+      infoInk: .adaptive(lightHex: 0x2945A4, darkHex: 0xA8CEFF),
+      infoTint: .adaptive(
+        light: AppearanceRGB(hex: 0xE1EDFF),
+        dark: AppearanceRGB(hex: 0x60A5FA, alpha: 0.16)
+      )
     ),
     borders: AppearanceBorders(
-      subtle: .fixed(0x1A1638),
-      divider: .fixed(0xB9AFC8),
+      subtle: .adaptive(lightHex: 0x1A1638, darkHex: 0x938BB8),
+      divider: .adaptive(lightHex: 0xB9AFC8, darkHex: 0x352F5C),
       width: 2,
       emphasizedWidth: 2
     ),
