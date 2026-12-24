@@ -15,6 +15,7 @@
     try {
       window.mixpanel.init(MAXPANEL_PUBLIC_KEY, {
         api_host: MAXPANEL_API_HOST,
+        autocapture: true,
         track_pageview: "url-with-path",
         persistence: "localStorage",
         api_transport: "XHR",
