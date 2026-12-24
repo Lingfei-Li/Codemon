@@ -166,7 +166,7 @@ struct PhoneSettingsView: View {
     } footer: {
       if !controller.isFixtureMode {
         Text(
-          "Live Activities show running sessions and unread replies on the Lock Screen and Dynamic Island. Updates depend on iOS allowing Codemon to refresh in the background. Notifications use silent iCloud updates."
+          "iPhone notifications wait until the reporting Mac has been idle for five minutes and iOS allows Codemon to refresh. Live Activities show running sessions and unread replies on the Lock Screen and Dynamic Island."
         )
         .foregroundStyle(style.isSystemDefault ? Color(uiColor: .secondaryLabel) : style.text.secondary.color)
       }
@@ -221,7 +221,7 @@ struct PhoneSettingsView: View {
   private var aboutSection: some View {
     Section {
       Text(
-        "Codemon syncs session status, unread reply markers, Mac resource usage, agent limits, and context window warnings through your private iCloud database. Marking a reply read sends an exact acknowledgement back to your Mac. No third-party servers or credentials are used."
+        "Codemon syncs session status, unread reply markers, Mac resource usage, agent limits, context window warnings, and whether the Mac is idle through your private iCloud database. Marking a reply read sends an exact acknowledgement back to your Mac. No third-party servers or credentials are used."
       )
       .font(.footnote)
       .foregroundStyle(style.text.secondary.color)

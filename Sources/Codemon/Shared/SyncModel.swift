@@ -70,6 +70,10 @@ struct AgentLimit: Codable, Equatable, Identifiable {
 }
 
 struct MacReport: Codable, Equatable, Identifiable {
+  static let phoneNotificationIdleInterval: TimeInterval = 300
+  // A normal report arrives at least once a minute while the monitor is online.
+  static let phoneNotificationReportLifetime: TimeInterval = 90
+
   let id: String
   let name: String
   let updated: Date
@@ -77,6 +81,13 @@ struct MacReport: Codable, Equatable, Identifiable {
   var agents: [AgentCount]
   var activities: [Activity]
   var agentLimits: [AgentLimit]? = nil
+  var phoneAlertsAllowed: Bool? = nil
+
+  func allowsPhoneNotifications(at now: Date) -> Bool {
+    phoneAlertsAllowed == true
+      && abs(now.timeIntervalSince(updated)) <= Self.phoneNotificationReportLifetime
+  }
+
   var contextWarnings: [Activity] {
     activities.filter { $0.running && $0.contextWarningPercent != nil }
   }

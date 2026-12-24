@@ -44,6 +44,21 @@ enum DeviceIdentity {
   }
 }
 
+enum MacInputActivity {
+  static func phoneAlertsAllowed() -> Bool? {
+    let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOHIDSystem"))
+    guard service != 0 else { return nil }
+    defer { IOObjectRelease(service) }
+
+    guard let value = IORegistryEntryCreateCFProperty(
+      service, "HIDIdleTime" as CFString, kCFAllocatorDefault, 0
+    )?.takeRetainedValue() as? NSNumber else { return nil }
+    let idleSeconds = value.doubleValue / 1_000_000_000
+    guard idleSeconds.isFinite, idleSeconds >= 0 else { return nil }
+    return idleSeconds >= MacReport.phoneNotificationIdleInterval
+  }
+}
+
 enum ReportMapper {
   static let maxTitleLength = 160
   static let maxIssueLength = 80
@@ -72,6 +87,7 @@ enum ReportMapper {
     usage: SystemUsage?,
     agentLimits: [AgentLimit] = [],
     contextWarningThreshold: Int = ContextAlarm.standard,
+    phoneAlertsAllowed: Bool? = nil,
     includeMini: Bool = Mini.installed,
     now: Date = Date()
   ) -> MacReport {
@@ -141,7 +157,8 @@ enum ReportMapper {
       metrics: metrics,
       agents: agents,
       activities: activities,
-      agentLimits: agentLimits
+      agentLimits: agentLimits,
+      phoneAlertsAllowed: phoneAlertsAllowed
     )
   }
 
@@ -153,6 +170,7 @@ enum ReportMapper {
     usage: SystemUsage?,
     agentLimits: [AgentLimit] = [],
     contextWarningThreshold: Int = ContextAlarm.standard,
+    phoneAlertsAllowed: Bool? = nil,
     includeMini: Bool = Mini.installed,
     now: Date = Date()
   ) -> SyncState {
@@ -164,6 +182,7 @@ enum ReportMapper {
       usage: usage,
       agentLimits: agentLimits,
       contextWarningThreshold: contextWarningThreshold,
+      phoneAlertsAllowed: phoneAlertsAllowed,
       includeMini: includeMini,
       now: now
     )
@@ -181,6 +200,7 @@ enum DashboardExporter {
     deviceName: String,
     agentLimits: [AgentLimit] = [],
     contextWarningThreshold: Int = ContextAlarm.standard,
+    phoneAlertsAllowed: Bool? = nil,
     includeMini: Bool = Mini.installed,
     now: Date = Date()
   ) throws -> SyncState {
@@ -194,6 +214,7 @@ enum DashboardExporter {
       usage: usage,
       agentLimits: agentLimits,
       contextWarningThreshold: contextWarningThreshold,
+      phoneAlertsAllowed: phoneAlertsAllowed,
       includeMini: includeMini,
       now: now
     )
@@ -270,6 +291,7 @@ enum DashboardExporter {
       deviceName: deviceName,
       agentLimits: scanner.codexLimits() + scanner.gravityLimits(),
       contextWarningThreshold: ContextAlarm.threshold(defaults),
+      phoneAlertsAllowed: MacInputActivity.phoneAlertsAllowed(),
       includeMini: includeMini
     )
   }
@@ -316,11 +338,13 @@ struct PublishDigest: Equatable {
   let agents: [AgentCount]
   let activities: [Activity]
   let agentLimits: [AgentLimit]?
+  let phoneAlertsAllowed: Bool?
 
   init(report: MacReport) {
     self.agents = report.agents
     self.activities = report.activities
     self.agentLimits = report.agentLimits
+    self.phoneAlertsAllowed = report.phoneAlertsAllowed
   }
 }
 
@@ -454,6 +478,7 @@ final class SyncPublisher {
     usage: SystemUsage?,
     agentLimits: [AgentLimit] = [],
     contextWarningThreshold: Int = ContextAlarm.standard,
+    phoneAlertsAllowed: Bool? = nil,
     includeMini: Bool = Mini.installed
   ) {
     let report = ReportMapper.makeReport(
@@ -464,6 +489,7 @@ final class SyncPublisher {
       usage: usage,
       agentLimits: agentLimits,
       contextWarningThreshold: contextWarningThreshold,
+      phoneAlertsAllowed: phoneAlertsAllowed,
       includeMini: includeMini,
       now: clock()
     )
