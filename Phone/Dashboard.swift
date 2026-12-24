@@ -44,6 +44,8 @@ struct PhoneDashboard: View {
   var body: some View {
     VStack(alignment: .leading, spacing: CGFloat(style.typography.sectionSpacing)) {
       summarySection
+      contextWarningsSection
+      agentLimitsSection
       activitySection
       agentsSection
       metricsSection
@@ -92,6 +94,70 @@ struct PhoneDashboard: View {
   private var unreadSubtitle: String {
     guard totalUnread > 0 else { return "All caught up" }
     return unreadActivityCount == 1 ? "1 thread" : "\(unreadActivityCount) threads"
+  }
+
+  @ViewBuilder
+  private var contextWarningsSection: some View {
+    if !report.contextWarnings.isEmpty {
+      VStack(alignment: .leading, spacing: 8) {
+        SectionHeading(title: "Context window warnings")
+          .padding(.horizontal, 4)
+        DashboardCard {
+          VStack(alignment: .leading, spacing: 8) {
+            ForEach(report.contextWarnings) { activity in
+              if let percent = activity.contextWarningPercent {
+                LabeledContent(activity.title, value: "\(percent)% used")
+                  .foregroundStyle(style.accents.warningInk.color)
+              }
+            }
+          }
+          .font(.subheadline)
+          .padding(CGFloat(style.typography.cardPaddingHorizontal))
+        }
+      }
+      .accessibilityIdentifier("dashboard.contextWarningsSection")
+    }
+  }
+
+  @ViewBuilder
+  private var agentLimitsSection: some View {
+    if let limits = report.agentLimits, !limits.isEmpty {
+      VStack(alignment: .leading, spacing: 8) {
+        SectionHeading(title: "Agent limits")
+          .padding(.horizontal, 4)
+        DashboardCard {
+          TimelineView(.periodic(from: .now, by: 60)) { context in
+            VStack(alignment: .leading, spacing: 10) {
+              ForEach(limits) { limit in
+                agentLimitRow(limit, now: context.date)
+              }
+            }
+            .padding(CGFloat(style.typography.cardPaddingHorizontal))
+          }
+        }
+      }
+      .accessibilityIdentifier("dashboard.agentLimitsSection")
+    }
+  }
+
+  private func agentLimitRow(_ limit: AgentLimit, now: Date) -> some View {
+    VStack(alignment: .leading, spacing: 3) {
+      LabeledContent("\(limit.provider) · \(limit.window)", value: "\(limit.remaining)% left")
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(style.text.primary.color)
+      if let observed = limit.observed {
+        Text("Recorded \(AgentLimit.observationDescription(observed, now: now))")
+      }
+      if let reset = limit.reset, !(limit.remaining == 100 && reset <= now) {
+        Text(AgentLimit.resetDescription(reset, now: now))
+      }
+      if let exhaustion = limit.projectedExhaustion, let reset = limit.reset, reset > now {
+        Text(AgentLimit.exhaustionDescription(exhaustion, now: now))
+          .foregroundStyle(exhaustion < reset ? style.accents.warningInk.color : style.text.secondary.color)
+      }
+    }
+    .font(.caption)
+    .foregroundStyle(style.text.secondary.color)
   }
 
   // MARK: - Agent Breakdown

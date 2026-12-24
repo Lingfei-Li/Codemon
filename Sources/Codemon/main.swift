@@ -335,7 +335,13 @@ final class Monitor: ObservableObject {
       unreadChanged: previous.map(\.id) != ledger.unread.map(\.id))
     if let data = try? JSONEncoder().encode(ledger) { defaults.set(data, forKey: "ledger") }
     if updated != nil {
-      sync.update(snapshot: snapshot, ledger: ledger, usage: sample)
+      sync.update(
+        snapshot: snapshot,
+        ledger: ledger,
+        usage: sample,
+        agentLimits: agentLimits,
+        contextWarningThreshold: ContextAlarm.threshold(defaults)
+      )
     }
     changed?()
   }
@@ -600,7 +606,7 @@ struct Dashboard: View {
               .font(.caption)
               .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
               Text(
-                "Codex syncs read receipts. Clear Claude Code and Antigravity replies here. Clearing a reply only affects Codemon. iCloud sync shares only session titles, counts, and system metrics via your private iCloud account."
+                "Codex syncs read receipts. Clear Claude Code and Antigravity replies here. Clearing a reply only affects Codemon. iCloud sync shares session titles, counts, system metrics, agent limits, and context window warnings via your private iCloud account."
               )
               .font(.callout)
               .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)

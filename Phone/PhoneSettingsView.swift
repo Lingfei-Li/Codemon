@@ -136,10 +136,15 @@ struct PhoneSettingsView: View {
         )
         .accessibilityIdentifier("settings.remindersToggle")
 
+        Toggle("Notify on context window warnings", isOn: Binding(
+          get: { controller.contextAlertsEnabled },
+          set: { controller.setContextAlerts($0) }
+        ))
+
         LabeledContent("Permission", value: permissionLabel)
 
         if controller.notificationStatus == .denied
-          && (controller.newReplyAlertsEnabled || controller.remindersEnabled)
+          && (controller.newReplyAlertsEnabled || controller.remindersEnabled || controller.contextAlertsEnabled)
         {
           Button {
             if let url = URL(string: UIApplication.openSettingsURLString) {
@@ -211,7 +216,7 @@ struct PhoneSettingsView: View {
   private var aboutSection: some View {
     Section {
       Text(
-        "Codemon syncs only session status, unread reply markers, and Mac resource usage through your private iCloud database. Marking a reply read sends an exact acknowledgement back to your Mac. No third-party servers or credentials are used."
+        "Codemon syncs session status, unread reply markers, Mac resource usage, agent limits, and context window warnings through your private iCloud database. Marking a reply read sends an exact acknowledgement back to your Mac. No third-party servers or credentials are used."
       )
       .font(.footnote)
       .foregroundStyle(style.text.secondary.color)
