@@ -689,7 +689,7 @@ struct Dashboard: View {
                   .gridCellColumns(2)
               } else {
                 let count = active.filter { $0.provider == p }.count
-                let pending = unread.filter { $0.session.hasPrefix(p.rawValue + "/") }.count
+                let pending = groups.keys.lazy.filter { $0.hasPrefix(p.rawValue + "/") }.count
                 Text("\(count)")
                   .foregroundStyle(
                     count > 0
@@ -911,7 +911,7 @@ struct Dashboard: View {
                         }
                       }
                       if let first = items.first {
-                        Text("· \(items.count) unread ·")
+                        Text("· Unread ·")
                           .foregroundStyle(
                             style.isSystemDefault ? .secondary : style.accents.warningInk.color)
                         Text(first.since, style: .relative)
@@ -1063,7 +1063,7 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
     monitor.changed = { [weak self] in
       guard let self else { return }
       let running = monitor.snapshot.sessions.filter(\.running).count
-      let unread = monitor.ledger.unread.count
+      let unread = Set(monitor.ledger.unread.map(\.session)).count
       let title = NSMutableAttributedString(
         string: " \(running)  \(unread > 0 ? "●":"○") \(unread)")
       let contextCount = ContextAlarm.exceedingCount(

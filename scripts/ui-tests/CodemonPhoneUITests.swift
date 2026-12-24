@@ -132,8 +132,8 @@ final class CodemonPhoneUITests: XCTestCase {
       "Expected 'Running, 2', got '\(runningCard.label)'"
     )
     XCTAssertTrue(
-      unreadCard.label.contains("Unread, 3"),
-      "Expected 'Unread, 3', got '\(unreadCard.label)'"
+      unreadCard.label.contains("Unread, 2"),
+      "Expected two unread threads across three replies, got '\(unreadCard.label)'"
     )
 
     // Capture full dashboard before mark-read actions.

@@ -68,10 +68,13 @@ final class SyncTests: XCTestCase {
       running: true
     )
     let state = SyncState(devices: ["mac-a": macA, "mac-b": macB])
+    XCTAssertEqual(macA.unread, 2)
+    XCTAssertEqual(macA.unreadThreadCount, 1)
 
     // Partial read clears only exact reply ID and decrements agent unread.
     let afterOne = state.applyingReads(deviceID: "mac-a", ids: ["Codex/s1/r1"])
     XCTAssertEqual(afterOne.devices["mac-a"]?.unread, 1)
+    XCTAssertEqual(afterOne.devices["mac-a"]?.unreadThreadCount, 1)
     XCTAssertEqual(afterOne.devices["mac-a"]?.activities.count, 1)
     XCTAssertEqual(replyKeys(afterOne.devices["mac-a"]), ["Codex/s1/r2"])
     XCTAssertEqual(afterOne.devices["mac-a"]?.agents.first(where: { $0.name == "Codex" })?.unread, 1)
@@ -92,6 +95,7 @@ final class SyncTests: XCTestCase {
     // Clearing final reply on running activity preserves the activity with empty replies.
     let afterRunningRead = afterAll.applyingReads(deviceID: "mac-b", ids: ["Codex/s2/r9"])
     XCTAssertEqual(afterRunningRead.devices["mac-b"]?.unread, 0)
+    XCTAssertEqual(afterRunningRead.devices["mac-b"]?.unreadThreadCount, 0)
     XCTAssertEqual(afterRunningRead.devices["mac-b"]?.activities.count, 1)
     XCTAssertEqual(afterRunningRead.devices["mac-b"]?.activities.first?.running, true)
     XCTAssertEqual(afterRunningRead.devices["mac-b"]?.activities.first?.replies, [:])

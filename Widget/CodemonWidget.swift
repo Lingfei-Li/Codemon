@@ -289,9 +289,9 @@ private struct SmallReportView: View {
 
         WidgetCountColumn(
           label: "Unread",
-          count: report.unread,
+          count: report.unreadThreadCount,
           accent: WidgetPalette.orange,
-          active: report.unread > 0,
+          active: report.unreadThreadCount > 0,
           dimmed: isStale
         )
       }
@@ -437,9 +437,9 @@ private struct MediumReportView: View {
 
         WidgetCountColumn(
           label: "Unread",
-          count: report.unread,
+          count: report.unreadThreadCount,
           accent: WidgetPalette.orange,
-          active: report.unread > 0,
+          active: report.unreadThreadCount > 0,
           dimmed: isStale
         )
       }
@@ -536,7 +536,7 @@ private struct MediumReportView: View {
               Spacer(minLength: 2)
 
               if !activity.replies.isEmpty {
-                Text("\(activity.replies.count)")
+                Text("Unread")
                   .font(.caption2.weight(.bold))
                   .monospacedDigit()
                   .foregroundStyle(WidgetPalette.orange)

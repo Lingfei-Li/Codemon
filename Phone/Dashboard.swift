@@ -18,27 +18,15 @@ struct PhoneDashboard: View {
     report.agents.filter { $0.running > 0 }.count
   }
 
-  private var unreadActivityCount: Int {
-    report.activities.filter { !$0.replies.isEmpty }.count
-  }
-
-  private var activityUnreadByAgent: [String: Int] {
+  private var unreadThreadsByAgent: [String: Int] {
     report.activities.reduce(into: [:]) { counts, activity in
       guard !activity.replies.isEmpty else { return }
-      counts[activity.agent, default: 0] += activity.replies.count
+      counts[activity.agent, default: 0] += 1
     }
-  }
-
-  private var totalUnread: Int {
-    let activityTotal = activityUnreadByAgent.values.reduce(0, +)
-    return max(report.unread, activityTotal)
   }
 
   private func unreadCount(for agent: AgentCount) -> Int? {
-    if let activityUnread = activityUnreadByAgent[agent.name], activityUnread > 0 {
-      return max(agent.unread ?? 0, activityUnread)
-    }
-    return agent.unread
+    unreadThreadsByAgent[agent.name] ?? (agent.unread == nil ? nil : 0)
   }
 
   var body: some View {
@@ -57,7 +45,8 @@ struct PhoneDashboard: View {
   // MARK: - Hero Summary
 
   private var summarySection: some View {
-    HStack(spacing: style.elevation == .crisp ? 10 : 12) {
+    let totalUnread = report.unreadThreadCount
+    return HStack(spacing: style.elevation == .crisp ? 10 : 12) {
       SummaryMetricTile(
         title: "Running",
         count: report.running,
@@ -91,8 +80,11 @@ struct PhoneDashboard: View {
   }
 
   private var unreadSubtitle: String {
-    guard totalUnread > 0 else { return "All caught up" }
-    return unreadActivityCount == 1 ? "1 thread" : "\(unreadActivityCount) threads"
+    switch report.unreadThreadCount {
+    case 0: "All caught up"
+    case 1: "1 thread"
+    default: "\(report.unreadThreadCount) threads"
+    }
   }
 
   @ViewBuilder
@@ -812,7 +804,7 @@ private struct ActivityRow: View {
             }
 
             if hasUnread {
-              Text("\(activity.replies.count)")
+              Text("Unread")
                 .font(.caption.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(style.accents.warningInk.color)

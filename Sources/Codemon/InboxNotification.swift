@@ -28,8 +28,9 @@ struct InboxNotification {
       content.title = "Codemon"
       content.body = "Open Codemon to review unread replies."
     }
-    if unread.count > 1 || event == nil {
-      content.title += " · \(unread.count) unread"
+    let unreadThreadCount = Set(unread.map(\.session)).count
+    if unreadThreadCount > 1 || event == nil {
+      content.title += " · \(unreadThreadCount) unread"
     }
     if event == nil {
       content.sound = nil
