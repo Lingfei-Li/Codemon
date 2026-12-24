@@ -64,12 +64,20 @@
 
   window.codemonTrack = trackEvent;
 
-  // Track DMG and latest-release download clicks across all pages.
+  // Track download and repository links across all pages.
   document.addEventListener("click", (event) => {
     const link = event.target?.closest?.("a[href]");
     if (!link) return;
     const href = link.getAttribute("href") || "";
-    if (!href.includes(".dmg") && !href.includes("/releases/latest")) return;
+    if (!href.includes(".dmg") && !href.includes("/releases/latest")) {
+      if (link.hostname === "github.com" && /^\/Lingfei-Li\/Codemon(?:\/|$)/i.test(link.pathname)) {
+        trackEvent("GitHub Click", {
+          page: window.location.pathname || "/",
+          destination: link.pathname,
+        });
+      }
+      return;
+    }
 
     const locationName = link.closest("dialog")
       ? "setup_dialog"
