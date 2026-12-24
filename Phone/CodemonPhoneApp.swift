@@ -16,8 +16,9 @@ struct CodemonPhoneApp: App {
 
   var body: some Scene {
     WindowGroup {
-      PhoneRootView(controller: controller)
+      PhoneRootView(controller: controller, appearanceID: $appearanceID)
         .environment(\.appearanceStyle, style)
+        .tint(style.accents.primary.color)
         .preferredColorScheme(style.preferredColorScheme)
         .task(id: scenePhase) {
           guard scenePhase == .active else { return }

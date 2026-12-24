@@ -148,6 +148,8 @@ final class SyncTests: XCTestCase {
       """
     let isoDecoded = try SyncCoding.decode(SyncState.self, from: Data(isoJSON.utf8))
     XCTAssertEqual(isoDecoded.devices["mac-iso"]?.unread, 1)
+    XCTAssertNil(isoDecoded.devices["mac-iso"]?.agentLimits)
+    XCTAssertNil(isoDecoded.devices["mac-iso"]?.activities.first?.contextWarningPercent)
   }
 
   // MARK: - SyncPayload Merge & Exact Acknowledgments
@@ -563,6 +565,67 @@ final class SyncTests: XCTestCase {
     publisher.update(snapshot: snap1, ledger: ledger2, usage: usage2, includeMini: false)
     await publisher.waitForIdle()
     XCTAssertEqual(publishedReports.value.count, 3)
+  }
+
+  @MainActor
+  func testPublisherSendsAgentLimitChangesAndContextWarningsBeforeHeartbeat() async throws {
+    let suiteName = "codemon.test.monitoring.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suiteName)!
+    defaults.set(true, forKey: SyncPublisher.enabledKey)
+    defer { defaults.removePersistentDomain(forName: suiteName) }
+
+    let published = Box<[MacReport]>([])
+    let publisher = SyncPublisher(
+      defaults: defaults,
+      deviceName: "Test Mac",
+      isAvailable: true,
+      heartbeatInterval: 3600,
+      clock: { self.t0 },
+      publishHandler: { report in
+        published.modify { $0.append(report) }
+        return SyncPublishResult(state: SyncState(devices: [report.id: report]), acknowledged: [])
+      }
+    )
+    var snapshot = Snapshot(sessions: [
+      Session(provider: .codex, key: "s1", title: "Build", running: true, markers: [],
+        preview: "Private conversation text", contextFraction: 0.84)
+    ])
+    let limit = AgentLimit(
+      id: "primary", provider: "Codex", window: "5-hour", remaining: 20,
+      reset: t0.addingTimeInterval(1800), observed: t0, windowDuration: 18_000
+    )
+
+    publisher.update(snapshot: snapshot, ledger: Ledger(), usage: nil,
+      contextWarningThreshold: 85, includeMini: false)
+    await publisher.waitForIdle()
+    XCTAssertEqual(published.value.count, 1)
+    XCTAssertTrue(published.value[0].contextWarnings.isEmpty)
+
+    publisher.update(snapshot: snapshot, ledger: Ledger(), usage: nil,
+      agentLimits: [limit], contextWarningThreshold: 85, includeMini: false)
+    await publisher.waitForIdle()
+    XCTAssertEqual(published.value.count, 2)
+    XCTAssertEqual(published.value.last?.agentLimits, [limit])
+
+    snapshot.sessions[0].contextFraction = 0.85
+    publisher.update(snapshot: snapshot, ledger: Ledger(), usage: nil,
+      agentLimits: [limit], contextWarningThreshold: 85, includeMini: false)
+    await publisher.waitForIdle()
+    XCTAssertEqual(published.value.count, 3)
+
+    let warningReport = try XCTUnwrap(published.value.last)
+    let encoded = try SyncCoding.encode(warningReport)
+    XCTAssertFalse(String(decoding: encoded, as: UTF8.self).contains("Private conversation text"))
+    let decoded = try SyncCoding.decode(MacReport.self, from: encoded)
+    XCTAssertEqual(decoded.contextWarnings.first?.contextWarningPercent, 85)
+    XCTAssertEqual(decoded.agentLimits?.first?.projectedExhaustion, limit.projectedExhaustion)
+
+    snapshot.sessions[0].contextFraction = 0.3
+    publisher.update(snapshot: snapshot, ledger: Ledger(), usage: nil,
+      agentLimits: [limit], contextWarningThreshold: 85, includeMini: false)
+    await publisher.waitForIdle()
+    XCTAssertEqual(published.value.count, 4)
+    XCTAssertTrue(try XCTUnwrap(published.value.last).contextWarnings.isEmpty)
   }
 
   @MainActor

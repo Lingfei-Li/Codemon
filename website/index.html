@@ -141,7 +141,7 @@
             "name": "Does Codemon send my code or chats anywhere?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "No. Codemon needs no account and runs no servers. Message previews stay in memory on your Mac and are never sent in notifications or iCloud. Optional iCloud sync only shares session titles, counts, read status, and Mac system stats through your private Apple iCloud account."
+              "text": "No. Codemon needs no account and runs no servers. Message previews stay in memory on your Mac and are never sent in notifications or iCloud. Optional iCloud sync uses your private Apple iCloud account. Starting with Mac v1.5 and an updated iPhone companion, it also shares agent limits and context window warnings."
             }
           },
           {
@@ -278,7 +278,7 @@
           </h1>
 
           <p class="hero-subtitle">
-            Track coding sessions, unread replies, and system stats from your Mac menu bar or iPhone.
+            See which agents are running, how much usage you have left, and when a Codex context window is nearly full.
           </p>
 
           <div class="hero-actions">
@@ -358,6 +358,24 @@
       </div>
     </section>
 
+    <section class="section monitoring-section" id="agent-monitoring" aria-labelledby="agent-monitoring-heading">
+      <div class="container">
+        <div class="section-head">
+          <h2 class="section-title" id="agent-monitoring-heading">Agent limits and context warnings</h2>
+        </div>
+        <div class="features-grid monitoring-grid">
+          <article class="pixel-card feature-card">
+            <h3>See when usage resets</h3>
+            <p>Check how much Codex and Antigravity usage remains, when each limit resets, and when you might run out at your current pace. Codex shows the latest recorded usage. Antigravity uses its signed-in CLI.</p>
+          </article>
+          <article class="pixel-card feature-card">
+            <h3>Get a heads-up before context fills</h3>
+            <p>Codemon alerts you on your Mac when a running local Codex session reaches 80% of its context window. You can change that threshold in Settings and see which sessions triggered the warning.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <!-- Features Section -->
     <section class="section features-section" id="features" aria-labelledby="features-heading">
       <div class="container">
@@ -422,7 +440,7 @@
               </svg>
             </div>
             <h3>Optional private iCloud sync</h3>
-            <p>Turn on Apple iCloud sync to mirror session titles, counts, read status, and Mac stats to your iPhone. Message previews stay on your Mac.</p>
+            <p>With Mac v1.5 and the updated iPhone companion, private iCloud sync also shows agent limits and context warnings on iPhone. Enable context notifications in iPhone Settings to get alerts when iOS refreshes Codemon. Message previews stay on your Mac.</p>
           </article>
 
           <article class="pixel-card feature-card">
@@ -595,7 +613,7 @@
                     <span id="panel-sync-text">iCloud: Synced · 4:52 PM</span>
                   </p>
                   <p class="mac-settings-note">
-                    Codex syncs read receipts. Clear Claude Code and Antigravity replies here. Clearing a reply only affects Codemon. iCloud sync shares only session titles, counts, and system metrics via your private iCloud account.
+                    Codex syncs read receipts. Clear Claude Code and Antigravity replies here. Clearing a reply only affects Codemon. iCloud sync uses your private iCloud account.
                   </p>
                 </div>
 
@@ -829,7 +847,7 @@
           <details class="pixel-card faq-item">
             <summary>Does Codemon send my code or chats anywhere?</summary>
             <div class="faq-answer">
-              <p>No. Codemon needs no account and runs no servers. Message previews stay in memory on your Mac and are never sent in notifications or iCloud. Optional iCloud sync only shares session titles, counts, read status, and Mac system stats through your private Apple iCloud account. The entire repository is open source, so you can <a href="https://github.com/Lingfei-Li/Codemon" target="_blank" rel="noopener noreferrer">inspect the code on GitHub</a>.</p>
+              <p>No. Codemon needs no account and runs no servers. Message previews stay in memory on your Mac and are never sent in notifications or iCloud. Optional iCloud sync uses your private Apple iCloud account. Starting with Mac v1.5 and an updated iPhone companion, it also shares agent limits and context window warnings. The entire repository is open source, so you can <a href="https://github.com/Lingfei-Li/Codemon" target="_blank" rel="noopener noreferrer">inspect the code on GitHub</a>.</p>
             </div>
           </details>
 

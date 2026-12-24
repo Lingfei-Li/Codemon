@@ -13,6 +13,7 @@ enum PhoneLaunchMode {
 
 enum PhoneNotificationConstants {
   static let bannerIdentifier = "codemon.unread"
+  static let contextIdentifier = "codemon.context"
   static let reminderDelay: TimeInterval = 300
 }
 
@@ -36,6 +37,7 @@ struct PhoneNotificationLedger: Codable, Equatable {
   var reminded: Set<String> = []
   var scheduledKey: String?
   var scheduledFireDate: Date?
+  var contextWarningKeys: Set<String>?
 }
 
 struct PhoneNotificationPlan {
@@ -301,6 +303,7 @@ enum PhoneNotificationPlanner {
 
 @MainActor
 final class PhoneNotificationManager {
+  static let contextAlertsKey = "codemon.phone.contextAlertsEnabled"
   private static let ledgerDefaultsKey = "codemon.phone.notificationLedger"
 
   private let defaults: UserDefaults
@@ -354,16 +357,17 @@ final class PhoneNotificationManager {
   }
 
   func clearAll() {
-    ledger = PhoneNotificationLedger()
-    defaults.removeObject(forKey: Self.ledgerDefaultsKey)
     guard !PhoneLaunchMode.isFixture else { return }
     let prior = previousTask
-    previousTask = Task { @MainActor in
+    previousTask = Task { @MainActor [weak self] in
       await prior?.value
+      guard let self else { return }
+      ledger = PhoneNotificationLedger()
+      defaults.removeObject(forKey: Self.ledgerDefaultsKey)
       let center = UNUserNotificationCenter.current()
-      let id = PhoneNotificationConstants.bannerIdentifier
-      center.removePendingNotificationRequests(withIdentifiers: [id])
-      center.removeDeliveredNotifications(withIdentifiers: [id])
+      let ids = [PhoneNotificationConstants.bannerIdentifier, PhoneNotificationConstants.contextIdentifier]
+      center.removePendingNotificationRequests(withIdentifiers: ids)
+      center.removeDeliveredNotifications(withIdentifiers: ids)
     }
   }
 
@@ -381,7 +385,9 @@ final class PhoneNotificationManager {
       || settings.authorizationStatus == .ephemeral
 
     let delivered = await center.deliveredNotifications()
-    let legacyIDs = delivered.map(\.request.identifier).filter { $0 != id }
+    let legacyIDs = delivered.map(\.request.identifier).filter {
+      $0 != id && $0 != PhoneNotificationConstants.contextIdentifier
+    }
     if !legacyIDs.isEmpty {
       center.removeDeliveredNotifications(withIdentifiers: legacyIDs)
     }
@@ -394,6 +400,11 @@ final class PhoneNotificationManager {
       newAlertsEnabled: authorized && newAlertsEnabled,
       remindersEnabled: authorized && remindersEnabled,
       hasExistingBanner: hasExistingBanner
+    )
+    await syncContextWarnings(
+      state: state,
+      center: center,
+      enabled: authorized && defaults.bool(forKey: Self.contextAlertsKey)
     )
     persistLedger()
 
@@ -434,6 +445,43 @@ final class PhoneNotificationManager {
       } catch {
         // Scheduling failure will retry on the next refresh.
       }
+    }
+  }
+
+  private func syncContextWarnings(
+    state: SyncState,
+    center: UNUserNotificationCenter,
+    enabled: Bool
+  ) async {
+    let identifier = PhoneNotificationConstants.contextIdentifier
+    let previousKeys = ledger.contextWarningKeys
+    var currentKeys = Set<String>()
+    var nextRequest: UNNotificationRequest?
+    var hasFreshWarnings = false
+
+    for report in state.devices.values.sorted(by: { $0.updated > $1.updated }) {
+      for activity in report.contextWarnings {
+        guard let percent = activity.contextWarningPercent else { continue }
+        let key = report.id + "\u{1F}" + activity.id
+        currentKeys.insert(key)
+        guard !report.stale else { continue }
+        hasFreshWarnings = true
+        guard enabled, nextRequest == nil, previousKeys?.contains(key) == false else { continue }
+
+        let content = UNMutableNotificationContent()
+        content.title = "Codex · Context window nearly full"
+        content.subtitle = report.name
+        content.body = "\(activity.title) · \(percent)% used"
+        content.sound = .default
+        content.userInfo = ["deviceID": report.id]
+        nextRequest = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
+      }
+    }
+    ledger.contextWarningKeys = currentKeys
+    if !enabled || !hasFreshWarnings {
+      center.removeDeliveredNotifications(withIdentifiers: [identifier])
+    } else if let nextRequest {
+      try? await center.add(nextRequest)
     }
   }
 

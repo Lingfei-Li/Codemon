@@ -4,13 +4,10 @@ import UserNotifications
 
 struct PhoneSettingsView: View {
   @ObservedObject var controller: PhoneController
-  @AppStorage(AppearanceStorage.key) private var appearanceID = AppearanceStorage.defaultID
+  @Binding var appearanceID: String
+  @Environment(\.appearanceStyle) private var style
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
-
-  private var style: AppearanceStyle {
-    AppearanceCatalog.style(for: appearanceID)
-  }
 
   var body: some View {
     NavigationStack {
@@ -52,8 +49,6 @@ struct PhoneSettingsView: View {
         }
       }
     }
-    .environment(\.appearanceStyle, style)
-    .tint(style.accents.primary.color)
     .preferredColorScheme(style.preferredColorScheme)
     .task {
       await controller.refreshNotificationStatus()
@@ -95,11 +90,11 @@ struct PhoneSettingsView: View {
       }
     } header: {
       sectionHeader("Appearance")
+        .accessibilityIdentifier("settings.appearanceSection")
     } footer: {
-      Text("Applies instantly on this iPhone. System follows your iPhone’s Light and Dark setting.")
+      Text("\(AppearanceCatalog.defaultStyle.name) is the default. System follows your iPhone’s Light and Dark setting.")
         .foregroundStyle(style.isSystemDefault ? Color(uiColor: .secondaryLabel) : style.text.secondary.color)
     }
-    .accessibilityIdentifier("settings.appearanceSection")
   }
 
   private var notificationsSection: some View {
@@ -141,10 +136,15 @@ struct PhoneSettingsView: View {
         )
         .accessibilityIdentifier("settings.remindersToggle")
 
+        Toggle("Notify on context window warnings", isOn: Binding(
+          get: { controller.contextAlertsEnabled },
+          set: { controller.setContextAlerts($0) }
+        ))
+
         LabeledContent("Permission", value: permissionLabel)
 
         if controller.notificationStatus == .denied
-          && (controller.newReplyAlertsEnabled || controller.remindersEnabled)
+          && (controller.newReplyAlertsEnabled || controller.remindersEnabled || controller.contextAlertsEnabled)
         {
           Button {
             if let url = URL(string: UIApplication.openSettingsURLString) {
@@ -216,7 +216,7 @@ struct PhoneSettingsView: View {
   private var aboutSection: some View {
     Section {
       Text(
-        "Codemon syncs only session status, unread reply markers, and Mac resource usage through your private iCloud database. Marking a reply read sends an exact acknowledgement back to your Mac. No third-party servers or credentials are used."
+        "Codemon syncs session status, unread reply markers, Mac resource usage, agent limits, and context window warnings through your private iCloud database. Marking a reply read sends an exact acknowledgement back to your Mac. No third-party servers or credentials are used."
       )
       .font(.footnote)
       .foregroundStyle(style.text.secondary.color)

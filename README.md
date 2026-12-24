@@ -106,7 +106,7 @@ Codemon requires **no account**, runs **no servers**, and reads local agent file
 ## FAQ
 
 **Does Codemon send my code or chats anywhere?**
-No. Codemon runs locally with zero sign-up and no Codemon servers. Optional iCloud sync shares only session titles, counts, read status, and Mac system stats through your private Apple iCloud account.
+No. Codemon runs locally with zero sign-up and no Codemon servers. Optional iCloud sync shares session titles, counts, read status, and Mac system stats through your private Apple iCloud account. Codemon v1.5 also shares agent limits and context window warnings.
 
 **Does marking a reply read modify Claude Code or Antigravity?**
 No. Clicking the checkmark or **Mark all read** only clears the item inside Codemon and never edits those apps' files. For Codex, Codemon reads native read receipts so reading a reply in Codex clears it here too.

@@ -121,6 +121,7 @@ final class PhoneController: ObservableObject {
   @Published private(set) var notificationStatus: UNAuthorizationStatus = .notDetermined
   @Published private(set) var newReplyAlertsEnabled: Bool
   @Published private(set) var remindersEnabled: Bool
+  @Published private(set) var contextAlertsEnabled: Bool
   @Published private(set) var liveActivityEnabled: Bool
   @Published private(set) var subscriptionActive = false
   @Published private(set) var hasVerifiedAccountThisLaunch: Bool
@@ -150,6 +151,8 @@ final class PhoneController: ObservableObject {
     self.hasVerifiedAccountThisLaunch = fixture
     self.newReplyAlertsEnabled = fixture ? false : defaults.bool(forKey: DefaultsKey.newAlertsEnabled)
     self.remindersEnabled = fixture ? false : defaults.bool(forKey: DefaultsKey.remindersEnabled)
+    self.contextAlertsEnabled =
+      !fixture && defaults.bool(forKey: PhoneNotificationManager.contextAlertsKey)
     self.liveActivityEnabled = defaults.object(forKey: DefaultsKey.liveActivityEnabled) as? Bool ?? true
 
     if !fixture {
@@ -247,6 +250,20 @@ final class PhoneController: ObservableObject {
     }
     remindersEnabled = enabled
     defaults.set(enabled, forKey: DefaultsKey.remindersEnabled)
+    Task { @MainActor in
+      await updateNotificationAuthorizationIfNeeded(enabling: enabled)
+      notificationManager.sync(
+        state: state,
+        newAlertsEnabled: newReplyAlertsEnabled,
+        remindersEnabled: remindersEnabled
+      )
+    }
+  }
+
+  func setContextAlerts(_ enabled: Bool) {
+    guard !isFixtureMode else { return }
+    contextAlertsEnabled = enabled
+    defaults.set(enabled, forKey: PhoneNotificationManager.contextAlertsKey)
     Task { @MainActor in
       await updateNotificationAuthorizationIfNeeded(enabling: enabled)
       notificationManager.sync(

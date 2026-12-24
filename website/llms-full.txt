@@ -94,7 +94,7 @@ Visit https://github.com/Lingfei-Li/Codemon/releases/latest, download and open t
 With Codemon installed in `/Applications`, add the local MCP server command for Codex CLI, Claude Code, or Gemini CLI (see commands above). Restart your coding assistant if needed and ask it to update appearance, reply alerts, or five-minute reminders.
 
 **Does Codemon send my code or chats anywhere?**
-No. Codemon needs no account and runs no servers. Message previews stay in memory on your Mac and are never sent in notifications or iCloud. Optional iCloud sync shares only session titles, counts, read status, and Mac system stats through your private Apple iCloud account.
+No. Codemon needs no account and runs no servers. Message previews stay in memory on your Mac and are never sent in notifications or iCloud. Optional iCloud sync shares session titles, counts, read status, and Mac system stats through your private Apple iCloud account. Codemon v1.5 also shares agent limits and context window warnings.
 
 **Does marking a reply read change Claude Code or Antigravity?**
 No. Clicking the checkmark or Mark all read only clears the item inside Codemon and never edits those apps' files. For Codex, Codemon reads native read receipts, so reading a reply in Codex clears it automatically.

@@ -70,6 +70,8 @@ enum ReportMapper {
     snapshot: Snapshot,
     ledger: Ledger,
     usage: SystemUsage?,
+    agentLimits: [AgentLimit] = [],
+    contextWarningThreshold: Int = ContextAlarm.standard,
     includeMini: Bool = Mini.installed,
     now: Date = Date()
   ) -> MacReport {
@@ -78,6 +80,8 @@ enum ReportMapper {
     }
 
     let active = snapshot.sessions.filter(\.running)
+    let warningIDs = Set(
+      ContextAlarm.exceedingSessions(active, threshold: contextWarningThreshold).map(\.id))
     let unread = ledger.unread
     let receiptsUnavailable = snapshot.sessions.contains(where: { $0.receiptsUnavailable })
 
@@ -118,7 +122,16 @@ enum ReportMapper {
       for item in groups[sessionID] ?? [] {
         replies[item.id] = item.since
       }
-      return Activity(id: sessionID, agent: agent, title: title, running: running, replies: replies)
+      return Activity(
+        id: sessionID,
+        agent: agent,
+        title: title,
+        running: running,
+        replies: replies,
+        contextWarningPercent: warningIDs.contains(sessionID)
+          ? row?.contextFraction.map { Int(($0 * 100).rounded()) }
+          : nil
+      )
     }
 
     return MacReport(
@@ -127,7 +140,8 @@ enum ReportMapper {
       updated: now,
       metrics: metrics,
       agents: agents,
-      activities: activities
+      activities: activities,
+      agentLimits: agentLimits
     )
   }
 
@@ -137,6 +151,8 @@ enum ReportMapper {
     snapshot: Snapshot,
     ledger: Ledger,
     usage: SystemUsage?,
+    agentLimits: [AgentLimit] = [],
+    contextWarningThreshold: Int = ContextAlarm.standard,
     includeMini: Bool = Mini.installed,
     now: Date = Date()
   ) -> SyncState {
@@ -146,6 +162,8 @@ enum ReportMapper {
       snapshot: snapshot,
       ledger: ledger,
       usage: usage,
+      agentLimits: agentLimits,
+      contextWarningThreshold: contextWarningThreshold,
       includeMini: includeMini,
       now: now
     )
@@ -161,6 +179,8 @@ enum DashboardExporter {
     usage: SystemUsage?,
     deviceID: String,
     deviceName: String,
+    agentLimits: [AgentLimit] = [],
+    contextWarningThreshold: Int = ContextAlarm.standard,
     includeMini: Bool = Mini.installed,
     now: Date = Date()
   ) throws -> SyncState {
@@ -172,6 +192,8 @@ enum DashboardExporter {
       snapshot: snapshot,
       ledger: workingLedger,
       usage: usage,
+      agentLimits: agentLimits,
+      contextWarningThreshold: contextWarningThreshold,
       includeMini: includeMini,
       now: now
     )
@@ -209,7 +231,8 @@ enum DashboardExporter {
     }
 
     let sampler = SystemSampler()
-    var snapshot = Scanner().scan()
+    let scanner = Scanner()
+    var snapshot = scanner.scan()
     let includeMini = Mini.installed
     if includeMini {
       do {
@@ -245,6 +268,8 @@ enum DashboardExporter {
       usage: usage,
       deviceID: deviceID,
       deviceName: deviceName,
+      agentLimits: scanner.codexLimits() + scanner.gravityLimits(),
+      contextWarningThreshold: ContextAlarm.threshold(defaults),
       includeMini: includeMini
     )
   }
@@ -290,10 +315,12 @@ enum SyncStatus: Equatable {
 struct PublishDigest: Equatable {
   let agents: [AgentCount]
   let activities: [Activity]
+  let agentLimits: [AgentLimit]?
 
   init(report: MacReport) {
     self.agents = report.agents
     self.activities = report.activities
+    self.agentLimits = report.agentLimits
   }
 }
 
@@ -425,6 +452,8 @@ final class SyncPublisher {
     snapshot: Snapshot,
     ledger: Ledger,
     usage: SystemUsage?,
+    agentLimits: [AgentLimit] = [],
+    contextWarningThreshold: Int = ContextAlarm.standard,
     includeMini: Bool = Mini.installed
   ) {
     let report = ReportMapper.makeReport(
@@ -433,6 +462,8 @@ final class SyncPublisher {
       snapshot: snapshot,
       ledger: ledger,
       usage: usage,
+      agentLimits: agentLimits,
+      contextWarningThreshold: contextWarningThreshold,
       includeMini: includeMini,
       now: clock()
     )
