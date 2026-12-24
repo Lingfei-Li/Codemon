@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy policy — Codemon</title>
+  <meta name="description" content="How Codemon handles local data, private iCloud sync, and notifications.">
+  <link rel="canonical" href="https://codemon.io/privacy/">
+  <link rel="icon" type="image/png" sizes="64x64" href="/assets/favicon.png">
+  <link rel="stylesheet" href="/styles.css">
+  <script>
+    try {
+      if (localStorage.getItem("codemon-theme") === "dark") {
+        document.documentElement.dataset.theme = "dark";
+      }
+    } catch (error) {}
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="Codemon home">
+        <img class="brand-icon" src="/assets/app-icon-128.png" alt="" width="46" height="46">
+        <span class="brand-wordmark">Codemon</span>
+      </a>
+      <a class="nav-link" href="/">← Home</a>
+    </div>
+  </header>
+  <main id="main">
+    <section class="section release-section" aria-labelledby="page-heading">
+      <div class="container">
+        <div class="section-head">
+          <h1 class="section-title" id="page-heading">Privacy policy</h1>
+        </div>
+        <div class="release-list">
+          <article class="release-entry">
+            <h2>On your devices</h2>
+            <p>Codemon for Mac reads session status and usage from your coding tools to show activity and alerts. Both apps store preferences on your device. The iPhone app also caches its last synced dashboard for offline display.</p>
+          </article>
+          <article class="release-entry">
+            <h2>Private iCloud sync</h2>
+            <p>Turning on iCloud sync in Codemon for Mac saves dashboard snapshots in your Apple Account’s private iCloud database. Snapshots include your Mac name and device identifier, agent and session titles, activity and unread status, system resource use, agent limit summaries, context warnings, and whether the Mac has been idle long enough for iPhone alerts. Marking a reply as read on iPhone syncs that action through the same database.</p>
+            <p>Conversation bodies and message previews stay on your Mac. Apple CloudKit provides sync. The apps use no Codemon account, developer-operated sync server, advertising SDK, or tracking SDK. Apple handles iCloud data under its <a href="https://www.apple.com/legal/privacy/">privacy policy</a>.</p>
+          </article>
+          <article class="release-entry">
+            <h2>Notifications and Lock Screen</h2>
+            <p>If you enable notifications, Codemon uses synced status to alert you about unread replies or context warnings. Live Activities and widgets can display activity counts and other dashboard details on your device. Manage them in Codemon and in iOS Settings.</p>
+          </article>
+          <article class="release-entry">
+            <h2>Retention and choices</h2>
+            <p>Dashboard snapshots are updated as your Mac reports changes. Turning off iCloud sync in Codemon for Mac stops new reports. Previously synced snapshots can remain in iCloud. Removing the iPhone app removes its local app data. <a href="/support/">Contact Codemon support</a> for help requesting deletion of synced data or for privacy questions.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
