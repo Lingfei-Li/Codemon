@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		125A1454D8C063A6EB9E423E /* CodexSessionSpend.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07528B48ACC07E70CF4F447D /* CodexSessionSpend.swift */; };
 		14E973FC2A72303E6E9F8480 /* LiveRoundTripSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1129F55CC4221E8C5A5A25D /* LiveRoundTripSupport.swift */; };
 		201F500AB9975B0B992AAE88 /* PhoneNotificationPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70F66DE7A2E4708F797954BE /* PhoneNotificationPlanner.swift */; };
 		23B70C621AFA86EA0CE3524A /* AppearancePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24A0571EE4300912FB8C8124 /* AppearancePicker.swift */; };
@@ -77,6 +78,7 @@
 
 /* Begin PBXFileReference section */
 		06B6B5237E93B447B75D898A /* PhoneController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneController.swift; sourceTree = "<group>"; };
+		07528B48ACC07E70CF4F447D /* CodexSessionSpend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexSessionSpend.swift; sourceTree = "<group>"; };
 		209F602B784BFFDD269A0A7A /* Cloud.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cloud.swift; sourceTree = "<group>"; };
 		20E81E8C58AB5BEED34BDC1B /* CodemonActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodemonActivityAttributes.swift; sourceTree = "<group>"; };
 		24A0571EE4300912FB8C8124 /* AppearancePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearancePicker.swift; sourceTree = "<group>"; };
@@ -140,6 +142,7 @@
 			isa = PBXGroup;
 			children = (
 				209F602B784BFFDD269A0A7A /* Cloud.swift */,
+				07528B48ACC07E70CF4F447D /* CodexSessionSpend.swift */,
 				F5F8BEB92E49977B3C4A412A /* InboxNotification.swift */,
 				43349F027F6C79259A562164 /* main.swift */,
 				FA55509F223CA4ACA1092953 /* Mini.swift */,
@@ -361,6 +364,7 @@
 				76122102A0B16B6F190E6286 /* AppearanceStyle.swift in Sources */,
 				53999A9A96CEB8A5CE98FA53 /* Cloud.swift in Sources */,
 				A47BE704151138216683B319 /* CodemonActivityAttributes.swift in Sources */,
+				125A1454D8C063A6EB9E423E /* CodexSessionSpend.swift in Sources */,
 				C8906D6B32148355CD1E7203 /* InboxNotification.swift in Sources */,
 				47E8DE854B7FF16A89E372B5 /* LiveRoundTripSupport.swift in Sources */,
 				23F60B73138370511FCD1686 /* Mini.swift in Sources */,

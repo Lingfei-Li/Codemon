@@ -48,6 +48,7 @@ final class Scanner {
   init(home: URL = FileManager.default.homeDirectoryForCurrentUser) { self.home = home }
   // Only the serial scan worker accesses this cache.
   private var gravityCache: (versions: [[String]], sessions: [Session])?
+  private var spendRollouts = [URL: CodexSessionSpend]()
   private var transcripts = [URL: (Date, Session)]()
   private let fm = FileManager.default
   private var limitCheck = Date.distantPast
@@ -125,13 +126,13 @@ final class Scanner {
     return gravityLimitCache
   }
 
-  func scan() -> Snapshot {
+  func scan(spendWatches: Set<String> = []) -> Snapshot {
     var result = Snapshot()
     for p in Provider.allCases {
       do {
         switch p {
         case .mini, .cloud: result.errors[p] = "Connecting…"
-        case .codex: result.sessions += try codex()
+        case .codex: result.sessions += try codex(spendWatches: spendWatches)
         case .gravity: result.sessions += try gravity()
         case .claude: result.sessions += try claude()
         }
@@ -141,7 +142,7 @@ final class Scanner {
     }
     return result
   }
-  func codex() throws -> [Session] {
+  func codex(spendWatches: Set<String> = []) throws -> [Session] {
     let state = try DB(home.appendingPathComponent(".codex/state_5.sqlite"))
     let history = try DB(home.appendingPathComponent(".codex/thread_history_1.sqlite"))
     let active = Set(
@@ -154,13 +155,22 @@ final class Scanner {
       FROM threads LEFT JOIN thread_read_receipts ON thread_id=id
       WHERE archived=0 AND source NOT LIKE '%subagent%' AND agent_role IS NULL
       """)
+    var spendURLs = Set<URL>()
+    defer { spendRollouts = spendRollouts.filter { spendURLs.contains($0.key) } }
     return try rows.compactMap { r in
       // A continued thread can have a different history UUID.
       let fileID = String(
         URL(fileURLWithPath: r[1]).deletingPathExtension().lastPathComponent.suffix(36))
       let key = UUID(uuidString: fileID) == nil ? r[0] : fileID
       let running = active.contains(key) || active.contains(r[0])
-      guard running || !r[3].isEmpty else { return nil }
+      let watched = spendWatches.contains(Provider.codex.rawValue + "/" + r[0])
+      guard running || !r[3].isEmpty || watched else { return nil }
+      let rollout = URL(fileURLWithPath: r[1])
+      var estimatedSpend: Decimal?
+      if watched {
+        spendURLs.insert(rollout)
+        estimatedSpend = spendRollouts[rollout, default: CodexSessionSpend()].read(at: rollout)
+      }
       var markers = [String]()
       if !r[3].isEmpty {
         markers = try history.rows(
@@ -186,7 +196,8 @@ final class Scanner {
       return Session(
         provider: .codex, key: r[0], title: r[2], running: running, markers: markers,
         preview: Session.excerpt(preview), navigationKey: r[0],
-        contextFraction: running ? Self.contextFraction(at: URL(fileURLWithPath: r[1])) : nil)
+        contextFraction: running ? Self.contextFraction(at: rollout) : nil,
+        estimatedSpendUSD: estimatedSpend)
     }
   }
   // Token-count events report the last request, rather than cumulative billed tokens.
