@@ -275,7 +275,7 @@ struct UsagePanel: View {
           Text(reading.label)
             .fontWeight(style.typography.rowTitleWeight.swiftUI)
             .foregroundStyle(textWarning ?? (style.isSystemDefault ? .primary : style.text.primary.color))
-            .frame(width: 34, alignment: .leading)
+            .frame(width: 40, alignment: .leading)
           if style.isSystemDefault {
             ProgressView(value: reading.fraction ?? 0).progressViewStyle(.linear)
               .tint(barWarning ?? .teal)
@@ -300,14 +300,14 @@ struct UsagePanel: View {
           Text(reading.percent)
             .fontWeight(.semibold)
             .foregroundStyle(textWarning ?? (style.isSystemDefault ? .primary : style.text.primary.color))
-            .frame(width: 45, alignment: .trailing)
+            .frame(width: 50, alignment: .trailing)
           Text(reading.detail)
             .foregroundStyle(textWarning ?? (style.isSystemDefault ? .secondary : style.text.secondary.color))
-            .frame(width: 112, alignment: .trailing)
+            .frame(width: 125, alignment: .trailing)
         }
       }
     }
-    .font(.system(.footnote, design: style.typography.numericDesign.swiftUI))
+    .font(.system(.callout, design: style.typography.numericDesign.swiftUI))
     .monospacedDigit()
     .lineLimit(1)
     .minimumScaleFactor(0.85)
