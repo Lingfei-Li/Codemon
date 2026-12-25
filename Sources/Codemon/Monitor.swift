@@ -23,7 +23,7 @@ enum NotificationAgent {
     guard let provider = Provider(rawValue: rawProvider) else { return nil }
     switch provider {
     case .codex, .mini, .cloud: return "com.openai.codex"
-    case .gravity: return "com.google.GeminiMacOS"
+    case .gravity: return "com.google.antigravity"
     case .claude: return "com.anthropic.claudefordesktop"
     }
   }
