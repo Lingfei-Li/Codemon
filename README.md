@@ -12,6 +12,12 @@
   <a href="https://codemon.io/"><img src="https://img.shields.io/badge/website-codemon.io-2563eb" alt="Website"></a>
 </p>
 
+<p align="center">
+  <a href="https://codemon.io/">
+    <img src="docs/assets/codemon-portrait.gif" width="324" alt="Codemon demo showing agent limits, context alerts, unread reminders, the upcoming iPhone companion, and Mac resource warnings">
+  </a>
+</p>
+
 ---
 
 ## Why Codemon?
