@@ -1213,7 +1213,7 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
       }
       let suffix = monitor.usage?.attributedWarnings ?? NSAttributedString(string: "")
       func stacked(_ top: String, _ bottom: String, color: NSColor) -> NSAttributedString {
-        let font = NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .medium)
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .medium)
         let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
         let width = ceil(max((top as NSString).size(withAttributes: attributes).width,
                              (bottom as NSString).size(withAttributes: attributes).width)) + 3
