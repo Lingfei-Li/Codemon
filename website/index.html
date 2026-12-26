@@ -203,10 +203,6 @@
       </nav>
 
       <div class="header-controls">
-        <a class="indiedrop-badge" href="https://indiedrop.dev/drops/codemonio-2026-12-22?from=badge" target="_blank" rel="noopener noreferrer">
-          <img class="indiedrop-badge-light" src="https://indiedrop.dev/drops/codemonio-2026-12-22/badge.svg" alt="Featured on IndieDrop" width="220" height="56">
-          <img class="indiedrop-badge-dark" src="https://indiedrop.dev/drops/codemonio-2026-12-22/badge-dark.svg" alt="Featured on IndieDrop" width="220" height="56">
-        </a>
         <button
           class="theme-toggle"
           type="button"
@@ -286,16 +282,30 @@
           </p>
 
           <div class="hero-actions">
-            <a
-              class="pixel-btn pixel-btn-primary"
-              href="https://github.com/Lingfei-Li/Codemon/releases/download/v1.6/Codemon-v1.6.dmg"
-              aria-label="Download Codemon for macOS"
-            >
-              <svg class="icon-svg" viewBox="0 0 16 18" width="16" height="18" aria-hidden="true">
-                <path fill="currentColor" d="M13.35 9.54c-.02-2.06 1.68-3.06 1.76-3.11-.96-1.41-2.46-1.6-2.99-1.62-1.26-.13-2.49.75-3.13.75-.65 0-1.64-.73-2.7-.71-1.38.02-2.66.81-3.37 2.04-1.45 2.51-.37 6.22 1.03 8.26.69 1 1.51 2.11 2.59 2.07 1.04-.04 1.44-.67 2.7-.67 1.25 0 1.61.67 2.71.65 1.12-.02 1.83-1.01 2.51-2.01.79-1.15 1.12-2.27 1.13-2.33-.02-.01-2.12-.81-2.14-3.32ZM11.29 3.47c.57-.69.96-1.65.85-2.61-.82.03-1.83.55-2.42 1.24-.53.61-.99 1.59-.87 2.53.92.07 1.87-.47 2.44-1.16Z"/>
-              </svg>
-              <span>macOS</span>
-            </a>
+            <details class="mac-install">
+              <summary class="pixel-btn pixel-btn-primary">
+                <svg class="icon-svg" viewBox="0 0 16 18" width="16" height="18" aria-hidden="true">
+                  <path fill="currentColor" d="M13.35 9.54c-.02-2.06 1.68-3.06 1.76-3.11-.96-1.41-2.46-1.6-2.99-1.62-1.26-.13-2.49.75-3.13.75-.65 0-1.64-.73-2.7-.71-1.38.02-2.66.81-3.37 2.04-1.45 2.51-.37 6.22 1.03 8.26.69 1 1.51 2.11 2.59 2.07 1.04-.04 1.44-.67 2.7-.67 1.25 0 1.61.67 2.71.65 1.12-.02 1.83-1.01 2.51-2.01.79-1.15 1.12-2.27 1.13-2.33-.02-.01-2.12-.81-2.14-3.32ZM11.29 3.47c.57-.69.96-1.65.85-2.61-.82.03-1.83.55-2.42 1.24-.53.61-.99 1.59-.87 2.53.92.07 1.87-.47 2.44-1.16Z"/>
+                </svg>
+                <span>macOS</span>
+                <svg class="install-chevron" width="12" height="8" viewBox="0 0 12 8" aria-hidden="true">
+                  <path d="m1 1 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/>
+                </svg>
+              </summary>
+              <div class="install-options">
+                <a class="pixel-btn pixel-btn-primary" href="https://github.com/Lingfei-Li/Codemon/releases/download/v1.6/Codemon-v1.6.dmg">
+                  <svg class="icon-svg" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+                    <path d="M9 1v10M4 6l5 5 5-5M2 12v4h14v-4" fill="none" stroke="currentColor" stroke-width="2"/>
+                  </svg>
+                  Download DMG
+                </a>
+                <div class="install-brew">
+                  Install via Homebrew
+                  <button class="copy-btn" type="button" data-copy-target="cmd-hero-brew" aria-live="polite">Copy</button>
+                  <code id="cmd-hero-brew">brew install --cask lingfei-li/tap/codemon</code>
+                </div>
+              </div>
+            </details>
 
             <button class="pixel-btn pixel-btn-ivory ios-download-placeholder" type="button" disabled>
               <svg class="icon-svg" viewBox="0 0 14 20" width="14" height="20" aria-hidden="true">
@@ -313,13 +323,6 @@
               <span>Try live demo</span>
             </a>
           </div>
-
-          <div class="hero-brew">
-            <div class="code-box hero-brew-box">
-              <pre><code id="cmd-hero-brew">brew install --cask lingfei-li/tap/codemon</code></pre>
-              <button class="copy-btn" type="button" data-copy-target="cmd-hero-brew">Copy</button>
-            </div>
-          </div>
         </div>
 
         <div class="hero-art-col">
@@ -336,8 +339,8 @@
     </section>
 
     <!-- Compatibility Strip -->
-    <section class="compat-strip" aria-label="Supported coding agents">
-      <div class="container compat-inner">
+    <div class="compat-strip">
+      <div class="container compat-inner" role="group" aria-label="Supported coding agents">
         <span class="compat-label">WORKS WITH</span>
         <ul class="compat-list">
           <li class="compat-item">
@@ -360,7 +363,27 @@
           </li>
         </ul>
       </div>
-    </section>
+      <div class="container award-badges" role="group" aria-label="Awards and recognition">
+        <a href="https://indiedrop.dev/drops/codemonio-2026-12-22?from=badge" target="_blank" rel="noopener noreferrer">
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="https://indiedrop.dev/drops/codemonio-2026-12-22/badge-dark.svg">
+            <img src="https://indiedrop.dev/drops/codemonio-2026-12-22/badge.svg" alt="Featured on IndieDrop" width="220" height="56">
+          </picture>
+        </a>
+        <a href="https://upstar.dev/r/Lingfei-Li/Codemon" target="_blank" rel="noopener noreferrer">
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="https://upstar.dev/badge/Lingfei-Li/Codemon/day/swift-dark.svg">
+            <img alt="Upstar: #2 Riser Of The Day in Swift, December 25, 2026" src="https://upstar.dev/badge/Lingfei-Li/Codemon/day/swift.svg" width="250" height="55">
+          </picture>
+        </a>
+        <a href="https://upstar.dev/r/Lingfei-Li/Codemon" target="_blank" rel="noopener noreferrer">
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="https://upstar.dev/badge/Lingfei-Li/Codemon/rank-card-dark.svg">
+            <img alt="Upstar" src="https://upstar.dev/badge/Lingfei-Li/Codemon/rank-card.svg" width="250" height="55">
+          </picture>
+        </a>
+      </div>
+    </div>
 
     <!-- Release highlights -->
     <section class="section release-section" id="whats-new" aria-labelledby="release-heading">
@@ -948,6 +971,16 @@
         <a href="https://github.com/Lingfei-Li/Codemon" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="https://github.com/Lingfei-Li/Codemon/blob/main/Apple/README.md" target="_blank" rel="noopener noreferrer">Apple/README.md</a>
       </div>
+
+      <section class="footer-references" aria-labelledby="references-title">
+        <h2 id="references-title">External references</h2>
+        <div class="footer-links">
+          <a href="https://repoforai.com/repo/Lingfei-Li/Codemon" target="_blank" rel="noopener noreferrer">RepoForAI</a>
+          <a href="https://skillsllm.com/skill/codemon" target="_blank" rel="noopener noreferrer">SkillsLLM</a>
+          <a href="https://cultofclaude.com/skills/lingfei-li-codemon/" target="_blank" rel="noopener noreferrer">Cult of Claude</a>
+          <a href="https://upstar.dev/t/coding-agents?all=1&amp;n=110" target="_blank" rel="noopener noreferrer" aria-label="Upstar coding agents">Upstar<span> · Coding agents</span></a>
+        </div>
+      </section>
     </div>
   </footer>
 

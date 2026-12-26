@@ -861,14 +861,34 @@
     }
   }
 
+  const macInstall = document.querySelector(".mac-install");
+  if (macInstall) {
+    document.addEventListener("click", (event) => {
+      if (!macInstall.contains(event.target)) macInstall.open = false;
+    });
+    macInstall.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && macInstall.open) {
+        macInstall.open = false;
+        macInstall.querySelector("summary").focus();
+      }
+    });
+    macInstall.addEventListener("focusout", (event) => {
+      if (event.relatedTarget && !macInstall.contains(event.relatedTarget)) macInstall.open = false;
+    });
+  }
+
   const themeToggle = document.getElementById("theme-toggle");
   const themeToggleText = themeToggle ? themeToggle.querySelector(".theme-toggle-text") : null;
   const themeMeta = document.querySelector('meta[name="theme-color"]');
+  const badgeDarkSources = document.querySelectorAll(".award-badges source");
 
   function applySiteTheme(theme) {
     const isDark = theme === "dark";
     const resolved = isDark ? "dark" : "light";
     document.documentElement.dataset.theme = resolved;
+    badgeDarkSources.forEach((source) => {
+      source.media = isDark ? "all" : "not all";
+    });
     if (themeMeta) {
       themeMeta.setAttribute("content", isDark ? "#121024" : "#fff9ed");
     }
