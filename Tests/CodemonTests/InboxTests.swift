@@ -52,7 +52,7 @@ final class InboxTests: XCTestCase {
     for provider in [Provider.codex, .mini, .cloud] {
       XCTAssertEqual(NotificationAgent.bundleIdentifier(for: provider.rawValue), "com.openai.codex")
     }
-    XCTAssertEqual(NotificationAgent.bundleIdentifier(for: Provider.gravity.rawValue), "com.google.GeminiMacOS")
+    XCTAssertEqual(NotificationAgent.bundleIdentifier(for: Provider.gravity.rawValue), "com.google.antigravity")
     XCTAssertEqual(NotificationAgent.bundleIdentifier(for: Provider.claude.rawValue), "com.anthropic.claudefordesktop")
     XCTAssertNil(NotificationAgent.bundleIdentifier(for: "unknown"))
   }
