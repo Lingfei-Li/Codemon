@@ -10,6 +10,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0f7a44" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/platform-macOS%2014%2B-1a1638" alt="macOS 14+">
   <a href="https://codemon.io/"><img src="https://img.shields.io/badge/website-codemon.io-2563eb" alt="Website"></a>
+  <a href="https://upstar.dev/r/Lingfei-Li/Codemon"><img src="https://upstar.dev/badge/Lingfei-Li/Codemon.svg" alt="Upstar"></a>
 </p>
 
 <p align="center">
