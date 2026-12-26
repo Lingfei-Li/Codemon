@@ -572,7 +572,7 @@ code {
   margin-inline: auto;
   padding-inline: var(--gutter);
   display: grid;
-  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
   gap: clamp(28px, 4.5vw, 64px);
 }
@@ -639,6 +639,59 @@ code {
   gap: 14px;
 }
 
+.hero-actions .pixel-btn {
+  padding-inline: 13px;
+  font-size: 15px;
+  gap: 8px;
+}
+
+.mac-install {
+  position: relative;
+}
+
+.mac-install summary::-webkit-details-marker {
+  display: none;
+}
+
+.mac-install[open] .install-chevron {
+  transform: rotate(180deg);
+}
+
+.install-options {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 0;
+  z-index: 5;
+  width: min(394px, 100vw - 2 * var(--gutter));
+  display: grid;
+  gap: 22px;
+  padding: 14px;
+  background: var(--ivory-bright);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  box-shadow: 4px 4px var(--ink);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.install-brew .copy-btn {
+  position: static;
+  float: right;
+  margin-top: -4px;
+}
+
+.install-brew code {
+  display: block;
+  clear: both;
+  margin-top: 12px;
+  padding: 10px;
+  background: var(--code-bg);
+  color: var(--code-fg);
+  font-size: 13px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
 /* Right column: naturally scaled wide caravan artwork with generous whitespace */
 .hero-art-col {
   display: flex;
@@ -690,6 +743,26 @@ code {
   align-items: center;
   justify-content: center;
   gap: 14px clamp(24px, 4.5vw, 56px);
+}
+
+.award-badges {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 22px;
+}
+
+.award-badges img {
+  display: block;
+  height: auto;
+}
+
+@media (max-width: 800px) {
+  .award-badges {
+    flex-direction: column;
+  }
 }
 
 .compat-label {
@@ -2193,27 +2266,6 @@ code {
   color: var(--ink-muted);
 }
 
-.indiedrop-badge {
-  display: inline-block;
-  width: clamp(110px, 13vw, 160px);
-  flex: none;
-}
-
-.indiedrop-badge img {
-  display: block;
-  max-width: 100%;
-  height: auto;
-}
-
-.indiedrop-badge .indiedrop-badge-dark,
-:root[data-theme="dark"] .indiedrop-badge .indiedrop-badge-light {
-  display: none;
-}
-
-:root[data-theme="dark"] .indiedrop-badge .indiedrop-badge-dark {
-  display: block;
-}
-
 .footer-links {
   display: flex;
   flex-wrap: wrap;
@@ -2232,6 +2284,24 @@ code {
 .footer-links a:hover {
   color: var(--violet);
   text-decoration: underline;
+}
+
+.footer-references {
+  width: 100%;
+  border-top: 1px solid var(--line-soft);
+  padding-top: 24px;
+}
+
+.footer-references h2 {
+  margin: 0;
+  font: 400 28px/1 var(--font-pixel);
+  color: var(--ink);
+}
+
+.footer-references .footer-links a::after {
+  content: "↗" / "";
+  margin-left: 4px;
+  color: var(--violet);
 }
 
 /* ==========================================================================
@@ -2547,6 +2617,17 @@ code {
   }
 }
 
+@media (max-width: 560px) {
+  .footer-references .footer-links {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .footer-references .footer-links span {
+    display: none;
+  }
+}
+
 @media (max-width: 520px) {
   .brand-icon {
     width: 40px;
@@ -2592,12 +2673,16 @@ code {
     font-size: 11.5px;
   }
 
-  .compat-inner {
-    justify-content: flex-start;
+  .compat-list {
+    gap: 10px 16px;
   }
 
-  .compat-list {
-    justify-content: flex-start;
+  .compat-name {
+    font-size: 14px;
+  }
+
+  .compat-item {
+    gap: 5px;
   }
 }
 
@@ -2697,21 +2782,7 @@ code {
 .mac-popover-wrap[data-appearance="dark"] .mac-example-chip,
 .mac-popover-wrap[data-appearance="paper"] .mac-example-chip { color: var(--ink); background-color: var(--mac-card); border-color: var(--mac-border); }
 
-.hero-brew {
-  margin-top: 16px;
-  max-width: 470px;
-}
-
-.hero-brew-box {
-  margin: 0;
-}
-
-.hero-brew-box pre {
-  padding-right: 76px;
-}
-
 @media (max-width: 520px) {
   .header-controls { gap: 6px; }
-  .header-controls .indiedrop-badge { width: clamp(75px, 22vw, 110px); }
   .header-inner { gap: 8px; }
 }
