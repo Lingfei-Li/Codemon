@@ -4,6 +4,22 @@ import XCTest
 @testable import Codemon
 
 final class SystemUsageTests: XCTestCase {
+  func testMenuTitleKeepsCompleteBadgesToTheRightOfTheNotch() {
+    let area = CGRect(x: 798, y: 904, width: 642, height: 28)
+    let counts = " 3  ● 2"
+    let warnings = counts + "  RAM 90%"
+    let full = NSAttributedString(string: warnings + "  ↑ 124 KB/s  ↓ 300 KB/s",
+      attributes: [.font: NSFont.monospacedSystemFont(ofSize: 12, weight: .medium)])
+    let ends = [counts.utf16.count, warnings.utf16.count]
+    XCTAssertEqual(full.fittingMenuTitle(rightEdge: 1083, safeArea: area, ends: ends).string, warnings)
+    XCTAssertEqual(full.fittingMenuTitle(rightEdge: 1037, safeArea: area, ends: ends).string, warnings)
+    XCTAssertEqual(full.fittingMenuTitle(rightEdge: 900, safeArea: area, ends: ends).string, counts)
+    XCTAssertEqual(full.fittingMenuTitle(rightEdge: 840, safeArea: area, ends: ends).string, "")
+    XCTAssertEqual(full.fittingMenuTitle(rightEdge: nil, safeArea: area, ends: ends).string, warnings)
+    XCTAssertEqual(full.fittingMenuTitle(rightEdge: 1400, safeArea: area, ends: ends), full)
+    XCTAssertEqual(full.fittingMenuTitle(rightEdge: 900, safeArea: nil, ends: ends), full)
+  }
+
   func testPopoverDefersMenuWidthChangesUntilClose() {
     func title(_ count: Int, badgeWidth: CGFloat? = nil) -> NSAttributedString {
       let text = NSMutableAttributedString(string: " \(count)  ○ 0")

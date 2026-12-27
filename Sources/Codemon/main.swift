@@ -1383,6 +1383,28 @@ struct Dashboard: View {
 }
 
 extension NSAttributedString {
+  // Status items grow to the left. Leave room for the waveform icon and
+  // button padding, and omit whole badges before macOS hides the entire item.
+  func fittingMenuTitle(rightEdge: CGFloat?, safeArea: CGRect?, ends: [Int]) -> NSAttributedString {
+    guard let safeArea, safeArea.width > 0 else { return self }
+    let available: CGFloat
+    if let rightEdge, rightEdge > safeArea.minX, rightEdge <= safeArea.maxX {
+      // Control Center can move a neighboring item to the right when
+      // this item grows. Reserve one slot to avoid oscillating at the notch.
+      available = min(rightEdge - safeArea.minX, max(safeArea.width / 3, rightEdge - safeArea.minX - 56))
+    } else {
+      // AppKit may not have positioned the status window yet.
+      available = safeArea.width / 3
+    }
+    let budget = available - 44
+    if size().width <= budget { return self }
+    for end in ends.reversed() {
+      let candidate = attributedSubstring(from: NSRange(location: 0, length: end))
+      if candidate.size().width <= budget { return candidate }
+    }
+    return NSAttributedString(string: "")
+  }
+
   func canReplaceMenuTitle(_ current: NSAttributedString, popoverShown: Bool) -> Bool {
     // AppKit follows the variable-width status button as it resizes.
     !popoverShown || size().width == current.size().width
@@ -1463,6 +1485,7 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
       let unread = Set(monitor.ledger.unread.map(\.session)).count
       let title = NSMutableAttributedString(
         string: " \(running)  \(unread > 0 ? "●":"○") \(unread)")
+      var badgeEnds = [title.length]
       let contextCount = ContextAlarm.exceedingCount(
         monitor.snapshot.sessions, threshold: ContextAlarm.threshold(.standard))
       let menuFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
@@ -1486,6 +1509,7 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
       }
       title.append(NSAttributedString(string: " \(contextCount)", attributes: [.foregroundColor: NSColor.systemOrange]))
       }
+      if contextCount > 0 { badgeEnds.append(title.length) }
       let suffix = monitor.usage?.attributedWarnings ?? NSAttributedString(string: "")
       func stacked(_ top: String, _ bottom: String, color: NSColor) -> NSAttributedString {
         let font = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .medium)
@@ -1504,22 +1528,29 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
                                    width: size.width, height: size.height)
         return NSAttributedString(attachment: attachment)
       }
+      for reading in monitor.usage?.readings ?? [] {
+        guard let color = reading.warningColor else { continue }
+        title.append(NSAttributedString(string: "  "))
+        title.append(stacked(reading.label, reading.percent, color: color))
+        badgeEnds.append(title.length)
+      }
       if monitor.networkMonitoring {
         let rates = monitor.usage?.network
         title.append(NSAttributedString(string: "  "))
         title.append(stacked("↑ " + (rates.map { NetworkRates.format($0.upload) } ?? "—"),
                              "↓ " + (rates.map { NetworkRates.format($0.download) } ?? "—"), color: .labelColor))
       }
-      for reading in monitor.usage?.readings ?? [] {
-        guard let color = reading.warningColor else { continue }
-        title.append(NSAttributedString(string: "  "))
-        title.append(stacked(reading.label, reading.percent, color: color))
-      }
       title.addAttribute(
         .font, value: menuFont,
         range: NSRange(location: 0, length: title.length))
-      if let button = item.button, title.canReplaceMenuTitle(button.attributedTitle, popoverShown: popover.isShown) {
-        button.attributedTitle = title
+      if let button = item.button {
+        let window = button.window
+        let screen = window?.screen ?? NSScreen.main
+        let fitted = title.fittingMenuTitle(rightEdge: window?.frame.maxX,
+          safeArea: screen?.auxiliaryTopRightArea, ends: badgeEnds)
+        if fitted.canReplaceMenuTitle(button.attributedTitle, popoverShown: popover.isShown) {
+          button.attributedTitle = fitted
+        }
       }
       item.button?.toolTip = "Codemon · \(running) running · \(unread) unread"
         + " · \(contextCount) sessions at or above context limit" + suffix.string
