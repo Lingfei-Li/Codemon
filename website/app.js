@@ -341,14 +341,14 @@
 
     if (copyLiveRegion) {
       copyLiveRegion.textContent = copied
-        ? "Command copied to clipboard."
+        ? (button.getAttribute("data-copy-target") === "iphone-app-url" ? "App Store link copied to clipboard." : "Command copied to clipboard.")
         : "Unable to copy automatically.";
     }
 
     if (copied && typeof window.codemonTrack === "function") {
-      const target = text.includes("mcp add codemon")
-        ? "MCP Copy"
-        : "CLI Copy";
+      const target = button.getAttribute("data-copy-target") === "iphone-app-url"
+        ? "App Store Link Copy"
+        : text.includes("mcp add codemon") ? "MCP Copy" : "CLI Copy";
       window.codemonTrack(target, {
         page: window.location.pathname || "/",
         source: button.getAttribute("data-copy-target") || "inline",
@@ -861,21 +861,27 @@
     }
   }
 
-  const macInstall = document.querySelector(".mac-install");
-  if (macInstall) {
+  const iphoneInstall = document.getElementById("iphone-install");
+  const iphoneDirectLink = document.getElementById("iphone-direct-link");
+  if (iphoneInstall && iphoneDirectLink && !/iPhone/i.test(navigator.userAgent)) {
+    iphoneDirectLink.hidden = true;
+    iphoneInstall.hidden = false;
+  }
+
+  document.querySelectorAll(".mac-install, .iphone-install").forEach((install) => {
     document.addEventListener("click", (event) => {
-      if (!macInstall.contains(event.target)) macInstall.open = false;
+      if (!install.contains(event.target)) install.open = false;
     });
-    macInstall.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && macInstall.open) {
-        macInstall.open = false;
-        macInstall.querySelector("summary").focus();
+    install.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && install.open) {
+        install.open = false;
+        install.querySelector("summary").focus();
       }
     });
-    macInstall.addEventListener("focusout", (event) => {
-      if (event.relatedTarget && !macInstall.contains(event.relatedTarget)) macInstall.open = false;
+    install.addEventListener("focusout", (event) => {
+      if (event.relatedTarget && !install.contains(event.relatedTarget)) install.open = false;
     });
-  }
+  });
 
   const themeToggle = document.getElementById("theme-toggle");
   const themeToggleText = themeToggle ? themeToggle.querySelector(".theme-toggle-text") : null;

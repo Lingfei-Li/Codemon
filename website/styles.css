@@ -633,6 +633,7 @@ code {
 }
 
 .hero-actions {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -645,15 +646,26 @@ code {
   gap: 8px;
 }
 
+#iphone-direct-link[hidden],
+.iphone-install[hidden] {
+  display: none;
+}
+
 .mac-install {
   position: relative;
 }
 
-.mac-install summary::-webkit-details-marker {
+.iphone-install {
+  position: static;
+}
+
+.mac-install summary::-webkit-details-marker,
+.iphone-install summary::-webkit-details-marker {
   display: none;
 }
 
-.mac-install[open] .install-chevron {
+.mac-install[open] .install-chevron,
+.iphone-install[open] .install-chevron {
   transform: rotate(180deg);
 }
 
@@ -672,6 +684,31 @@ code {
   box-shadow: 4px 4px var(--ink);
   font-size: 15px;
   font-weight: 800;
+}
+
+.iphone-install-options {
+  top: calc(100% + 12px);
+  left: 0;
+  right: auto;
+  max-width: calc(100% - 4px);
+  gap: 12px;
+}
+
+.iphone-qr-frame {
+  justify-self: center;
+  padding: 6px;
+  background: var(--violet);
+  border: 3px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.iphone-qr-frame img {
+  display: block;
+  width: 160px;
+  height: 160px;
+  padding: 8px;
+  background: white;
+  image-rendering: pixelated;
 }
 
 .install-brew .copy-btn {
