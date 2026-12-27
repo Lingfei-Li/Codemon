@@ -640,97 +640,38 @@ struct Dashboard: View {
     NSWorkspace.shared.open([url], withApplicationAt: appURL, configuration: NSWorkspace.OpenConfiguration())
   }
 
-  private func machineIcon(_ name: String) -> String {
-    let name = name.lowercased()
-    if name.contains("mini") { return "macmini.fill" }
-    if name.contains("studio") { return "macstudio.fill" }
-    if name.contains("imac") { return "desktopcomputer" }
-    if name.contains("mac pro") { return "macpro.gen3.fill" }
-    return "laptopcomputer"
-  }
-
   private var machinePicker: some View {
-    TimelineView(.periodic(from: .now, by: 15)) { context in
-      let report = monitor.machines.selected
-      let name = report?.name ?? DeviceIdentity.computerName()
-      let stale = report.map { context.date.timeIntervalSince($0.updated) > 180 } ?? false
-      HStack(spacing: 10) {
-        Image(systemName: machineIcon(name))
-          .font(.subheadline.weight(.semibold))
-          .foregroundStyle(stale ? style.accents.warningInk.color : style.accents.primaryInk.color)
-          .frame(width: 32, height: 32)
-          .background(
-            stale ? style.accents.warningTint.color : style.accents.primaryTint.color,
-            in: RoundedRectangle(cornerRadius: CGFloat(style.radii.control), style: .continuous)
-          )
-          .accessibilityHidden(true)
-        VStack(alignment: .leading, spacing: 2) {
-          Menu {
-            Button {
-              monitor.machines.selectedID = nil
-            } label: {
-              Label("This Mac", systemImage: report == nil ? "checkmark" : machineIcon(DeviceIdentity.computerName()))
-            }
-            ForEach(monitor.machines.reports) { machine in
-              Button {
-                monitor.machines.selectedID = machine.id
-              } label: {
-                let isStale = context.date.timeIntervalSince(machine.updated) > 180
-                Label {
-                  Text(machine.name)
-                  Text("\(machine.running) running · \(machine.unreadThreadCount) unread" + (isStale ? " · Stale" : ""))
-                } icon: {
-                  Image(systemName: machine.id == report?.id ? "checkmark" : machineIcon(machine.name))
-                }
-              }
-            }
-          } label: {
-            HStack(spacing: 4) {
-              Text(name)
-                .font(.system(.headline, design: style.typography.titleDesign.swiftUI, weight: style.typography.titleWeight.swiftUI))
-                .foregroundStyle(style.text.primary.color)
-                .lineLimit(1)
-              Image(systemName: "chevron.up.chevron.down")
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(style.text.secondary.color)
-            }
-          }
-          .menuStyle(.borderlessButton)
-          .fixedSize(horizontal: false, vertical: true)
-          .accessibilityLabel("Switch Mac, currently \(name)")
-          .accessibilityIdentifier("mac.machinePicker")
-          Text(report.map { "Updated " + $0.updated.formatted(date: .omitted, time: .shortened) } ?? "This Mac")
-            .font(.caption)
-            .foregroundStyle(stale ? style.accents.warningInk.color : style.text.secondary.color)
-            .lineLimit(1)
-        }
-        Spacer(minLength: 8)
-        HStack(spacing: 5) {
-          if stale {
-            Image(systemName: "exclamationmark.triangle.fill").font(.caption2.weight(.bold))
-          } else {
-            Circle().fill(style.accents.primary.color).frame(width: 6, height: 6)
-          }
-          Text(stale ? "Stale" : "Live").font(.caption.weight(.semibold))
-        }
-        .foregroundStyle(stale ? style.accents.warningInk.color : style.accents.primaryInk.color)
-        .padding(.horizontal, 9)
-        .padding(.vertical, 4)
-        .background(
-          stale ? style.accents.warningTint.color : style.accents.primaryTint.color,
-          in: RoundedRectangle(cornerRadius: style.badgeCornerRadius(height: 24), style: .continuous)
-        )
+    let report = monitor.machines.selected
+    let name = report?.name ?? DeviceIdentity.computerName()
+    return Menu {
+      Button {
+        monitor.machines.selectedID = nil
+      } label: {
+        if report == nil { Label("This Mac", systemImage: "checkmark") }
+        else { Text("This Mac") }
       }
-      .padding(.horizontal, CGFloat(style.typography.cardPaddingHorizontal))
-      .padding(.vertical, CGFloat(style.typography.cardPaddingVertical))
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .background(style.surfaces.card.color, in: RoundedRectangle(cornerRadius: CGFloat(style.radii.card), style: .continuous))
-      .overlay {
-        RoundedRectangle(cornerRadius: CGFloat(style.radii.card), style: .continuous)
-          .strokeBorder(stale ? style.accents.warning.color.opacity(0.36) : style.borders.subtle.color,
-                        lineWidth: stale ? CGFloat(style.borders.emphasizedWidth) : CGFloat(style.borders.width))
+      ForEach(monitor.machines.reports) { machine in
+        Button {
+          monitor.machines.selectedID = machine.id
+        } label: {
+          if machine.id == report?.id { Label(machine.name, systemImage: "checkmark") }
+          else { Text(machine.name) }
+        }
       }
+    } label: {
+      HStack(spacing: 4) {
+        Text(name).lineLimit(1).truncationMode(.tail)
+        Image(systemName: "chevron.up.chevron.down")
+          .font(.caption2.weight(.semibold))
+      }
+      .font(.caption.weight(.medium))
+      .foregroundStyle(style.isSystemDefault ? .primary : style.text.primary.color)
     }
+    .menuStyle(.borderlessButton)
+    .fixedSize(horizontal: false, vertical: true)
+    .frame(maxWidth: 140)
+    .accessibilityLabel("Switch Mac, currently \(name)")
+    .accessibilityIdentifier("mac.machinePicker")
   }
 
   private func remoteActivity(_ activities: [Activity], warnings: Bool = false) -> some View {
@@ -1200,7 +1141,7 @@ struct Dashboard: View {
     }
   }
 
-  // The viewport excludes the fixed header, machine picker and footer.
+  // The viewport excludes the fixed header and footer.
   // Measure the content inside it so Auto can shrink as well as grow.
   private func dashboardScroll<Content: View>(@ViewBuilder content: () -> Content) -> some View {
     let sections = content()
@@ -1248,7 +1189,10 @@ struct Dashboard: View {
             .help("Read the release notes for Codemon v\(version)")
             .accessibilityLabel("Codemon v\(version) release notes")
         }
-        Spacer()
+        Spacer(minLength: 4)
+        if !navigation.preferences && !monitor.machines.reports.isEmpty {
+          machinePicker
+        }
         Button {
           navigation.preferences.toggle()
         } label: {
@@ -1263,9 +1207,6 @@ struct Dashboard: View {
         .accessibilityLabel(navigation.preferences ? "Close Settings" : "Settings")
         .accessibilityIdentifier("mac.settingsButton")
       }.buttonStyle(.plain)
-      if !navigation.preferences && !monitor.machines.reports.isEmpty {
-        machinePicker
-      }
       if navigation.preferences {
         dashboardScroll {
           VStack(alignment: .leading, spacing: 11) {
