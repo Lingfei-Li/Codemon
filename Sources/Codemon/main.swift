@@ -171,6 +171,7 @@ extension Session {
 
 @MainActor
 final class Monitor: ObservableObject {
+  @Published var machines = DashboardMachines()
   @Published var panelHeight: CGFloat = 650
   private(set) var cachedActivity = [String: Session]()
   @Published private var sample: SystemUsage?
@@ -231,6 +232,9 @@ final class Monitor: ObservableObject {
     contextAlarm.alerted = Set(defaults.stringArray(forKey: "contextAlarmSessions") ?? [])
     sync = SyncPublisher(defaults: defaults)
     syncStatus = sync.status
+    sync.onRemoteReports = { [weak self] reports in
+      self?.machines.update(reports)
+    }
     sync.onStatusChange = { [weak self] status in
       self?.syncStatus = status
     }
@@ -632,10 +636,63 @@ struct Dashboard: View {
     NSWorkspace.shared.open([url], withApplicationAt: appURL, configuration: NSWorkspace.OpenConfiguration())
   }
 
-  private var sessions: some View {
+  private var machinePicker: some View {
+    Picker("Mac", selection: $monitor.machines.selectedID) {
+      Text("This Mac").tag(nil as String?)
+      ForEach(monitor.machines.reports) { report in
+        Text(report.name).tag(Optional(report.id))
+      }
+    }
+    .pickerStyle(.menu)
+    .accessibilityIdentifier("mac.machinePicker")
+  }
+
+  private func remoteActivity(_ activities: [Activity], warnings: Bool = false) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      sectionHeader(warnings ? "Large Context Window" : "Activity")
+      if activities.isEmpty {
+        Text("No activity to show").foregroundStyle(.secondary)
+      }
+      ForEach(activities) { activity in
+        HStack {
+          VStack(alignment: .leading, spacing: 3) {
+            Text(activity.title).lineLimit(2).help(activity.title)
+            Text(activity.agent).font(.caption).foregroundStyle(.secondary)
+          }
+          Spacer()
+          if warnings, let percent = activity.contextWarningPercent {
+            Text("\(percent)% context").foregroundStyle(.orange)
+          }
+          if activity.running {
+            Image(systemName: "play.fill").accessibilityLabel("Running")
+          }
+          if !activity.replies.isEmpty {
+            Label("\(activity.replies.count)", systemImage: "envelope.fill")
+              .foregroundStyle(.orange)
+              .accessibilityLabel("\(activity.replies.count) unread replies")
+          }
+        }
+        .font(.callout)
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .foregroundStyle(style.isSystemDefault ? Color.primary : style.text.primary.color)
+  }
+
+  private var localAgents: [AgentCount] {
     let active = monitor.snapshot.sessions.filter(\.running)
     let groups = Dictionary(grouping: monitor.ledger.unread, by: \.session)
-    return Grid(horizontalSpacing: 14, verticalSpacing: style.elevation == .crisp ? 8 : 10) {
+    return Provider.allCases.filter { $0 != .mini || Mini.installed }.map { provider in
+      let unavailable = provider == .cloud && monitor.snapshot.sessions.contains { $0.receiptsUnavailable }
+      return AgentCount(
+        name: provider.rawValue, running: active.filter { $0.provider == provider }.count,
+        unread: unavailable ? nil : groups.keys.filter { $0.hasPrefix(provider.rawValue + "/") }.count,
+        issue: monitor.snapshot.errors[provider])
+    }
+  }
+
+  private func sessions(_ agents: [AgentCount]) -> some View {
+    Grid(horizontalSpacing: 14, verticalSpacing: style.elevation == .crisp ? 8 : 10) {
       GridRow {
         Text(style.headingText("Agent")).gridColumnAlignment(.leading)
         Text(style.headingText("Running")).gridColumnAlignment(.trailing)
@@ -644,36 +701,35 @@ struct Dashboard: View {
       .font(.caption.weight(style.typography.headingWeight.swiftUI))
       .tracking(style.typography.headingTracking)
       .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
-      ForEach(Provider.allCases.filter { $0 != .mini || Mini.installed }, id: \.self) { p in
+      ForEach(agents) { agent in
+        let provider = Provider(rawValue: agent.name)
         GridRow {
           HStack {
-            Image(systemName: p.symbol).foregroundStyle(p.tint).frame(width: 19)
-            Text(p.rawValue)
+            Image(systemName: provider?.symbol ?? "terminal").foregroundStyle(provider?.tint ?? .secondary).frame(width: 19)
+            Text(agent.name)
               .fontWeight(style.typography.rowTitleWeight.swiftUI)
               .foregroundStyle(style.isSystemDefault ? .primary : style.text.primary.color)
             Spacer()
           }
-          if let error = monitor.snapshot.errors[p] {
+          if let error = agent.issue {
             Text(error)
               .font(.caption)
               .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
               .gridCellColumns(2)
           } else {
-            let count = active.filter { $0.provider == p }.count
-            let pending = groups.keys.lazy.filter { $0.hasPrefix(p.rawValue + "/") }.count
+            let count = agent.running
             Text("\(count)")
               .foregroundStyle(
                 count > 0
                   ? (style.isSystemDefault ? Color.primary : style.text.primary.color)
                   : (style.isSystemDefault ? Color.secondary : style.text.tertiary.color)
               )
-            if p == .cloud
-              && monitor.snapshot.sessions.contains(where: { $0.receiptsUnavailable })
-            {
+            if agent.unread == nil {
               Text("—")
                 .foregroundStyle(style.isSystemDefault ? .secondary : style.text.tertiary.color)
                 .help("Cloud read receipts unavailable")
             } else {
+              let pending = agent.unread ?? 0
               Text("\(pending)")
                 .foregroundStyle(
                   pending > 0
@@ -750,11 +806,11 @@ struct Dashboard: View {
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  private var agentLimits: some View {
+  private func agentLimits(_ limits: [AgentLimit]) -> some View {
     VStack(alignment: .leading, spacing: 4) {
       sectionHeader("Agent limits")
       VStack(alignment: .leading, spacing: 6) {
-        ForEach(monitor.agentLimits) { limit in
+        ForEach(limits) { limit in
           TimelineView(.periodic(from: .now, by: 60)) { context in
             VStack(alignment: .leading, spacing: 2) {
               HStack(spacing: 4) {
@@ -999,32 +1055,41 @@ struct Dashboard: View {
 
   @ViewBuilder
   private func homeSection(_ section: HomeSection, warnings: [Session]) -> some View {
+    let report = monitor.machines.selected
     switch section {
     case .usage:
-      if let usage = monitor.usage {
+      let readings = report.map { mac in
+        mac.metrics.map { UsageReading($0.label, fraction: $0.fraction, detail: $0.detail) }
+      } ?? monitor.usage?.readings ?? []
+      if !readings.isEmpty {
         VStack(alignment: .leading, spacing: 6) {
-          sectionHeader("Resource warnings")
-          UsagePanel(usage: usage)
+          sectionHeader(report == nil ? "Resource warnings" : "System usage")
+          UsagePanel(readings: readings)
         }
       }
     case .sessions:
       VStack(alignment: .leading, spacing: 6) {
         sectionHeader("Sessions")
-        sessions
+        sessions(report?.agents ?? localAgents)
       }
-    case .context: contextWarnings(warnings)
-    case .limits: agentLimits
-    case .activity: activity
+    case .context:
+      if let report { remoteActivity(report.contextWarnings, warnings: true) }
+      else { contextWarnings(warnings) }
+    case .limits: agentLimits(report.map { $0.agentLimits ?? [] } ?? monitor.agentLimits)
+    case .activity:
+      if let report { remoteActivity(report.activities) }
+      else { activity }
     }
   }
 
   private var homeSections: some View {
+    let report = monitor.machines.selected
     let warnings = ContextAlarm.exceedingSessions(monitor.snapshot.sessions, threshold: contextWarningPercent)
     let sections = navigation.layout.visible.filter { section in
       switch section {
-      case .usage: return monitor.usage != nil
-      case .context: return !warnings.isEmpty
-      case .limits: return !monitor.agentLimits.isEmpty
+      case .usage: return report.map { !$0.metrics.isEmpty } ?? (monitor.usage != nil)
+      case .context: return !(report?.contextWarnings.isEmpty ?? warnings.isEmpty)
+      case .limits: return report.map { !($0.agentLimits ?? []).isEmpty } ?? !monitor.agentLimits.isEmpty
       case .sessions, .activity: return true
       }
     }
@@ -1048,6 +1113,7 @@ struct Dashboard: View {
   }
 
   var body: some View {
+    let report = navigation.preferences ? nil : monitor.machines.selected
     VStack(spacing: contentSpacing) {
       HStack {
         Image(nsImage: NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath))
@@ -1090,6 +1156,9 @@ struct Dashboard: View {
         .accessibilityLabel(navigation.preferences ? "Close Settings" : "Settings")
         .accessibilityIdentifier("mac.settingsButton")
       }.buttonStyle(.plain)
+      if !navigation.preferences && !monitor.machines.reports.isEmpty {
+        machinePicker
+      }
       if navigation.preferences {
         ScrollView {
           VStack(alignment: .leading, spacing: 11) {
@@ -1216,11 +1285,15 @@ struct Dashboard: View {
         }
         .frame(maxHeight: .infinity)
       } else {
+        if report != nil, case .error(let message) = monitor.syncStatus {
+          Label(message, systemImage: "exclamationmark.icloud").font(.caption).foregroundStyle(.orange)
+        }
         ScrollView {
           homeSections
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.trailing, 12)
         }
+        .id(report?.id)
         // Keep the indicator in the popover margin, clear of values and buttons.
         .padding(.trailing, -12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -1242,9 +1315,15 @@ struct Dashboard: View {
             .labelStyle(.iconOnly)
         }
         .buttonStyle(.plain)
-        .help("Refresh sessions and system usage")
+        .help(report == nil ? "Refresh sessions and system usage" : "Refresh iCloud reports")
         .accessibilityIdentifier("mac.refreshButton")
-        if let date = monitor.updated {
+        if let report {
+          if report.stale {
+            Text("Stale").foregroundStyle(.orange)
+          }
+          Text("Updated \(report.updated, style: .relative) ago")
+            .help(report.updated.formatted())
+        } else if let date = monitor.updated {
           Text("Last updated \(date, style: .time)")
         } else {
           Text("Refreshing dashboard…")
