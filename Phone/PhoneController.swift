@@ -126,6 +126,8 @@ final class PhoneController: ObservableObject {
   @Published private(set) var subscriptionActive = false
   @Published private(set) var hasVerifiedAccountThisLaunch: Bool
 
+  let reviewGate: ReviewGate
+  @Published private(set) var lastSuccessfulFetch: Date?
   let isFixtureMode: Bool
 
   private let defaults: UserDefaults
@@ -144,6 +146,7 @@ final class PhoneController: ObservableObject {
     notificationManager: PhoneNotificationManager? = nil
   ) {
     let fixture = PhoneLaunchMode.isFixture
+    self.reviewGate = ReviewGate(defaults: defaults)
     self.isFixtureMode = fixture
     self.defaults = defaults
     self.notificationManager = notificationManager ?? PhoneNotificationManager(defaults: defaults)
@@ -352,6 +355,7 @@ final class PhoneController: ObservableObject {
           WidgetCenter.shared.reloadAllTimelines()
         }
       } catch {
+        if !self.isFixtureMode { self.reviewGate.recordSyncFailure() }
         self.pendingReads.removeAll { $0.token == token }
         self.recomputeDisplayedState()
         if !self.isFixtureMode, self.isNotAuthenticatedError(error) {
@@ -404,7 +408,10 @@ final class PhoneController: ObservableObject {
     await refreshNotificationStatus()
 
     let accountReady = await verifyAccountAndClearIfChanged()
-    guard accountReady else { return }
+    guard accountReady else {
+      reviewGate.recordSyncFailure()
+      return
+    }
 
     await ensureSubscribedIfNeeded()
 
@@ -412,7 +419,8 @@ final class PhoneController: ObservableObject {
     do {
       let fetched = try await SyncStore.fetch()
       syncedState = fetched
-      lastFetchedAt = Date()
+      lastSuccessfulFetch = Date()
+      lastFetchedAt = lastSuccessfulFetch
       syncIssue = nil
       recomputeDisplayedState()
       persistCachedState()
@@ -435,6 +443,7 @@ final class PhoneController: ObservableObject {
         WidgetCenter.shared.reloadAllTimelines()
       }
     } catch {
+      reviewGate.recordSyncFailure()
       if isNotAuthenticatedError(error) {
         accountStatus = .noAccount
         syncIssue = nil
@@ -820,5 +829,45 @@ final class PhoneController: ObservableObject {
       return "Couldn't save read acknowledgement because iCloud storage is full."
     }
     return "Couldn't mark replies as read: \(error.localizedDescription)"
+  }
+}
+
+// A foreground session without a background transition suggests an unexpected exit.
+// iOS may also terminate the process for reasons other than a crash.
+final class ReviewGate {
+  private let defaults: UserDefaults
+  private var inForeground = false
+
+  init(defaults: UserDefaults) {
+    self.defaults = defaults
+  }
+
+  func enterForeground() {
+    guard !inForeground else { return }
+    inForeground = true
+    if defaults.bool(forKey: "review.foreground") {
+      defaults.set(0, forKey: "review.activeDays")
+      defaults.removeObject(forKey: "review.lastActiveDay")
+    }
+    defaults.set(true, forKey: "review.foreground")
+  }
+
+  func enterBackground() {
+    guard inForeground else { return }
+    inForeground = false
+    defaults.set(false, forKey: "review.foreground")
+  }
+
+  func recordSyncFailure(now: Date = Date()) {
+    deferReviews(until: now.addingTimeInterval(86400))
+  }
+
+  private func deferReviews(until date: Date) {
+    let deadline = max(date.timeIntervalSince1970, defaults.double(forKey: "review.resumeAt"))
+    defaults.set(deadline, forKey: "review.resumeAt")
+  }
+
+  func allowsRequest(now: Date = Date()) -> Bool {
+    inForeground && now.timeIntervalSince1970 >= defaults.double(forKey: "review.resumeAt")
   }
 }
