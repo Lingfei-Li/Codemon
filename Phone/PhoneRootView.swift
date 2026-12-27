@@ -216,6 +216,9 @@ struct PhoneRootView: View {
           .foregroundStyle(style.text.secondary.color)
       }
       .accessibilityIdentifier("phone.loadingState")
+    } else if controller.accountStatus == .noAccount {
+      macSetupView
+        .accessibilityIdentifier("phone.accountUnavailableState")
     } else if !controller.isFixtureMode && controller.accountStatus != .available
       && controller.accountStatus != .checking
     {
@@ -233,24 +236,87 @@ struct PhoneRootView: View {
         .disabled(controller.isRefreshing)
       }
       .accessibilityIdentifier("phone.syncIssueState")
-    } else {
+    } else if controller.isFixtureMode {
       ContentUnavailableView {
         Label("No Macs Synced Yet", systemImage: "laptopcomputer.and.iphone")
       } description: {
-        Text(
-          controller.isFixtureMode
-            ? "The fixture file has no Mac reports. Add a device report to Documents/dashboard.json and pull to refresh."
-            : "Open Codemon on a Mac signed in to the same iCloud account. Sessions, unread replies, and system usage will appear here."
-        )
+        Text("The fixture file has no Mac reports. Add a device report to Documents/dashboard.json and pull to refresh.")
       } actions: {
-        Button("Refresh") {
-          Task { await controller.refresh(reason: .manual) }
-        }
-        .buttonStyle(.borderedProminent)
-        .disabled(controller.isRefreshing)
+        refreshButton
       }
       .accessibilityIdentifier("phone.emptyState")
+    } else {
+      macSetupView
+        .accessibilityIdentifier("phone.emptyState")
     }
+  }
+
+  private var macSetupView: some View {
+    VStack(spacing: 20) {
+      Image(systemName: "laptopcomputer.and.iphone")
+        .font(.system(size: 48))
+        .foregroundStyle(style.accents.primary.color)
+        .accessibilityHidden(true)
+
+      Text("Start on your Mac")
+        .font(.title.bold())
+        .accessibilityAddTraits(.isHeader)
+
+      VStack(alignment: .leading, spacing: 20) {
+        setupStep(1, "Install Codemon for Mac",
+          "On your Mac, visit codemon.io and select Download DMG. Open the disk image and drag Codemon to Applications.") {
+          ShareLink(item: URL(string: "https://codemon.io/")!) {
+            Label("Share Mac download link", systemImage: "square.and.arrow.up")
+              .foregroundStyle(style.text.onAccent.color)
+          }
+          .buttonStyle(.borderedProminent)
+          .accessibilityIdentifier("phone.shareMacLink")
+        }
+
+        setupStep(2, "Use the same Apple Account",
+          controller.accountStatus == .noAccount
+            ? "You’re signed out of iCloud on this iPhone. Open Settings and sign in with the Apple Account you use on your Mac."
+            : "Check that your Mac and iPhone are signed in to iCloud with the same Apple Account.")
+
+        setupStep(3, "Turn on Sync via iCloud",
+          "Open Codemon from Applications. Click its menu bar icon, open Settings and turn on Sync via iCloud. Then refresh here.")
+      }
+
+      refreshButton
+    }
+    .foregroundStyle(style.text.primary.color)
+    .frame(maxWidth: 440)
+    .fixedSize(horizontal: false, vertical: true)
+  }
+
+  private func setupStep<Content: View>(
+    _ number: Int, _ title: String, _ detail: String,
+    @ViewBuilder action: () -> Content = { EmptyView() }
+  ) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 12) {
+      Text("\(number)")
+        .font(.subheadline.bold())
+        .foregroundStyle(style.text.onAccent.color)
+        .frame(width: 28, height: 28)
+        .background(style.accents.primaryFill.color, in: Circle())
+        .accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 6) {
+        Text(title).font(.headline)
+        Text(detail)
+          .fixedSize(horizontal: false, vertical: true)
+          .font(.subheadline)
+          .foregroundStyle(style.text.secondary.color)
+        action()
+      }
+    }
+  }
+
+  private var refreshButton: some View {
+    Button("Refresh") {
+      Task { await controller.refresh(reason: .manual) }
+    }
+    .buttonStyle(.bordered)
+    .disabled(controller.isRefreshing)
   }
 
   private var accountUnavailableView: some View {
