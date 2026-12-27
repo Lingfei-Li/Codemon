@@ -641,13 +641,36 @@ struct Dashboard: View {
   }
 
   private var machinePicker: some View {
-    Picker("Mac", selection: $monitor.machines.selectedID) {
-      Text("This Mac").tag(nil as String?)
-      ForEach(monitor.machines.reports) { report in
-        Text(report.name).tag(Optional(report.id))
+    let report = monitor.machines.selected
+    let name = report?.name ?? DeviceIdentity.computerName()
+    return Menu {
+      Button {
+        monitor.machines.selectedID = nil
+      } label: {
+        if report == nil { Label("This Mac", systemImage: "checkmark") }
+        else { Text("This Mac") }
       }
+      ForEach(monitor.machines.reports) { machine in
+        Button {
+          monitor.machines.selectedID = machine.id
+        } label: {
+          if machine.id == report?.id { Label(machine.name, systemImage: "checkmark") }
+          else { Text(machine.name) }
+        }
+      }
+    } label: {
+      HStack(spacing: 4) {
+        Text(name).lineLimit(1).truncationMode(.tail)
+        Image(systemName: "chevron.up.chevron.down")
+          .font(.caption2.weight(.semibold))
+      }
+      .font(.caption.weight(.medium))
+      .foregroundStyle(style.isSystemDefault ? .primary : style.text.primary.color)
     }
-    .pickerStyle(.menu)
+    .menuStyle(.borderlessButton)
+    .fixedSize(horizontal: false, vertical: true)
+    .frame(maxWidth: 140)
+    .accessibilityLabel("Switch Mac, currently \(name)")
     .accessibilityIdentifier("mac.machinePicker")
   }
 
@@ -1118,7 +1141,7 @@ struct Dashboard: View {
     }
   }
 
-  // The viewport excludes the fixed header, machine picker and footer.
+  // The viewport excludes the fixed header and footer.
   // Measure the content inside it so Auto can shrink as well as grow.
   private func dashboardScroll<Content: View>(@ViewBuilder content: () -> Content) -> some View {
     let sections = content()
@@ -1166,7 +1189,10 @@ struct Dashboard: View {
             .help("Read the release notes for Codemon v\(version)")
             .accessibilityLabel("Codemon v\(version) release notes")
         }
-        Spacer()
+        Spacer(minLength: 4)
+        if !navigation.preferences && !monitor.machines.reports.isEmpty {
+          machinePicker
+        }
         Button {
           navigation.preferences.toggle()
         } label: {
@@ -1181,9 +1207,6 @@ struct Dashboard: View {
         .accessibilityLabel(navigation.preferences ? "Close Settings" : "Settings")
         .accessibilityIdentifier("mac.settingsButton")
       }.buttonStyle(.plain)
-      if !navigation.preferences && !monitor.machines.reports.isEmpty {
-        machinePicker
-      }
       if navigation.preferences {
         dashboardScroll {
           VStack(alignment: .leading, spacing: 11) {
