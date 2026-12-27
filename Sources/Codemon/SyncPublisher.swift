@@ -350,6 +350,20 @@ struct PublishDigest: Equatable {
   }
 }
 
+struct DashboardMachines {
+  private(set) var reports: [MacReport] = []
+  var selectedID: String?
+
+  var selected: MacReport? {
+    reports.first { $0.id == selectedID }
+  }
+
+  mutating func update(_ reports: [MacReport]) {
+    self.reports = reports
+    if selected == nil { selectedID = nil }
+  }
+}
+
 @MainActor
 final class SyncPublisher {
   nonisolated static let enabledKey = "icloudSync"
@@ -371,6 +385,7 @@ final class SyncPublisher {
   }
 
   var onStatusChange: ((SyncStatus) -> Void)?
+  var onRemoteReports: (([MacReport]) -> Void)?
   var onAcknowledge: ((Set<String>) -> Void)?
 
   private var latestReport: MacReport?
@@ -527,6 +542,7 @@ final class SyncPublisher {
   }
 
   private func resetSyncState() {
+    onRemoteReports?([])
     lastPublishedDigest = nil
     lastPublishedAt = .distantPast
     nextRetryAt = .distantPast
@@ -567,10 +583,7 @@ final class SyncPublisher {
       guard let self else { return }
       do {
         let result = try await self.publishHandler(reportToSend)
-        guard !Task.isCancelled, self.enabled else {
-          self.inFlight = nil
-          return
-        }
+        guard !Task.isCancelled, self.enabled else { return }
         self.consecutiveFailures = 0
         self.nextRetryAt = .distantPast
         self.lastPublishedAt = self.clock()
@@ -584,6 +597,11 @@ final class SyncPublisher {
         } else {
           self.lastPublishedDigest = digestToSend
         }
+        let others = result.state.devices.values.filter { $0.id != self.deviceID }.sorted {
+          let order = $0.name.localizedStandardCompare($1.name)
+          return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
+        }
+        self.onRemoteReports?(others)
         self.status = .synced(self.lastPublishedAt)
         self.inFlight = nil
 
@@ -592,10 +610,7 @@ final class SyncPublisher {
         }
         self.evaluateAndSchedule()
       } catch {
-        guard !Task.isCancelled, self.enabled else {
-          self.inFlight = nil
-          return
-        }
+        guard !Task.isCancelled, self.enabled else { return }
         self.inFlight = nil
         self.handleFailure(error)
       }
@@ -603,6 +618,11 @@ final class SyncPublisher {
   }
 
   private func handleFailure(_ error: Error) {
+    if let syncError = error as? SyncError,
+      [.noAccount, .restricted, .notConfigured].contains(syncError)
+    {
+      onRemoteReports?([])
+    }
     if let syncError = error as? SyncError, syncError == .notConfigured {
       status = .unavailable
       return

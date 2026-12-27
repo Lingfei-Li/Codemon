@@ -507,6 +507,52 @@ final class SyncTests: XCTestCase {
   // MARK: - Mac SyncPublisher
 
   @MainActor
+  func testDashboardMachinesFollowSyncAndClearOnAccountChangeOrDisable() async {
+    let suite = "codemon.test.machines.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set(true, forKey: SyncPublisher.enabledKey)
+    let studio = sampleReport()
+    let mini = sampleReport(deviceID: "mac-b", name: "Mini")
+    let reports = Box([studio.id: studio, mini.id: mini])
+    let publisher = SyncPublisher(defaults: defaults, isAvailable: true) { local in
+      var devices = reports.value
+      devices[local.id] = local
+      return SyncPublishResult(state: SyncState(devices: devices), acknowledged: [])
+    }
+    var machines = DashboardMachines()
+    publisher.onRemoteReports = { machines.update($0) }
+    publisher.update(snapshot: Snapshot(), ledger: Ledger(), usage: nil)
+    await publisher.waitForIdle()
+    XCTAssertEqual(machines.reports, [mini, studio])
+    XCTAssertNil(machines.selected)
+    machines.selectedID = studio.id
+    XCTAssertEqual(machines.selected, studio)
+    let refreshed = sampleReport(updated: t0.addingTimeInterval(60), running: true)
+    reports.value[studio.id] = refreshed
+    publisher.requestSync()
+    await publisher.waitForIdle()
+    XCTAssertEqual(machines.selected, refreshed)
+    machines.selectedID = nil
+    XCTAssertNil(machines.selected)
+    machines.selectedID = mini.id
+    reports.value[mini.id] = nil
+    publisher.requestSync()
+    await publisher.waitForIdle()
+    XCTAssertNil(machines.selectedID)
+    machines.selectedID = studio.id
+    publisher.handleAccountChange()
+    XCTAssertTrue(machines.reports.isEmpty)
+    XCTAssertNil(machines.selectedID)
+    await publisher.waitForIdle()
+    XCTAssertEqual(machines.reports, [refreshed])
+    machines.selectedID = studio.id
+    publisher.setEnabled(false)
+    XCTAssertTrue(machines.reports.isEmpty)
+    XCTAssertNil(machines.selectedID)
+  }
+
+  @MainActor
   func testPublisherPublishesChangesASAPAndHeartbeatAt60Seconds() async {
     let suiteName = "codemon.test.pub.\(UUID().uuidString)"
     let defaults = UserDefaults(suiteName: suiteName)!

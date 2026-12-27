@@ -98,6 +98,8 @@ brew install --cask lingfei-li/tap/codemon
 
 CPU 和内存使用率都超过了 **90%**，因此出现在菜单栏中。硬盘使用率仍只在面板里显示。进入 **Settings → Resource warnings** 可分别调整三项阈值，设为 **100%** 可关闭单项警告，也可一键全部恢复到 **90%**。开启 **Network activity in menu bar** 后可查看上传 ↑ 和下载 ↓ 速率。
 
+**查看其他 Mac。** 在每台 Mac 上使用支持 CloudKit 的版本，登录同一个 Apple 账户并开启 **Settings → Sync via iCloud**。其他 Mac 同步后，在仪表盘顶部的 **Mac** 菜单中选择要查看的只读报告，或选择 **This Mac** 返回本机。刷新可获取最新的同步报告。**Stale** 表示报告已超过三分钟。菜单栏数据与提醒始终来自本机。
+
 ### 主题
 
 在 **Settings → Home layout** 中可调整面板高度、各区块的顺序和高度。选择 **Auto** 可按内容自动调整。隐藏区块后仍会收到提醒。点击 **Reset layout** 即可恢复默认布局。

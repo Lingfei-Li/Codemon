@@ -98,6 +98,8 @@ One macOS notification updates as replies arrive. For the example above, **Codex
 
 CPU and RAM have crossed **90%**, so both appear in the menu bar. SSD usage stays in the panel. In **Settings → Resource warnings**, set each threshold separately, use **100%** to silence one warning, or reset all three to **90%**. Enable **Network activity in menu bar** for upload ↑ and download ↓ speeds.
 
+**View another Mac.** Sign in to the same Apple Account and enable **Settings → Sync via iCloud** on each Mac using a CloudKit-enabled build. Once another Mac syncs, use the **Mac** menu at the top of the dashboard to switch between its read-only report and **This Mac**. Refresh retrieves the latest synced report. **Stale** means the report is over three minutes old. Menu bar stats and alerts always follow this Mac.
+
 ### Themes
 
 Open **Settings → Home layout** to resize the dashboard, reorder sections or set their heights. Choose **Auto** to fit the content. Hidden sections still send alerts. Use **Reset layout** to restore the defaults.

@@ -247,7 +247,7 @@ final class SystemSampler {
 }
 
 struct UsagePanel: View {
-  let usage: SystemUsage
+  let readings: [UsageReading]
   @Environment(\.appearanceStyle) private var style
 
   private func warningFill(for reading: UsageReading) -> Color? {
@@ -268,7 +268,7 @@ struct UsagePanel: View {
 
   var body: some View {
     VStack(spacing: style.elevation == .crisp ? 7 : 9) {
-      ForEach(usage.readings, id: \.label) { reading in
+      ForEach(readings, id: \.label) { reading in
         let barWarning = warningFill(for: reading)
         let textWarning = warningInk(for: reading)
         HStack(spacing: 9) {
