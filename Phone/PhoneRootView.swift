@@ -1,4 +1,5 @@
 import SwiftUI
+import StoreKit
 import UIKit
 
 struct PhoneRootView: View {
@@ -6,6 +7,12 @@ struct PhoneRootView: View {
   @Binding var appearanceID: String
   @Binding var darkMode: AppearanceColorScheme
   @Environment(\.appearanceStyle) private var style
+  @Environment(\.requestReview) private var requestReview
+  @Environment(\.scenePhase) private var scenePhase
+  @AppStorage("review.activeDays") private var reviewActiveDays = 0
+  @AppStorage("review.lastActiveDay") private var reviewLastActiveDay = 0.0
+  @AppStorage("review.requestedVersion") private var reviewRequestedVersion = ""
+  @State private var visitStarted: Date?
   @State private var showingSettings = false
 
   var body: some View {
@@ -71,6 +78,40 @@ struct PhoneRootView: View {
         PhoneSettingsView(controller: controller, appearanceID: $appearanceID, darkMode: $darkMode)
       }
     }
+    .onChange(of: scenePhase, initial: true) { _, phase in
+      guard !controller.isFixtureMode else { return }
+      if phase == .active, visitStarted == nil {
+        controller.reviewGate.enterForeground()
+        visitStarted = Date()
+      } else if phase == .background {
+        controller.reviewGate.enterBackground()
+        visitStarted = nil
+      }
+    }
+    .task(id: canConsiderReview) {
+      guard canConsiderReview else { return }
+      let today = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970
+      if reviewLastActiveDay != today {
+        reviewLastActiveDay = today
+        reviewActiveDays += 1
+      }
+      let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
+      guard reviewActiveDays >= 3, reviewRequestedVersion != version,
+        controller.reviewGate.allowsRequest() else { return }
+      try? await Task.sleep(for: .seconds(10))
+      guard !Task.isCancelled, canConsiderReview, controller.reviewGate.allowsRequest() else { return }
+      reviewRequestedVersion = version
+      requestReview()
+    }
+  }
+
+  private var canConsiderReview: Bool {
+    guard scenePhase == .active, !showingSettings, !controller.isFixtureMode,
+      let visitStarted, let fetched = controller.lastSuccessfulFetch, fetched >= visitStarted,
+      controller.accountStatus == .available, !controller.isRefreshing,
+      controller.syncIssue == nil, controller.writeError == nil,
+      let report = controller.selectedReport else { return false }
+    return !report.stale
   }
 
   // MARK: - Dashboard Content
