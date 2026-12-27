@@ -640,15 +640,97 @@ struct Dashboard: View {
     NSWorkspace.shared.open([url], withApplicationAt: appURL, configuration: NSWorkspace.OpenConfiguration())
   }
 
+  private func machineIcon(_ name: String) -> String {
+    let name = name.lowercased()
+    if name.contains("mini") { return "macmini.fill" }
+    if name.contains("studio") { return "macstudio.fill" }
+    if name.contains("imac") { return "desktopcomputer" }
+    if name.contains("mac pro") { return "macpro.gen3.fill" }
+    return "laptopcomputer"
+  }
+
   private var machinePicker: some View {
-    Picker("Mac", selection: $monitor.machines.selectedID) {
-      Text("This Mac").tag(nil as String?)
-      ForEach(monitor.machines.reports) { report in
-        Text(report.name).tag(Optional(report.id))
+    TimelineView(.periodic(from: .now, by: 15)) { context in
+      let report = monitor.machines.selected
+      let name = report?.name ?? DeviceIdentity.computerName()
+      let stale = report.map { context.date.timeIntervalSince($0.updated) > 180 } ?? false
+      HStack(spacing: 10) {
+        Image(systemName: machineIcon(name))
+          .font(.subheadline.weight(.semibold))
+          .foregroundStyle(stale ? style.accents.warningInk.color : style.accents.primaryInk.color)
+          .frame(width: 32, height: 32)
+          .background(
+            stale ? style.accents.warningTint.color : style.accents.primaryTint.color,
+            in: RoundedRectangle(cornerRadius: CGFloat(style.radii.control), style: .continuous)
+          )
+          .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 2) {
+          Menu {
+            Button {
+              monitor.machines.selectedID = nil
+            } label: {
+              Label("This Mac", systemImage: report == nil ? "checkmark" : machineIcon(DeviceIdentity.computerName()))
+            }
+            ForEach(monitor.machines.reports) { machine in
+              Button {
+                monitor.machines.selectedID = machine.id
+              } label: {
+                let isStale = context.date.timeIntervalSince(machine.updated) > 180
+                Label {
+                  Text(machine.name)
+                  Text("\(machine.running) running · \(machine.unreadThreadCount) unread" + (isStale ? " · Stale" : ""))
+                } icon: {
+                  Image(systemName: machine.id == report?.id ? "checkmark" : machineIcon(machine.name))
+                }
+              }
+            }
+          } label: {
+            HStack(spacing: 4) {
+              Text(name)
+                .font(.system(.headline, design: style.typography.titleDesign.swiftUI, weight: style.typography.titleWeight.swiftUI))
+                .foregroundStyle(style.text.primary.color)
+                .lineLimit(1)
+              Image(systemName: "chevron.up.chevron.down")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(style.text.secondary.color)
+            }
+          }
+          .menuStyle(.borderlessButton)
+          .fixedSize(horizontal: false, vertical: true)
+          .accessibilityLabel("Switch Mac, currently \(name)")
+          .accessibilityIdentifier("mac.machinePicker")
+          Text(report.map { "Updated " + $0.updated.formatted(date: .omitted, time: .shortened) } ?? "This Mac")
+            .font(.caption)
+            .foregroundStyle(stale ? style.accents.warningInk.color : style.text.secondary.color)
+            .lineLimit(1)
+        }
+        Spacer(minLength: 8)
+        HStack(spacing: 5) {
+          if stale {
+            Image(systemName: "exclamationmark.triangle.fill").font(.caption2.weight(.bold))
+          } else {
+            Circle().fill(style.accents.primary.color).frame(width: 6, height: 6)
+          }
+          Text(stale ? "Stale" : "Live").font(.caption.weight(.semibold))
+        }
+        .foregroundStyle(stale ? style.accents.warningInk.color : style.accents.primaryInk.color)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 4)
+        .background(
+          stale ? style.accents.warningTint.color : style.accents.primaryTint.color,
+          in: RoundedRectangle(cornerRadius: style.badgeCornerRadius(height: 24), style: .continuous)
+        )
+      }
+      .padding(.horizontal, CGFloat(style.typography.cardPaddingHorizontal))
+      .padding(.vertical, CGFloat(style.typography.cardPaddingVertical))
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(style.surfaces.card.color, in: RoundedRectangle(cornerRadius: CGFloat(style.radii.card), style: .continuous))
+      .overlay {
+        RoundedRectangle(cornerRadius: CGFloat(style.radii.card), style: .continuous)
+          .strokeBorder(stale ? style.accents.warning.color.opacity(0.36) : style.borders.subtle.color,
+                        lineWidth: stale ? CGFloat(style.borders.emphasizedWidth) : CGFloat(style.borders.width))
       }
     }
-    .pickerStyle(.menu)
-    .accessibilityIdentifier("mac.machinePicker")
   }
 
   private func remoteActivity(_ activities: [Activity], warnings: Bool = false) -> some View {
