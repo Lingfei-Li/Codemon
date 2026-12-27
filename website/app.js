@@ -307,6 +307,8 @@
     });
   }
 
+  let iphoneCopyToastTimer = null;
+
   async function copyText(text, button) {
     let copied = false;
     try {
@@ -324,20 +326,37 @@
       textarea.setAttribute("readonly", "");
       textarea.style.position = "fixed";
       textarea.style.opacity = "0";
-      document.body.appendChild(textarea);
+      const installMenu = button.closest(".iphone-install");
+      (installMenu || document.body).appendChild(textarea);
       textarea.select();
       try {
         copied = document.execCommand("copy");
       } catch {
         copied = false;
       }
-      document.body.removeChild(textarea);
+      textarea.remove();
+      if (installMenu && installMenu.open) button.focus();
     }
 
+    const isQrButton = button.classList.contains("iphone-qr-frame");
+    const isAppStoreLink = button.getAttribute("data-copy-target") === "iphone-app-url";
     const originalLabel = button.dataset.origLabel || button.textContent;
-    button.dataset.origLabel = originalLabel;
-    button.textContent = copied ? "Copied!" : "Select & copy";
-    button.classList.toggle("is-copied", copied);
+    if (!isQrButton) {
+      button.dataset.origLabel = originalLabel;
+      button.textContent = copied ? "Copied!" : "Select & copy";
+      button.classList.toggle("is-copied", copied);
+    }
+
+    if (isAppStoreLink) {
+      const toast = document.getElementById("iphone-copy-toast");
+      if (toast) {
+        window.clearTimeout(iphoneCopyToastTimer);
+        toast.hidden = true;
+        toast.textContent = copied ? "★  LINK COPIED!" : "COPY FAILED — SELECT LINK";
+        toast.hidden = false;
+        iphoneCopyToastTimer = window.setTimeout(() => { toast.hidden = true; }, 2200);
+      }
+    }
 
     if (copyLiveRegion) {
       copyLiveRegion.textContent = copied
@@ -355,10 +374,12 @@
       });
     }
 
-    window.setTimeout(() => {
-      button.textContent = originalLabel;
-      button.classList.remove("is-copied");
-    }, 1800);
+    if (!isQrButton) {
+      window.setTimeout(() => {
+        button.textContent = originalLabel;
+        button.classList.remove("is-copied");
+      }, 1800);
+    }
   }
 
   document.querySelectorAll("[data-copy-target]").forEach((button) => {
