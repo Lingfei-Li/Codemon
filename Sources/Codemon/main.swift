@@ -412,8 +412,9 @@ private struct HomeLayoutEditor: View {
     VStack(alignment: .leading, spacing: 8) {
       HStack {
         Picker("Dashboard height", selection: $layout.panelHeight) {
+          Text("Auto").tag(Int?.none)
           ForEach(HomeLayout.panelHeights, id: \.self) { height in
-            Text("\(height) pt").tag(height)
+            Text("\(height) pt").tag(Optional(height))
           }
         }
         .fixedSize()
@@ -446,7 +447,7 @@ private struct HomeLayoutEditor: View {
           moveButton(section, up: false)
         }
       }
-      Text("Auto fits all rows. For shorter sections, use Show all to expand them. Hiding a section keeps its alerts active.")
+      Text("Auto fits the dashboard to the screen and its contents. Use Show all to expand shorter sections. Hiding a section keeps its alerts active.")
         .font(.caption)
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
@@ -470,7 +471,7 @@ private struct HomeLayoutEditor: View {
 struct Dashboard: View {
   @ObservedObject var monitor: Monitor
   @ObservedObject var navigation: DashboardNavigation
-  var onHeightChange: (() -> Void)? = nil
+  var onHeightChange: ((CGFloat?) -> Void)? = nil
   var onAppearanceChange: ((AppearanceColorScheme) -> Void)? = nil
   @AppStorage("newAlerts") var newAlerts = true
   @AppStorage("reminders") var reminders = true
@@ -568,46 +569,49 @@ struct Dashboard: View {
     .foregroundStyle(style.isSystemDefault ? .primary : style.text.primary.color)
   }
 
-  private func settingsSection<Content: View>(
+  private func settingsSection<Content: View, Accessory: View>(
     _ title: String, isExpanded: Binding<Bool>, summary: String? = nil,
+    @ViewBuilder accessory: () -> Accessory = { EmptyView() },
     @ViewBuilder content: () -> Content
   ) -> some View {
     VStack(alignment: .leading, spacing: 8) {
-      Button {
-        isExpanded.wrappedValue.toggle()
-      } label: {
-        HStack(spacing: 7) {
-          Image(systemName: isExpanded.wrappedValue ? "chevron.down" : "chevron.right")
-            .font(.caption.weight(.semibold))
-            .frame(width: 12)
-            .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
-          sectionHeader(title)
-          Spacer(minLength: 4)
-          if let summary {
-            Text(summary)
-              .font(.caption.weight(.medium))
+      HStack(spacing: 6) {
+        Button {
+          isExpanded.wrappedValue.toggle()
+        } label: {
+          HStack(spacing: 7) {
+            Image(systemName: isExpanded.wrappedValue ? "chevron.down" : "chevron.right")
+              .font(.caption.weight(.semibold))
+              .frame(width: 12)
               .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
-              .lineLimit(1)
+            sectionHeader(title)
+            Spacer(minLength: 4)
+            if let summary {
+              Text(summary)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
+                .lineLimit(1)
+            }
           }
+          .frame(minHeight: 22)
+          .contentShape(Rectangle())
         }
-        .frame(minHeight: 22)
-        .contentShape(Rectangle())
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue(isExpanded.wrappedValue ? "Expanded" : "Collapsed")
+        if isExpanded.wrappedValue { accessory() }
       }
-      .buttonStyle(.plain)
-      .accessibilityLabel(title)
-      .accessibilityValue(isExpanded.wrappedValue ? "Expanded" : "Collapsed")
       if isExpanded.wrappedValue { content() }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
   private var resourceWarnings: some View {
-    settingsSection("Resource warnings", isExpanded: $resourcesOpen) {
-      HStack {
-        Spacer()
-        Button("Reset to \(WarningThresholds.standard)%") { monitor.thresholds = WarningThresholds() }
-          .disabled(monitor.thresholds == WarningThresholds())
-      }
+    settingsSection("Resource warnings", isExpanded: $resourcesOpen, accessory: {
+      Button("Reset to \(WarningThresholds.standard)%") { monitor.thresholds = WarningThresholds() }
+        .fixedSize()
+        .disabled(monitor.thresholds == WarningThresholds())
+    }) {
       thresholdRow("CPU", $monitor.thresholds.cpu)
       thresholdRow("RAM", $monitor.thresholds.ram)
       thresholdRow("SSD", $monitor.thresholds.ssd)
@@ -812,6 +816,8 @@ struct Dashboard: View {
       VStack(alignment: .leading, spacing: 6) {
         ForEach(limits) { limit in
           TimelineView(.periodic(from: .now, by: 60)) { context in
+            // A scan can deliver a newer reading between minute ticks.
+            let now = max(context.date, Date())
             VStack(alignment: .leading, spacing: 2) {
               HStack(spacing: 4) {
                 Text("\(limit.provider) · \(limit.window)")
@@ -819,8 +825,8 @@ struct Dashboard: View {
                   .lineLimit(1)
                   .minimumScaleFactor(0.7)
                 Spacer(minLength: 4)
-                if let reset = limit.reset, !(limit.remaining == 100 && reset <= context.date) {
-                  Text(AgentLimit.resetDescription(reset, now: context.date))
+                if let reset = limit.reset, !(limit.remaining == 100 && reset <= now) {
+                  Text(AgentLimit.resetDescription(reset, now: now))
                     .font(.caption)
                     .fixedSize()
                 }
@@ -829,7 +835,7 @@ struct Dashboard: View {
                 HStack(spacing: 3) {
                   Text("\(limit.remaining)% remaining")
                   if let observed = limit.observed {
-                    Text("(as of \(AgentLimit.observationDescription(observed, now: context.date)))")
+                    Text("(as of \(AgentLimit.observationDescription(observed, now: now)))")
                       .foregroundStyle(.secondary)
                   }
                 }
@@ -837,12 +843,12 @@ struct Dashboard: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 Spacer(minLength: 4)
-                if let exhaustion = limit.upcomingExhaustion(at: context.date) {
-                  Text(AgentLimit.exhaustionDescription(exhaustion, now: context.date))
+                if let forecast = limit.forecastStatus(at: now) {
+                  Text(forecast)
                     .font(.caption2)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                    .foregroundStyle(Color.orange)
+                    .foregroundStyle(limit.upcomingExhaustion(at: now) != nil || limit.remaining == 0 ? Color.orange : Color.secondary)
                     .help("Blends the average since tracking began this window with medium and short-term usage. Longer trends carry more weight.")
                 }
               }
@@ -1112,6 +1118,25 @@ struct Dashboard: View {
     }
   }
 
+  // The viewport excludes the fixed header, machine picker and footer.
+  // Measure the content inside it so Auto can shrink as well as grow.
+  private func dashboardScroll<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+    let sections = content()
+    return GeometryReader { viewport in
+      let fixedHeight = monitor.panelHeight - viewport.size.height
+      ScrollView {
+        sections
+          .fixedSize(horizontal: false, vertical: true)
+          .onGeometryChange(for: CGFloat.self) { proxy in
+            ceil(proxy.size.height + fixedHeight)
+          } action: { height in
+            onHeightChange?(height)
+          }
+      }
+      .scrollBounceBehavior(.basedOnSize)
+    }
+  }
+
   var body: some View {
     let report = navigation.preferences ? nil : monitor.machines.selected
     VStack(spacing: contentSpacing) {
@@ -1160,7 +1185,7 @@ struct Dashboard: View {
         machinePicker
       }
       if navigation.preferences {
-        ScrollView {
+        dashboardScroll {
           VStack(alignment: .leading, spacing: 11) {
             settingsSection("Home layout", isExpanded: $homeOpen) {
               HomeLayoutEditor(layout: $navigation.layout)
@@ -1224,6 +1249,10 @@ struct Dashboard: View {
                   monitor.setSyncEnabled(enabled)
                 }
                 .foregroundStyle(style.isSystemDefault ? .primary : style.text.primary.color)
+              Text("The iPhone companion requires iCloud sync. Sign in to iCloud with the same Apple Account on both devices.")
+                .font(.callout)
+                .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
+                .fixedSize(horizontal: false, vertical: true)
               HStack(spacing: 6) {
                 Circle().fill(syncDotColor(monitor.syncStatus)).frame(width: 7, height: 7)
                 switch monitor.syncStatus {
@@ -1288,7 +1317,7 @@ struct Dashboard: View {
         if report != nil, case .error(let message) = monitor.syncStatus {
           Label(message, systemImage: "exclamationmark.icloud").font(.caption).foregroundStyle(.orange)
         }
-        ScrollView {
+        dashboardScroll {
           homeSections
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.trailing, 12)
@@ -1346,15 +1375,22 @@ struct Dashboard: View {
     .environment(\.appearanceStyle, style)
     .tint(style.isSystemDefault ? .teal : style.accents.primary.color)
     .preferredColorScheme(effectiveColorScheme.preferredColorScheme)
-    .onChange(of: navigation.layout.panelHeight) { onHeightChange?() }
+    .onChange(of: navigation.layout.panelHeight) { onHeightChange?(nil) }
     .onChange(of: effectiveColorScheme, initial: true) { _, scheme in
       onAppearanceChange?(scheme)
     }
   }
 }
 
+extension NSAttributedString {
+  func canReplaceMenuTitle(_ current: NSAttributedString, popoverShown: Bool) -> Bool {
+    // AppKit follows the variable-width status button as it resizes.
+    !popoverShown || size().width == current.size().width
+  }
+}
+
 @MainActor
-final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate, NSPopoverDelegate {
   let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   let popover = NSPopover()
   let monitor = Monitor()
@@ -1411,10 +1447,11 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
       systemSymbolName: "waveform.path.ecg", accessibilityDescription: "Codemon")
     item.button?.imagePosition = .imageLeading
     popover.behavior = .transient
+    popover.delegate = self
     applySavedPopoverAppearance()
     let host = NSHostingController(
-      rootView: Dashboard(monitor: monitor, navigation: navigation, onHeightChange: { [weak self] in
-        self?.resizeDashboard()
+      rootView: Dashboard(monitor: monitor, navigation: navigation, onHeightChange: { [weak self] height in
+        self?.resizeDashboard(contentHeight: height)
       }) { [weak self] scheme in
         self?.applyPopoverAppearance(scheme)
       })
@@ -1481,7 +1518,9 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
       title.addAttribute(
         .font, value: menuFont,
         range: NSRange(location: 0, length: title.length))
-      item.button?.attributedTitle = title
+      if let button = item.button, title.canReplaceMenuTitle(button.attributedTitle, popoverShown: popover.isShown) {
+        button.attributedTitle = title
+      }
       item.button?.toolTip = "Codemon · \(running) running · \(unread) unread"
         + " · \(contextCount) sessions at or above context limit" + suffix.string
         + (monitor.networkMonitoring ? " · Network ↑ \(monitor.usage?.network.map { NetworkRates.format($0.upload) } ?? "—") ↓ \(monitor.usage?.network.map { NetworkRates.format($0.download) } ?? "—")" : "")
@@ -1507,10 +1546,19 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
   @objc func toggle() {
     if popover.isShown { popover.performClose(nil) } else { show() }
   }
-  private func resizeDashboard() {
+  func popoverDidClose(_ notification: Notification) {
+    // Rebuild from the latest readings, including changes made in Settings.
+    monitor.changed?()
+  }
+  private var measuredHeight: CGFloat = 650
+
+  private func resizeDashboard(contentHeight: CGFloat? = nil) {
+    if let contentHeight { measuredHeight = contentHeight }
     let screen = item.button?.window?.screen ?? NSScreen.main
-    monitor.panelHeight = min(CGFloat(navigation.layout.panelHeight), (screen?.visibleFrame.height ?? 700) - 40)
-    popover.contentSize = NSSize(width: 392, height: monitor.panelHeight)
+    let height = navigation.layout.resolvedHeight(content: measuredHeight, screen: screen?.visibleFrame.height ?? 700)
+    if monitor.panelHeight != height { monitor.panelHeight = height }
+    let size = NSSize(width: 392, height: height)
+    if popover.contentSize != size { popover.contentSize = size }
   }
 
   func show() {

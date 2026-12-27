@@ -4,6 +4,30 @@ import XCTest
 @testable import Codemon
 
 final class SystemUsageTests: XCTestCase {
+  func testPopoverDefersMenuWidthChangesUntilClose() {
+    func title(_ count: Int, badgeWidth: CGFloat? = nil) -> NSAttributedString {
+      let text = NSMutableAttributedString(string: " \(count)  ○ 0")
+      if let badgeWidth {
+        let badge = NSTextAttachment()
+        badge.bounds = NSRect(x: 0, y: -5, width: badgeWidth, height: 22)
+        badge.image = NSImage(size: badge.bounds.size)
+        text.append(NSAttributedString(attachment: badge))
+      }
+      text.addAttribute(.font, value: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium),
+                        range: NSRange(location: 0, length: text.length))
+      return text
+    }
+    let plain = title(1)
+    let badge = title(1, badgeWidth: 32)
+    XCTAssertTrue(title(2).canReplaceMenuTitle(plain, popoverShown: true))
+    XCTAssertFalse(title(10).canReplaceMenuTitle(plain, popoverShown: true))
+    XCTAssertFalse(badge.canReplaceMenuTitle(plain, popoverShown: true))
+    XCTAssertFalse(plain.canReplaceMenuTitle(badge, popoverShown: true))
+    XCTAssertFalse(title(1, badgeWidth: 68).canReplaceMenuTitle(badge, popoverShown: true))
+    XCTAssertTrue(title(2, badgeWidth: 32).canReplaceMenuTitle(badge, popoverShown: true))
+    XCTAssertTrue(badge.canReplaceMenuTitle(plain, popoverShown: false))
+  }
+
   private func warnings(_ cpu: Double?, _ ram: Double?, _ ssd: Double?) -> String {
     SystemUsage(
       cpu: UsageReading("CPU", fraction: cpu), memory: UsageReading("RAM", fraction: ram),

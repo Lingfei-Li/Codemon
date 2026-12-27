@@ -171,7 +171,12 @@ struct HomeLayout: Codable, Equatable {
   static let key = "dashboardHomeLayout"
   static let heights = [60, 80, 100, 120, 150, 180, 220, 260, 320, 400, 500, 600]
   static let panelHeights = [400, 500, 550, 600, 650, 700, 750, 800, 900, 1000]
-  var panelHeight = 650
+  var panelHeight: Int? = 650
+
+  func resolvedHeight(content: CGFloat, screen: CGFloat) -> CGFloat {
+    let requested = panelHeight.map { CGFloat($0) } ?? ceil(content)
+    return min(max(1, screen - 40), max(160, requested))
+  }
   private(set) var order = HomeSection.allCases
   var hidden: Set<HomeSection> = []
   var heights: [HomeSection: Int] = [:]
@@ -193,7 +198,7 @@ struct HomeLayout: Codable, Equatable {
     var seen = Set<HomeSection>()
     layout.order = (layout.order + HomeSection.allCases).filter { seen.insert($0).inserted }
     layout.heights = layout.heights.filter { Self.heights.contains($0.value) }
-    if !panelHeights.contains(layout.panelHeight) { layout.panelHeight = Self().panelHeight }
+    if let height = layout.panelHeight, !panelHeights.contains(height) { layout.panelHeight = Self().panelHeight }
     return layout
   }
 }

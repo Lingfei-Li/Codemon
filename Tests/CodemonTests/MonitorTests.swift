@@ -197,6 +197,47 @@ final class MonitorTests: XCTestCase {
     XCTAssertTrue(scanner.codexLimits().isEmpty)
   }
 
+  func testWeeklyForecastRecoversLogHistoryWithRoundingDrift() throws {
+    let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: home) }
+    let folder = home.appendingPathComponent(".codex/sessions")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let auth = home.appendingPathComponent(".codex/auth.json")
+    try #"{"tokens":{"account_id":"current"}}"#.write(to: auth, atomically: true, encoding: .utf8)
+    let log = folder.appendingPathComponent("rollout.jsonl")
+    let events = [(0, 0, 604800), (4, 8, 604800), (8, 17, 604801), (10, 21, 604800)]
+    let lines = events.map { hour, used, reset in
+      let time = String(format: "%02d", hour)
+      return #"{"timestamp":"1970-01-01T\#(time):00:00.000Z","payload":{"rate_limits":{"primary":{"used_percent":\#(used),"window_minutes":10080,"resets_at":\#(reset)}}}}"#
+    }
+    try lines.joined(separator: "\n").write(to: log, atomically: true, encoding: .utf8)
+    func read(loginHour: Int) throws -> AgentLimit {
+      let login = Date(timeIntervalSince1970: Double(loginHour * 3600))
+      try FileManager.default.setAttributes([.modificationDate: login], ofItemAtPath: auth.path)
+      return try XCTUnwrap(Codemon.Scanner(home: home).codexLimits().first)
+    }
+    let limit = try read(loginHour: 0)
+    let now = Date(timeIntervalSince1970: 36000)
+    XCTAssertEqual(limit.remaining, 79)
+    XCTAssertEqual(limit.forecastStatus(at: now), "Predicted exhaustion in 1d 13h")
+    XCTAssertEqual(limit.forecastStatus(at: now.addingTimeInterval(901)), "Awaiting update")
+    XCTAssertEqual(try read(loginHour: 7).forecastStatus(at: now), "Estimating pace…")
+  }
+
+  func testForecastExplainsWhenResetComesFirst() {
+    var history = LimitHistory()
+    func sample(_ minutes: Int, _ remaining: Int) -> String? {
+      let now = start.addingTimeInterval(Double(minutes * 60))
+      let limit = AgentLimit(id: "primary", provider: "Codex", window: "5-hour",
+        remaining: remaining, reset: start.addingTimeInterval(18000), observed: now, windowDuration: 18000)
+      return history.update([limit])[0].forecastStatus(at: now)
+    }
+    XCTAssertEqual(sample(0, 100), "No usage yet")
+    XCTAssertEqual(sample(10, 99), "Estimating pace…")
+    XCTAssertEqual(sample(20, 98), "Reset expected first")
+    XCTAssertEqual(sample(30, 0), "Exhausted")
+  }
+
   func testLimitResetCountdown() {
     let now = Date(timeIntervalSince1970: 0)
     XCTAssertEqual(AgentLimit.resetDescription(now.addingTimeInterval(3 * 86400 + 4 * 3600), now: now), "Resets in 3d 4h")
@@ -272,6 +313,24 @@ final class HomeLayoutTests: XCTestCase {
     XCTAssertTrue(layout.visible.isEmpty)
     HomeLayout().save(to: defaults)
     XCTAssertEqual(HomeLayout.load(from: defaults), HomeLayout())
+  }
+
+  func testAutoPanelHeightPersistsAndFitsTheScreen() throws {
+    let name = "HomeLayout.\(UUID().uuidString)"
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    var layout = HomeLayout()
+    XCTAssertEqual(layout.resolvedHeight(content: 300, screen: 900), 650)
+    layout.panelHeight = nil
+    layout.save(to: defaults)
+    let auto = HomeLayout.load(from: defaults)
+    XCTAssertNil(auto.panelHeight)
+    XCTAssertEqual(auto.resolvedHeight(content: 325.5, screen: 900), 326)
+    XCTAssertEqual(auto.resolvedHeight(content: 720, screen: 900), 720)
+    XCTAssertEqual(auto.resolvedHeight(content: 1200, screen: 900), 860)
+    XCTAssertEqual(auto.resolvedHeight(content: 0, screen: 900), 160)
+    layout.panelHeight = 1000
+    XCTAssertEqual(layout.resolvedHeight(content: 300, screen: 900), 860)
   }
 
   func testInvalidSizesAndDamagedLayoutUseDefaults() throws {
