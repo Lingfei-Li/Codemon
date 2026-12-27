@@ -278,7 +278,7 @@
           </h1>
 
           <p class="hero-subtitle">
-            See which agents are running, how much usage you have left, and when a Codex context window is nearly full.
+            See which agents are running, how much usage you have left, and when a Codex context window is nearly full—on your Mac and iPhone.
           </p>
 
           <div class="hero-actions">
@@ -307,14 +307,37 @@
               </div>
             </details>
 
-            <button class="pixel-btn pixel-btn-ivory ios-download-placeholder" type="button" disabled>
+            <a class="pixel-btn pixel-btn-ivory" id="iphone-direct-link" href="https://apps.apple.com/app/codemon/id6850115373">
               <svg class="icon-svg" viewBox="0 0 14 20" width="14" height="20" aria-hidden="true">
                 <rect x="1.5" y="1" width="11" height="18" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
                 <rect x="5" y="3" width="4" height="1.2" rx="0.6" fill="currentColor"/>
                 <rect x="5.2" y="16.4" width="3.6" height="1.1" rx="0.55" fill="currentColor"/>
               </svg>
-              <span>iPhone · Coming soon</span>
-            </button>
+              <span>iPhone</span>
+            </a>
+            <details class="iphone-install" id="iphone-install" hidden>
+              <summary class="pixel-btn pixel-btn-ivory">
+                <svg class="icon-svg" viewBox="0 0 14 20" width="14" height="20" aria-hidden="true">
+                <rect x="1.5" y="1" width="11" height="18" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+                <rect x="5" y="3" width="4" height="1.2" rx="0.6" fill="currentColor"/>
+                <rect x="5.2" y="16.4" width="3.6" height="1.1" rx="0.55" fill="currentColor"/>
+              </svg>
+                <span>iPhone</span>
+                <svg class="install-chevron" width="12" height="8" viewBox="0 0 12 8" aria-hidden="true">
+                  <path d="m1 1 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/>
+                </svg>
+              </summary>
+              <div class="install-options iphone-install-options">
+                <div class="iphone-qr-frame">
+                  <img src="assets/iphone-app-qr.png" alt="QR code for Codemon on the App Store" width="160" height="160">
+                </div>
+                <div class="install-brew">
+                  App Store link
+                  <button class="copy-btn" type="button" data-copy-target="iphone-app-url" aria-live="polite">Copy</button>
+                  <code id="iphone-app-url">https://apps.apple.com/app/codemon/id6850115373</code>
+                </div>
+              </div>
+            </details>
 
             <a class="pixel-btn pixel-btn-ivory" href="#demo" id="hero-demo-cta">
               <svg class="icon-svg" viewBox="0 0 14 14" width="13" height="13" aria-hidden="true">
@@ -795,8 +818,8 @@
 
           <li class="pixel-card step-card">
             <span class="step-num">03</span>
-            <h3>iPhone sync · Coming soon</h3>
-            <p>Sync your sessions and Mac stats to your iPhone with iCloud when the Codemon iPhone app becomes available.</p>
+            <h3>Take Codemon with you</h3>
+            <p><a href="https://apps.apple.com/app/codemon/id6850115373">Get Codemon for iPhone</a>, then enable iCloud sync on your Mac. Sign in to iCloud with the same Apple Account on both devices to see your sessions and Mac stats.</p>
           </li>
         </ol>
 
@@ -883,7 +906,7 @@
           <details class="pixel-card faq-item" id="faq-ios">
             <summary>How do I get the iPhone app and widget?</summary>
             <div class="faq-answer">
-              <p>The Codemon iPhone app and widget are coming soon.</p>
+              <p><a href="https://apps.apple.com/app/codemon/id6850115373">Download Codemon on the App Store</a> for iPhone. Enable iCloud sync in Codemon on your Mac and use the same Apple Account on both devices. Add the Codemon widget to your Home Screen to see activity at a glance.</p>
             </div>
           </details>
 
@@ -1062,7 +1085,7 @@ open Codemon.xcodeproj</code></pre>
         <section class="setup-callout" aria-labelledby="setup-ios-heading">
           <h3 id="setup-ios-heading">iPhone app and Home Screen widget</h3>
           <p>
-            There is no public App Store release or public Codemon beta link yet. Invited testers can use Apple's <a href="https://apps.apple.com/app/testflight/id899247664" target="_blank" rel="noopener noreferrer">TestFlight app</a>, or with an Apple Developer account you can build <code>CodemonPhone</code> and <code>CodemonWidget</code> onto your own iPhone or Simulator from <code>Codemon.xcodeproj</code>.
+            <a href="https://apps.apple.com/app/codemon/id6850115373">Download Codemon for iPhone on the App Store</a>. Enable iCloud sync in Codemon on your Mac and sign in to iCloud with the same Apple Account on both devices. You can also add the Codemon widget to your Home Screen.
           </p>
         </section>
       </div>
