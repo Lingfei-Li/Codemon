@@ -136,11 +136,11 @@ struct LimitHistory: Codable, Equatable {
 
 final class Scanner {
   let home: URL
-  private let monitorActivity: Bool
-  init(home: URL = FileManager.default.homeDirectoryForCurrentUser, monitorActivity: Bool = false) {
+  private let persistLimitHistory: Bool
+  init(home: URL = FileManager.default.homeDirectoryForCurrentUser, persistLimitHistory: Bool = false) {
     self.home = home
-    self.monitorActivity = monitorActivity
-    if monitorActivity {
+    self.persistLimitHistory = persistLimitHistory
+    if persistLimitHistory {
       gravityHistory = Self.loadHistory("gravityLimitHistory")
     }
   }
@@ -151,7 +151,7 @@ final class Scanner {
   }
 
   private func saveHistory(_ history: LimitHistory, key: String) {
-    guard monitorActivity, let data = try? JSONEncoder().encode(history) else { return }
+    guard persistLimitHistory, let data = try? JSONEncoder().encode(history) else { return }
     UserDefaults.standard.set(data, forKey: key)
   }
 
@@ -180,7 +180,7 @@ final class Scanner {
       let id = (try? JSONDecoder().decode(Login.self, from: Data(contentsOf: auth)))?.tokens?.account_id
       if id != accountID || id == nil {
         // Only restore across launches when the same login file is still present.
-        let saved = monitorActivity && authModified == nil && id != nil
+        let saved = persistLimitHistory && authModified == nil && id != nil
           ? Self.loadHistory("codexLimitHistory") : LimitHistory()
         codexHistory = saved.loginModified == modified ? saved : LimitHistory()
         codexHistory.loginModified = modified
@@ -283,13 +283,13 @@ final class Scanner {
     return gravityLimitCache
   }
 
-  func scan(spendWatches: Set<String> = []) -> Snapshot {
+  func scan(estimateCosts: Bool = false) -> Snapshot {
     var result = Snapshot()
     for p in Provider.allCases {
       do {
         switch p {
         case .mini, .cloud: result.errors[p] = "Connecting…"
-        case .codex: result.sessions += try codex(spendWatches: spendWatches)
+        case .codex: result.sessions += try codex(estimateCosts: estimateCosts)
         case .gravity: result.sessions += try gravity()
         case .claude: result.sessions += try claude()
         }
@@ -299,7 +299,7 @@ final class Scanner {
     }
     return result
   }
-  func codex(spendWatches: Set<String> = []) throws -> [Session] {
+  func codex(estimateCosts: Bool = false) throws -> [Session] {
     let state = try DB(home.appendingPathComponent(".codex/state_5.sqlite"))
     let history = try DB(home.appendingPathComponent(".codex/thread_history_1.sqlite"))
     let active = Set(
@@ -320,8 +320,7 @@ final class Scanner {
         URL(fileURLWithPath: r[1]).deletingPathExtension().lastPathComponent.suffix(36))
       let key = UUID(uuidString: fileID) == nil ? r[0] : fileID
       let running = active.contains(key) || active.contains(r[0])
-      let watched = spendWatches.contains(Provider.codex.rawValue + "/" + r[0])
-      guard running || !r[3].isEmpty || watched else { return nil }
+      guard running || !r[3].isEmpty else { return nil }
       let rollout = URL(fileURLWithPath: r[1])
       var markers = [String]()
       if !r[3].isEmpty {
@@ -336,7 +335,7 @@ final class Scanner {
         if markers.isEmpty { markers = [r[3]] }
       }
       var estimatedSpend: Decimal?
-      if watched || (monitorActivity && (running || !markers.isEmpty)) {
+      if estimateCosts {
         spendURLs.insert(rollout)
         estimatedSpend = spendRollouts[rollout, default: CodexSessionSpend()].read(at: rollout)
       }

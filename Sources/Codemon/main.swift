@@ -187,13 +187,18 @@ final class Monitor: ObservableObject {
     }
   }
   var usage: SystemUsage? { sample?.applying(thresholds) }
-  nonisolated private let scanner = Scanner(monitorActivity: true)
+  nonisolated private let scanner = Scanner(persistLimitHistory: true)
   nonisolated private let sampler = SystemSampler()
   @Published var agentLimits: [AgentLimit] = []
   @Published var snapshot = Snapshot()
   @Published var ledger = Ledger()
   @Published var denied = false
-  @Published private(set) var spendWatches: [String: Bool] = [:]
+  @Published var showSessionCost = UserDefaults.standard.object(forKey: "showSessionCost") as? Bool ?? true {
+    didSet {
+      defaults.set(showSessionCost, forKey: "showSessionCost")
+      refresh()
+    }
+  }
   @Published var updated: Date?
   @Published var syncStatus: SyncStatus = .off
   private var busy = false
@@ -223,7 +228,6 @@ final class Monitor: ObservableObject {
     {
       ledger = saved
     }
-    spendWatches = defaults.dictionary(forKey: SessionSpendAlert.watchesKey) as? [String: Bool] ?? [:]
     contextAlarm.alerted = Set(defaults.stringArray(forKey: "contextAlarmSessions") ?? [])
     sync = SyncPublisher(defaults: defaults)
     syncStatus = sync.status
@@ -238,17 +242,6 @@ final class Monitor: ObservableObject {
     if enabled { publishSyncReport(phoneAlertsAllowed: MacInputActivity.phoneAlertsAllowed()) }
     sync.setEnabled(enabled)
   }
-  func setSpendWatch(_ id: String, enabled: Bool) {
-    if enabled {
-      guard spendWatches[id] == nil else { return }
-      spendWatches[id] = false
-    } else {
-      spendWatches.removeValue(forKey: id)
-    }
-    defaults.set(spendWatches, forKey: SessionSpendAlert.watchesKey)
-    refresh()
-  }
-
   func refresh(manual: Bool = false) {
     let allowsAlerts = MacInputActivity.phoneAlertsAllowed()
     if phoneAlertsAllowed != allowsAlerts {
@@ -287,9 +280,9 @@ final class Monitor: ObservableObject {
     }
     guard !busy else { return }
     busy = true
-    let trackedSessions = Set(spendWatches.keys)
+    let estimateCosts = showSessionCost
     DispatchQueue.global(qos: .utility).async {
-      let value = self.scanner.scan(spendWatches: trackedSessions)
+      let value = self.scanner.scan(estimateCosts: estimateCosts)
       let usage = self.sampler.sample()
       let limits = self.scanner.codexLimits() + self.scanner.gravityLimits()
       DispatchQueue.main.async {
@@ -328,7 +321,6 @@ final class Monitor: ObservableObject {
       center.add(UNNotificationRequest(identifier: "context/" + session.id, content: content, trigger: nil))
     }
     defaults.set(Array(contextAlarm.alerted), forKey: "contextAlarmSessions")
-    checkSessionSpend(value.sessions)
     let previous = self.ledger.unread
     let alerts = self.ledger.update(value, at: Date())
     let pending = Set(ledger.unread.map(\.session))
@@ -339,28 +331,6 @@ final class Monitor: ObservableObject {
         defaults.bool(forKey: $0.reminder ? "reminders" : "newAlerts")
       })
   }
-  private func checkSessionSpend(_ sessions: [Session]) {
-    let stored = defaults.object(forKey: SessionSpendAlert.budgetKey) as? Int
-    let budget = stored.flatMap { SessionSpendAlert.budgets.contains($0) ? $0 : nil }
-      ?? SessionSpendAlert.defaultBudget
-    var watches = spendWatches
-    let crossed = SessionSpendAlert.crossings(sessions, watches: &watches, budget: budget)
-    guard !crossed.isEmpty else { return }
-    spendWatches = watches
-    defaults.set(watches, forKey: SessionSpendAlert.watchesKey)
-    for session in crossed {
-      guard let estimate = session.estimatedSpendUSD else { continue }
-      let content = UNMutableNotificationContent()
-      content.title = "Codex · Estimated spend limit reached"
-      let title = ReportMapper.sanitizeTitle(session.title, fallbackKey: session.key)
-      content.body = "\(title) · \(estimate.formatted(.currency(code: "USD"))) estimated API spend"
-      content.sound = .default
-      content.userInfo = [InboxNotification.providerKey: session.provider.rawValue,
-                          InboxNotification.sessionKey: session.navigationKey ?? session.key]
-      center.add(UNNotificationRequest(identifier: "spend/" + session.id, content: content, trigger: nil))
-    }
-  }
-
   func permission() {
     center.getNotificationSettings { settings in
       DispatchQueue.main.async { self.denied = settings.authorizationStatus == .denied }
@@ -426,11 +396,77 @@ extension Provider {
 
 final class DashboardNavigation: ObservableObject {
   @Published var preferences = false
+  @Published var layout = HomeLayout.load(from: .standard) {
+    didSet { layout.save(to: .standard) }
+  }
+}
+
+private struct HomeLayoutEditor: View {
+  @Binding var layout: HomeLayout
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack {
+        Picker("Dashboard height", selection: $layout.panelHeight) {
+          ForEach(HomeLayout.panelHeights, id: \.self) { height in
+            Text("\(height) pt").tag(height)
+          }
+        }
+        .fixedSize()
+        Spacer()
+        Button("Reset layout") { layout = HomeLayout() }
+          .disabled(layout == HomeLayout())
+      }
+      ForEach(layout.order, id: \.self) { section in
+        HStack(spacing: 6) {
+          Toggle(section.title, isOn: Binding(
+            get: { !layout.hidden.contains(section) },
+            set: { shown in
+              if shown { layout.hidden.remove(section) } else { layout.hidden.insert(section) }
+            }))
+            .toggleStyle(.checkbox)
+            .lineLimit(1)
+            .accessibilityIdentifier("mac.home.\(section.rawValue)")
+          Spacer(minLength: 0)
+          Picker("\(section.title) height", selection: $layout.heights[section]) {
+            Text("Auto").tag(Int?.none)
+            ForEach(HomeLayout.heights, id: \.self) { height in
+              Text("\(height) pt").tag(Optional(height))
+            }
+          }
+          .labelsHidden()
+          .frame(width: 77)
+          .disabled(layout.hidden.contains(section))
+          .help("Height of \(section.title)")
+          moveButton(section, up: true)
+          moveButton(section, up: false)
+        }
+      }
+      Text("Auto sizes sections to fit their content and lets Activity fill the remaining space. Hiding a section keeps its alerts active.")
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+  }
+
+  private func moveButton(_ section: HomeSection, up: Bool) -> some View {
+    let label = "Move \(section.title) \(up ? "up" : "down")"
+    return Button {
+      layout.move(section, by: up ? -1 : 1)
+    } label: {
+      Image(systemName: up ? "chevron.up" : "chevron.down")
+        .frame(width: 12)
+    }
+    .accessibilityLabel(label)
+    .help(label)
+    .disabled(section == (up ? layout.order.first : layout.order.last))
+  }
 }
 
 struct Dashboard: View {
   @ObservedObject var monitor: Monitor
   @ObservedObject var navigation: DashboardNavigation
+  var onHeightChange: (() -> Void)? = nil
   var onAppearanceChange: ((AppearanceColorScheme) -> Void)? = nil
   @AppStorage("newAlerts") var newAlerts = true
   @AppStorage("reminders") var reminders = true
@@ -438,9 +474,17 @@ struct Dashboard: View {
   @AppStorage(SyncPublisher.enabledKey) var icloudSync = false
   @AppStorage(AppearanceStorage.key) var appearanceID = AppearanceStorage.defaultID
   @AppStorage(AppearanceStorage.darkModeKey) private var darkMode = AppearanceColorScheme.system
-  @AppStorage(SessionSpendAlert.budgetKey) private var spendBudget = SessionSpendAlert.defaultBudget
+  @AppStorage("settings.expanded.home") private var homeOpen = true
+  @AppStorage("settings.expanded.resources") private var resourcesOpen = false
+  @AppStorage("settings.expanded.context") private var contextOpen = false
+  @AppStorage("settings.expanded.cost") private var costOpen = false
+  @AppStorage("settings.expanded.appearance") private var appearanceOpen = false
+  @AppStorage("settings.expanded.notifications") private var notificationsOpen = false
+  @AppStorage("settings.expanded.sync") private var syncOpen = false
+  #if canImport(Sparkle)
+  @AppStorage("settings.expanded.updates") private var updatesOpen = false
+  #endif
   @State private var expanded: String?
-  @State private var spendSessionToTrack: String?
   #if canImport(Sparkle)
   @State private var automaticUpdateChecks = AppUpdater.shared.controller?.updater.automaticallyChecksForUpdates ?? false
   #endif
@@ -520,10 +564,42 @@ struct Dashboard: View {
     .foregroundStyle(style.isSystemDefault ? .primary : style.text.primary.color)
   }
 
+  private func settingsSection<Content: View>(
+    _ title: String, isExpanded: Binding<Bool>, summary: String? = nil,
+    @ViewBuilder content: () -> Content
+  ) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Button {
+        isExpanded.wrappedValue.toggle()
+      } label: {
+        HStack(spacing: 7) {
+          Image(systemName: isExpanded.wrappedValue ? "chevron.down" : "chevron.right")
+            .font(.caption.weight(.semibold))
+            .frame(width: 12)
+            .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
+          sectionHeader(title)
+          Spacer(minLength: 4)
+          if let summary {
+            Text(summary)
+              .font(.caption.weight(.medium))
+              .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
+              .lineLimit(1)
+          }
+        }
+        .frame(minHeight: 22)
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel(title)
+      .accessibilityValue(isExpanded.wrappedValue ? "Expanded" : "Collapsed")
+      if isExpanded.wrappedValue { content() }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
   private var resourceWarnings: some View {
-    VStack(alignment: .leading, spacing: 7) {
+    settingsSection("Resource warnings", isExpanded: $resourcesOpen) {
       HStack {
-        sectionHeader("Resource warnings")
         Spacer()
         Button("Reset to \(WarningThresholds.standard)%") { monitor.thresholds = WarningThresholds() }
           .disabled(monitor.thresholds == WarningThresholds())
@@ -556,17 +632,404 @@ struct Dashboard: View {
     NSWorkspace.shared.open([url], withApplicationAt: appURL, configuration: NSWorkspace.OpenConfiguration())
   }
 
-  var body: some View {
+  private var sessions: some View {
+    let active = monitor.snapshot.sessions.filter(\.running)
+    let groups = Dictionary(grouping: monitor.ledger.unread, by: \.session)
+    return Grid(horizontalSpacing: 14, verticalSpacing: style.elevation == .crisp ? 8 : 10) {
+      GridRow {
+        Text(style.headingText("Sessions")).gridColumnAlignment(.leading)
+        Text(style.headingText("Running")).gridColumnAlignment(.trailing)
+        Text(style.headingText("Unread")).gridColumnAlignment(.trailing)
+      }
+      .font(.caption.weight(style.typography.headingWeight.swiftUI))
+      .tracking(style.typography.headingTracking)
+      .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
+      ForEach(Provider.allCases.filter { $0 != .mini || Mini.installed }, id: \.self) { p in
+        GridRow {
+          HStack {
+            Image(systemName: p.symbol).foregroundStyle(p.tint).frame(width: 19)
+            Text(p.rawValue)
+              .fontWeight(style.typography.rowTitleWeight.swiftUI)
+              .foregroundStyle(style.isSystemDefault ? .primary : style.text.primary.color)
+            Spacer()
+          }
+          if let error = monitor.snapshot.errors[p] {
+            Text(error)
+              .font(.caption)
+              .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
+              .gridCellColumns(2)
+          } else {
+            let count = active.filter { $0.provider == p }.count
+            let pending = groups.keys.lazy.filter { $0.hasPrefix(p.rawValue + "/") }.count
+            Text("\(count)")
+              .foregroundStyle(
+                count > 0
+                  ? (style.isSystemDefault ? Color.primary : style.text.primary.color)
+                  : (style.isSystemDefault ? Color.secondary : style.text.tertiary.color)
+              )
+            if p == .cloud
+              && monitor.snapshot.sessions.contains(where: { $0.receiptsUnavailable })
+            {
+              Text("—")
+                .foregroundStyle(style.isSystemDefault ? .secondary : style.text.tertiary.color)
+                .help("Cloud read receipts unavailable")
+            } else {
+              Text("\(pending)")
+                .foregroundStyle(
+                  pending > 0
+                    ? (style.isSystemDefault ? Color.orange : style.accents.warningInk.color)
+                    : (style.isSystemDefault ? Color.secondary : style.text.tertiary.color)
+                )
+            }
+          }
+        }
+        .font(.system(.body, design: style.typography.numericDesign.swiftUI, weight: .semibold))
+        .monospacedDigit()
+      }
+    }
+    .padding(style.elevation == .crisp ? 10 : 12)
+    .background {
+      if style.isSystemDefault {
+        RoundedRectangle(cornerRadius: 12)
+          .fill(.primary.opacity(0.05))
+      } else {
+        style.surfaces.card.color
+          .clipShape(RoundedRectangle(cornerRadius: cardCornerRadius, style: .continuous))
+      }
+    }
+    .overlay {
+      if !style.isSystemDefault {
+        RoundedRectangle(cornerRadius: cardCornerRadius, style: .continuous)
+          .strokeBorder(style.borders.subtle.color, lineWidth: CGFloat(style.borders.width))
+      }
+    }
+  }
+
+  private func contextWarnings(_ highContext: [Session], custom: Bool) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      sectionHeader("Large Context Window")
+      ScrollView {
+        VStack(spacing: 5) {
+          ForEach(highContext.sorted { ($0.contextFraction ?? 0) > ($1.contextFraction ?? 0) }) { session in
+            HStack(spacing: 7) {
+              Image(systemName: session.provider.symbol)
+                .foregroundStyle(session.provider.tint).frame(width: 19)
+              let title = session.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? "Untitled session" : session.title
+              if session.conversationURL != nil {
+                Button {
+                  openThread(session)
+                } label: {
+                  HStack(spacing: 4) {
+                    Text(title).lineLimit(1)
+                    Image(systemName: "arrow.up.right.square")
+                      .foregroundStyle(style.isSystemDefault ? Color.accentColor : style.accents.primaryInk.color)
+                      .accessibilityHidden(true)
+                    Spacer(minLength: 4)
+                  }
+                  .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Open thread: \(title)")
+                .help("Open thread in \(session.provider.rawValue)")
+              } else {
+                Text(title).lineLimit(1)
+                Spacer(minLength: 4)
+              }
+              Text(session.contextFraction.map { "\(Int(($0 * 100).rounded()))%" } ?? "—")
+                .monospacedDigit()
+                .foregroundStyle(style.isSystemDefault ? Color.orange : style.accents.warningInk.color)
+                .help("Reported context window usage")
+            }
+            .font(.caption)
+            .frame(height: 18)
+            .accessibilityElement(children: .contain)
+          }
+        }
+      }
+      .frame(height: custom ? nil : min(CGFloat(highContext.count * 23 - 5), 110))
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  private func agentLimits(custom: Bool) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      sectionHeader("Agent limits")
+      ScrollView {
+        VStack(alignment: .leading, spacing: 6) {
+          ForEach(monitor.agentLimits) { limit in
+            TimelineView(.periodic(from: .now, by: 60)) { context in
+              VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 4) {
+                  Text("\(limit.provider) · \(limit.window)")
+                    .font(.caption.weight(.medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                  Spacer(minLength: 4)
+                  if let reset = limit.reset, !(limit.remaining == 100 && reset <= context.date) {
+                    Text(AgentLimit.resetDescription(reset, now: context.date))
+                      .font(.caption)
+                      .fixedSize()
+                  }
+                }
+                HStack(spacing: 4) {
+                  HStack(spacing: 3) {
+                    Text("\(limit.remaining)% remaining")
+                    if let observed = limit.observed {
+                      Text("(as of \(AgentLimit.observationDescription(observed, now: context.date)))")
+                        .foregroundStyle(.secondary)
+                    }
+                  }
+                  .font(.caption)
+                  .lineLimit(1)
+                  .minimumScaleFactor(0.7)
+                  Spacer(minLength: 4)
+                  if let exhaustion = limit.upcomingExhaustion(at: context.date) {
+                    Text(AgentLimit.exhaustionDescription(exhaustion, now: context.date))
+                      .font(.caption2)
+                      .lineLimit(1)
+                      .minimumScaleFactor(0.7)
+                      .foregroundStyle(Color.orange)
+                      .help("Blends the average since tracking began this window with medium and short-term usage. Longer trends carry more weight.")
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      .frame(height: custom ? nil : min(120, max(60, monitor.panelHeight * 0.17)))
+      .layoutPriority(1)
+    }.frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  private var activity: some View {
     let unread = monitor.ledger.unread
     let active = monitor.snapshot.sessions.filter(\.running)
-    let highContext = ContextAlarm.exceedingSessions(active, threshold: contextWarningPercent)
     let groups = Dictionary(grouping: unread, by: \.session)
-    let tracked = monitor.snapshot.sessions.filter { monitor.spendWatches[$0.id] != nil }
-    let ids = Set(groups.keys).union(active.map(\.id)).union(tracked.map(\.id)).sorted {
+    let ids = Set(groups.keys).union(active.map(\.id)).sorted {
       let lhs = groups[$0]?.last?.since ?? .distantPast
       let rhs = groups[$1]?.last?.since ?? .distantPast
       return lhs == rhs ? $0 < $1 : lhs > rhs
     }
+    return VStack(spacing: contentSpacing) {
+      HStack {
+        sectionHeader("Activity")
+        Spacer()
+        if !unread.isEmpty {
+          Button("Mark all read") { monitor.clear() }
+            .buttonStyle(.link)
+            .font(.callout.weight(.medium))
+            .foregroundStyle(style.isSystemDefault ? Color.accentColor : style.accents.warningInk.color)
+        }
+      }
+      if ids.isEmpty {
+        Label(
+          monitor.updated == nil ? "Checking sessions…" : "No activity to show",
+          systemImage: "checkmark.circle"
+        )
+        .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 6)
+      } else {
+        ScrollView {
+          LazyVStack(spacing: 0) {
+            ForEach(ids, id: \.self) { id in
+              let live = monitor.snapshot.sessions.first { $0.id == id }
+              let row = live ?? monitor.cachedActivity[id]
+              let title = row?.title.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+              let agent = String(id.prefix(while: { $0 != "/" }))
+              let items = groups[id] ?? []
+              let needsReply = live?.questionMarker.map { marker in
+                items.contains { $0.marker == marker }
+              } ?? false
+              let open = expanded == id
+              if id != ids.first { styledDivider }
+              HStack(alignment: .top, spacing: 9) {
+                Image(systemName: row?.provider.symbol ?? "clock")
+                  .foregroundStyle(
+                    row?.provider.tint
+                      ?? (style.isSystemDefault ? .secondary : style.text.tertiary.color)
+                  )
+                  .frame(width: 17, height: 18)
+                VStack(alignment: .leading, spacing: 4) {
+                  Button {
+                    expanded = open ? nil : id
+                  } label: {
+                    HStack(spacing: 4) {
+                      Text(
+                        title.isEmpty
+                          ? (live == nil ? "Waiting for \(agent)" : "Untitled session") : title
+                      )
+                      .fontWeight(style.typography.rowTitleWeight.swiftUI)
+                      .foregroundStyle(style.isSystemDefault ? .primary : style.text.primary.color)
+                      .lineLimit(open ? nil : 1)
+                      Spacer(minLength: 0)
+                      if row?.preview != nil || live?.provider == .codex {
+                        Image(systemName: open ? "chevron.up" : "chevron.down").font(.caption2)
+                          .foregroundStyle(
+                            style.isSystemDefault ? .secondary : style.text.tertiary.color)
+                      }
+                    }.contentShape(Rectangle())
+                  }.buttonStyle(.plain)
+                  if let message = row?.preview {
+                    if open {
+                      Text(verbatim: message)
+                        .font(.callout)
+                        .foregroundStyle(
+                          style.isSystemDefault ? .primary : style.text.primary.color
+                        )
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                      Button {
+                        expanded = id
+                      } label: {
+                        Text(
+                          verbatim: message.split(whereSeparator: { $0.isWhitespace }).joined(
+                            separator: " ")
+                        )
+                        .font(.callout)
+                        .foregroundStyle(
+                          style.isSystemDefault ? .primary : style.text.secondary.color
+                        )
+                        .lineLimit(2).multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                      }.buttonStyle(.plain).help("Expand message")
+                    }
+                  }
+                  HStack(spacing: 4) {
+                    Text(agent)
+                    if live == nil {
+                      Text("· Offline")
+                    } else if live?.running == true {
+                      if style.isSystemDefault {
+                        Text("· Running").foregroundStyle(.teal)
+                      } else if style.typography.usePillIndicators {
+                        Text("Running")
+                          .font(.caption2.weight(.semibold))
+                          .foregroundStyle(style.accents.primaryInk.color)
+                          .padding(.horizontal, 6)
+                          .padding(.vertical, 1.5)
+                          .background(style.accents.primaryTint.color, in: Capsule())
+                      } else {
+                        Text("· Running").foregroundStyle(style.accents.primaryInk.color)
+                      }
+                    }
+                    if let first = items.first {
+                      if needsReply {
+                        Label("Needs reply", systemImage: "questionmark.bubble.fill")
+                          .fontWeight(.semibold)
+                          .foregroundStyle(style.accents.infoInk.color)
+                        Text("·")
+                      } else {
+                        Text("· Unread ·")
+                          .foregroundStyle(
+                            style.isSystemDefault ? .secondary : style.accents.warningInk.color)
+                      }
+                      Text(first.since, style: .relative)
+                    }
+                  }
+                  .font(.caption)
+                  .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
+                  .lineLimit(1)
+                  .minimumScaleFactor(0.85)
+                  if monitor.showSessionCost, let live, live.provider == .codex {
+                    HStack {
+                      if let estimate = live.estimatedSpendUSD {
+                        Text("\(estimate.formatted(.currency(code: "USD"))) API est.\(live.spendIsPartial ? " (partial)" : "")")
+                          .monospacedDigit()
+                          .help("Standard API value of recorded tokens so far. Subscription charges may differ. Partial estimates omit unverified requests.")
+                      } else if open {
+                        Text("No priced usage yet")
+                      }
+                    }
+                    .font(.caption)
+                  }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                Button {
+                  if let row { openThread(row) }
+                } label: {
+                  Image(systemName: "arrow.up.right.square")
+                    .font(.title3)
+                }
+                .buttonStyle(.plain)
+                .disabled(row?.conversationURL == nil)
+                .help(row?.conversationURL == nil ? "Direct thread link unavailable" : "Open thread in \(agent)")
+                if !items.isEmpty {
+                  Button {
+                    monitor.clear(id)
+                  } label: {
+                    Image(systemName: "checkmark.circle")
+                      .font(.title3)
+                      .foregroundStyle(
+                        style.isSystemDefault ? .primary : style.accents.warningInk.color)
+                  }
+                  .buttonStyle(.plain).help("Mark read in Codemon")
+                }
+              }.padding(.vertical, style.elevation == .crisp ? 7 : 9).padding(.trailing, 5)
+            }
+          }
+        }.frame(maxHeight: .infinity)
+      }
+    }
+  }
+
+  @ViewBuilder
+  private func sizedCard<Content: View>(_ height: CGFloat?, @ViewBuilder content: () -> Content) -> some View {
+    if let height {
+      ScrollView { content() }.frame(height: height)
+    } else {
+      content().fixedSize(horizontal: false, vertical: true)
+    }
+  }
+
+  private func homeSections(scrolling: Bool) -> some View {
+    let warnings = ContextAlarm.exceedingSessions(monitor.snapshot.sessions, threshold: contextWarningPercent)
+    let sections = navigation.layout.visible.filter { section in
+      switch section {
+      case .usage: return monitor.usage != nil
+      case .context: return !warnings.isEmpty
+      case .limits: return !monitor.agentLimits.isEmpty
+      case .sessions, .activity: return true
+      }
+    }
+    return VStack(spacing: contentSpacing) {
+      if sections.isEmpty {
+        Text(navigation.layout.visible.isEmpty ? "All sections are hidden." : "No data for the selected sections.")
+          .foregroundStyle(.secondary)
+        Button("Edit home layout") {
+          homeOpen = true
+          navigation.preferences = true
+        }
+      }
+      ForEach(sections, id: \.self) { section in
+        let height = navigation.layout.heights[section].map { CGFloat($0) }
+        switch section {
+        case .usage:
+          if let usage = monitor.usage {
+            sizedCard(height) { UsagePanel(usage: usage) }
+          }
+        case .sessions:
+          sizedCard(height) { sessions }
+        case .context:
+          contextWarnings(warnings, custom: height != nil).frame(height: height, alignment: .top)
+        case .limits:
+          agentLimits(custom: height != nil).frame(height: height, alignment: .top)
+        case .activity:
+          if let height {
+            activity.frame(height: height, alignment: .top)
+          } else if scrolling {
+            activity.frame(height: 240, alignment: .top)
+          } else {
+            activity.frame(minHeight: 100, maxHeight: .infinity, alignment: .top)
+          }
+        }
+      }
+    }
+  }
+
+  var body: some View {
     VStack(spacing: contentSpacing) {
       HStack {
         Image(nsImage: NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath))
@@ -612,10 +1075,13 @@ struct Dashboard: View {
       if navigation.preferences {
         ScrollView {
           VStack(alignment: .leading, spacing: 11) {
+            settingsSection("Home layout", isExpanded: $homeOpen) {
+              HomeLayoutEditor(layout: $navigation.layout)
+            }
+            styledDivider
             resourceWarnings
             styledDivider
-            VStack(alignment: .leading, spacing: 7) {
-              sectionHeader("Context window alarm")
+            settingsSection("Context window alarm", isExpanded: $contextOpen, summary: "\(contextWarningPercent)%") {
               thresholdRow("Context", $contextWarningPercent)
               Text("Alert when a local Codex agent reaches this percentage of its context window.")
                 .font(.caption)
@@ -624,28 +1090,17 @@ struct Dashboard: View {
             }
             styledDivider
 
-            VStack(alignment: .leading, spacing: 7) {
-              sectionHeader("Estimated session spend")
-              Stepper(
-                "Alert at $\(spendBudget) per session",
-                value: $spendBudget,
-                in: SessionSpendAlert.budgets
-              )
-              Text("Expand a local Codex session in Activity to set a cost alert. Estimates use standard OpenAI text-token rates and 30-minute cache writes.")
+            settingsSection("Session cost", isExpanded: $costOpen, summary: monitor.showSessionCost ? "On" : "Off") {
+              Toggle("Show estimated session cost", isOn: $monitor.showSessionCost)
+                .accessibilityIdentifier("mac.showSessionCost")
+              Text("Show the estimated API value of local Codex usage in Activity. Subscription charges may differ.")
                 .font(.caption)
                 .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
                 .fixedSize(horizontal: false, vertical: true)
             }
             styledDivider
 
-            VStack(alignment: .leading, spacing: 7) {
-              HStack {
-                sectionHeader("Appearance")
-                Spacer()
-                Text(style.name)
-                  .font(.caption.weight(.medium))
-                  .foregroundStyle(style.isSystemDefault ? .secondary : style.accents.primaryInk.color)
-              }
+            settingsSection("Appearance", isExpanded: $appearanceOpen, summary: style.name) {
               if style.colorScheme == .system {
                 AppearanceDarkModePicker(selection: $darkMode)
               }
@@ -667,7 +1122,7 @@ struct Dashboard: View {
 
             styledDivider
 
-            VStack(alignment: .leading, spacing: 10) {
+            settingsSection("Notifications", isExpanded: $notificationsOpen) {
               Toggle("Notify on new replies", isOn: $newAlerts)
               Toggle("Remind me after 5 minutes unread", isOn: $reminders)
             }
@@ -675,7 +1130,7 @@ struct Dashboard: View {
 
             styledDivider
 
-            VStack(alignment: .leading, spacing: 8) {
+            settingsSection("iCloud sync", isExpanded: $syncOpen, summary: monitor.syncStatus.label) {
               Toggle("Sync via iCloud", isOn: $icloudSync)
                 .disabled(!SyncStore.isLiveCloudKitAvailable && !icloudSync)
                 .onChange(of: icloudSync) { _, enabled in
@@ -705,7 +1160,7 @@ struct Dashboard: View {
             }
             #if canImport(Sparkle)
             styledDivider
-            VStack(alignment: .leading, spacing: 7) {
+            settingsSection("Software updates", isExpanded: $updatesOpen) {
               Toggle("Automatically check for Codemon updates", isOn: Binding(
                 get: { automaticUpdateChecks },
                 set: { value in
@@ -743,337 +1198,14 @@ struct Dashboard: View {
         }
         .frame(maxHeight: .infinity)
       } else {
-        if let usage = monitor.usage { UsagePanel(usage: usage) }
-        Grid(horizontalSpacing: 14, verticalSpacing: style.elevation == .crisp ? 8 : 10) {
-          GridRow {
-            Text(style.headingText("Sessions")).gridColumnAlignment(.leading)
-            Text(style.headingText("Running")).gridColumnAlignment(.trailing)
-            Text(style.headingText("Unread")).gridColumnAlignment(.trailing)
-          }
-          .font(.caption.weight(style.typography.headingWeight.swiftUI))
-          .tracking(style.typography.headingTracking)
-          .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
-          ForEach(Provider.allCases.filter { $0 != .mini || Mini.installed }, id: \.self) { p in
-            GridRow {
-              HStack {
-                Image(systemName: p.symbol).foregroundStyle(p.tint).frame(width: 19)
-                Text(p.rawValue)
-                  .fontWeight(style.typography.rowTitleWeight.swiftUI)
-                  .foregroundStyle(style.isSystemDefault ? .primary : style.text.primary.color)
-                Spacer()
-              }
-              if let error = monitor.snapshot.errors[p] {
-                Text(error)
-                  .font(.caption)
-                  .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
-                  .gridCellColumns(2)
-              } else {
-                let count = active.filter { $0.provider == p }.count
-                let pending = groups.keys.lazy.filter { $0.hasPrefix(p.rawValue + "/") }.count
-                Text("\(count)")
-                  .foregroundStyle(
-                    count > 0
-                      ? (style.isSystemDefault ? Color.primary : style.text.primary.color)
-                      : (style.isSystemDefault ? Color.secondary : style.text.tertiary.color)
-                  )
-                if p == .cloud
-                  && monitor.snapshot.sessions.contains(where: { $0.receiptsUnavailable })
-                {
-                  Text("—")
-                    .foregroundStyle(style.isSystemDefault ? .secondary : style.text.tertiary.color)
-                    .help("Cloud read receipts unavailable")
-                } else {
-                  Text("\(pending)")
-                    .foregroundStyle(
-                      pending > 0
-                        ? (style.isSystemDefault ? Color.orange : style.accents.warningInk.color)
-                        : (style.isSystemDefault ? Color.secondary : style.text.tertiary.color)
-                    )
-                }
-              }
-            }
-            .font(.system(.body, design: style.typography.numericDesign.swiftUI, weight: .semibold))
-            .monospacedDigit()
-          }
-        }
-        .padding(style.elevation == .crisp ? 10 : 12)
-        .background {
-          if style.isSystemDefault {
-            RoundedRectangle(cornerRadius: 12)
-              .fill(.primary.opacity(0.05))
-          } else {
-            style.surfaces.card.color
-              .clipShape(RoundedRectangle(cornerRadius: cardCornerRadius, style: .continuous))
-          }
-        }
-        .overlay {
-          if !style.isSystemDefault {
-            RoundedRectangle(cornerRadius: cardCornerRadius, style: .continuous)
-              .strokeBorder(style.borders.subtle.color, lineWidth: CGFloat(style.borders.width))
-          }
-        }
-        if !highContext.isEmpty {
-          VStack(alignment: .leading, spacing: 6) {
-            sectionHeader("Large Context Window")
-            ScrollView {
-              VStack(spacing: 5) {
-                ForEach(highContext.sorted { ($0.contextFraction ?? 0) > ($1.contextFraction ?? 0) }) { session in
-                  HStack(spacing: 7) {
-                    Image(systemName: session.provider.symbol)
-                      .foregroundStyle(session.provider.tint).frame(width: 19)
-                    let title = session.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                      ? "Untitled session" : session.title
-                    if session.conversationURL != nil {
-                      Button {
-                        openThread(session)
-                      } label: {
-                        HStack(spacing: 4) {
-                          Text(title).lineLimit(1)
-                          Image(systemName: "arrow.up.right.square")
-                            .foregroundStyle(style.isSystemDefault ? Color.accentColor : style.accents.primaryInk.color)
-                            .accessibilityHidden(true)
-                          Spacer(minLength: 4)
-                        }
-                        .contentShape(Rectangle())
-                      }
-                      .buttonStyle(.plain)
-                      .accessibilityLabel("Open thread: \(title)")
-                      .help("Open thread in \(session.provider.rawValue)")
-                    } else {
-                      Text(title).lineLimit(1)
-                      Spacer(minLength: 4)
-                    }
-                    Text(session.contextFraction.map { "\(Int(($0 * 100).rounded()))%" } ?? "—")
-                      .monospacedDigit()
-                      .foregroundStyle(style.isSystemDefault ? Color.orange : style.accents.warningInk.color)
-                      .help("Reported context window usage")
-                  }
-                  .font(.caption)
-                  .frame(height: 18)
-                  .accessibilityElement(children: .contain)
-                }
-              }
-            }
-            .frame(height: min(CGFloat(highContext.count * 23 - 5), 110))
-          }
-          .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        if !monitor.agentLimits.isEmpty {
-          VStack(alignment: .leading, spacing: 4) {
-            sectionHeader("Agent limits")
-            ScrollView {
-              VStack(alignment: .leading, spacing: 6) {
-                ForEach(monitor.agentLimits) { limit in
-                  TimelineView(.periodic(from: .now, by: 60)) { context in
-                    VStack(alignment: .leading, spacing: 2) {
-                      HStack(spacing: 4) {
-                        Text("\(limit.provider) · \(limit.window)")
-                          .font(.caption.weight(.medium))
-                          .lineLimit(1)
-                          .minimumScaleFactor(0.7)
-                        Spacer(minLength: 4)
-                        if let reset = limit.reset, !(limit.remaining == 100 && reset <= context.date) {
-                          Text(AgentLimit.resetDescription(reset, now: context.date))
-                            .font(.caption)
-                            .fixedSize()
-                        }
-                      }
-                      HStack(spacing: 4) {
-                        HStack(spacing: 3) {
-                          Text("\(limit.remaining)% remaining")
-                          if let observed = limit.observed {
-                            Text("(as of \(AgentLimit.observationDescription(observed, now: context.date)))")
-                              .foregroundStyle(.secondary)
-                          }
-                        }
-                        .font(.caption)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        Spacer(minLength: 4)
-                        if let exhaustion = limit.upcomingExhaustion(at: context.date) {
-                          Text(AgentLimit.exhaustionDescription(exhaustion, now: context.date))
-                            .font(.caption2)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .foregroundStyle(Color.orange)
-                            .help("Blends the average since tracking began this window with medium and short-term usage. Longer trends carry more weight.")
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-            .frame(height: min(120, max(60, monitor.panelHeight * 0.17)))
-            .layoutPriority(1)
-          }.frame(maxWidth: .infinity, alignment: .leading)
-        }
-        HStack {
-          sectionHeader("Activity")
-          Spacer()
-          if !unread.isEmpty {
-            Button("Mark all read") { monitor.clear() }
-              .buttonStyle(.link)
-              .font(.callout.weight(.medium))
-              .foregroundStyle(style.isSystemDefault ? Color.accentColor : style.accents.warningInk.color)
-          }
-        }
-        if ids.isEmpty {
-          Label(
-            monitor.updated == nil ? "Checking sessions…" : "No activity to show",
-            systemImage: "checkmark.circle"
-          )
-          .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(.vertical, 6)
-        } else {
+        ViewThatFits(in: .vertical) {
+          homeSections(scrolling: false)
           ScrollView {
-            LazyVStack(spacing: 0) {
-              ForEach(ids, id: \.self) { id in
-                let live = monitor.snapshot.sessions.first { $0.id == id }
-                let row = live ?? monitor.cachedActivity[id]
-                let title = row?.title.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                let agent = String(id.prefix(while: { $0 != "/" }))
-                let items = groups[id] ?? []
-                let needsReply = live?.questionMarker.map { marker in
-                  items.contains { $0.marker == marker }
-                } ?? false
-                let open = expanded == id
-                if id != ids.first { styledDivider }
-                HStack(alignment: .top, spacing: 9) {
-                  Image(systemName: row?.provider.symbol ?? "clock")
-                    .foregroundStyle(
-                      row?.provider.tint
-                        ?? (style.isSystemDefault ? .secondary : style.text.tertiary.color)
-                    )
-                    .frame(width: 17, height: 18)
-                  VStack(alignment: .leading, spacing: 4) {
-                    Button {
-                      expanded = open ? nil : id
-                    } label: {
-                      HStack(spacing: 4) {
-                        Text(
-                          title.isEmpty
-                            ? (live == nil ? "Waiting for \(agent)" : "Untitled session") : title
-                        )
-                        .fontWeight(style.typography.rowTitleWeight.swiftUI)
-                        .foregroundStyle(style.isSystemDefault ? .primary : style.text.primary.color)
-                        .lineLimit(open ? nil : 1)
-                        Spacer(minLength: 0)
-                        if row?.preview != nil || live?.provider == .codex {
-                          Image(systemName: open ? "chevron.up" : "chevron.down").font(.caption2)
-                            .foregroundStyle(
-                              style.isSystemDefault ? .secondary : style.text.tertiary.color)
-                        }
-                      }.contentShape(Rectangle())
-                    }.buttonStyle(.plain)
-                    if let message = row?.preview {
-                      if open {
-                        Text(verbatim: message)
-                          .font(.callout)
-                          .foregroundStyle(
-                            style.isSystemDefault ? .primary : style.text.primary.color
-                          )
-                          .textSelection(.enabled)
-                          .fixedSize(horizontal: false, vertical: true)
-                      } else {
-                        Button {
-                          expanded = id
-                        } label: {
-                          Text(
-                            verbatim: message.split(whereSeparator: { $0.isWhitespace }).joined(
-                              separator: " ")
-                          )
-                          .font(.callout)
-                          .foregroundStyle(
-                            style.isSystemDefault ? .primary : style.text.secondary.color
-                          )
-                          .lineLimit(2).multilineTextAlignment(.leading)
-                          .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                        }.buttonStyle(.plain).help("Expand message")
-                      }
-                    }
-                    HStack(spacing: 4) {
-                      Text(agent)
-                      if live == nil {
-                        Text("· Offline")
-                      } else if live?.running == true {
-                        if style.isSystemDefault {
-                          Text("· Running").foregroundStyle(.teal)
-                        } else if style.typography.usePillIndicators {
-                          Text("Running")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(style.accents.primaryInk.color)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 1.5)
-                            .background(style.accents.primaryTint.color, in: Capsule())
-                        } else {
-                          Text("· Running").foregroundStyle(style.accents.primaryInk.color)
-                        }
-                      }
-                      if let first = items.first {
-                        if needsReply {
-                          Label("Needs reply", systemImage: "questionmark.bubble.fill")
-                            .fontWeight(.semibold)
-                            .foregroundStyle(style.accents.infoInk.color)
-                          Text("·")
-                        } else {
-                          Text("· Unread ·")
-                            .foregroundStyle(
-                              style.isSystemDefault ? .secondary : style.accents.warningInk.color)
-                        }
-                        Text(first.since, style: .relative)
-                      }
-                    }
-                    .font(.caption)
-                    .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                    if let live, live.provider == .codex {
-                      HStack {
-                        if let estimate = live.estimatedSpendUSD {
-                          Text("\(estimate.formatted(.currency(code: "USD"))) API est.\(live.spendIsPartial ? " (partial)" : "")")
-                            .monospacedDigit()
-                            .help("Standard API value of recorded tokens so far. Subscription charges may differ. Partial estimates omit unverified requests.")
-                        } else if open || monitor.spendWatches[id] != nil {
-                          Text("No priced usage yet")
-                        }
-                        if monitor.spendWatches[id] != nil {
-                          Button("Stop alert") { monitor.setSpendWatch(id, enabled: false) }
-                        } else if open {
-                          Button("Set cost alert") { spendSessionToTrack = id }
-                        }
-                      }
-                      .font(.caption)
-                      .buttonStyle(.link)
-                    }
-                  }.frame(maxWidth: .infinity, alignment: .leading)
-                  Button {
-                    if let row { openThread(row) }
-                  } label: {
-                    Image(systemName: "arrow.up.right.square")
-                      .font(.title3)
-                  }
-                  .buttonStyle(.plain)
-                  .disabled(row?.conversationURL == nil)
-                  .help(row?.conversationURL == nil ? "Direct thread link unavailable" : "Open thread in \(agent)")
-                  if !items.isEmpty {
-                    Button {
-                      monitor.clear(id)
-                    } label: {
-                      Image(systemName: "checkmark.circle")
-                        .font(.title3)
-                        .foregroundStyle(
-                          style.isSystemDefault ? .primary : style.accents.warningInk.color)
-                    }
-                    .buttonStyle(.plain).help("Mark read in Codemon")
-                  }
-                }.padding(.vertical, style.elevation == .crisp ? 7 : 9).padding(.trailing, 5)
-              }
-            }
-          }.frame(maxHeight: .infinity)
+            homeSections(scrolling: true)
+              .padding(.trailing, 3)
+          }
         }
-
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
       }
       if monitor.denied {
         Button("Allow Codemon alerts in System Settings") {
@@ -1117,19 +1249,7 @@ struct Dashboard: View {
     .environment(\.appearanceStyle, style)
     .tint(style.isSystemDefault ? .teal : style.accents.primary.color)
     .preferredColorScheme(effectiveColorScheme.preferredColorScheme)
-    .alert(
-      "Enable a session cost alert?",
-      isPresented: Binding(
-        get: { spendSessionToTrack != nil },
-        set: { if !$0 { spendSessionToTrack = nil } }
-      ),
-      presenting: spendSessionToTrack
-    ) { id in
-      Button("Set cost alert") { monitor.setSpendWatch(id, enabled: true) }
-      Button("Cancel", role: .cancel) {}
-    } message: { _ in
-      Text("Alerts use estimated standard API prices. Your subscription or actual bill may differ.")
-    }
+    .onChange(of: navigation.layout.panelHeight) { onHeightChange?() }
     .onChange(of: effectiveColorScheme, initial: true) { _, scheme in
       onAppearanceChange?(scheme)
     }
@@ -1196,7 +1316,9 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
     popover.behavior = .transient
     applySavedPopoverAppearance()
     let host = NSHostingController(
-      rootView: Dashboard(monitor: monitor, navigation: navigation) { [weak self] scheme in
+      rootView: Dashboard(monitor: monitor, navigation: navigation, onHeightChange: { [weak self] in
+        self?.resizeDashboard()
+      }) { [weak self] scheme in
         self?.applyPopoverAppearance(scheme)
       })
     host.sizingOptions = []
@@ -1288,6 +1410,12 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
   @objc func toggle() {
     if popover.isShown { popover.performClose(nil) } else { show() }
   }
+  private func resizeDashboard() {
+    let screen = item.button?.window?.screen ?? NSScreen.main
+    monitor.panelHeight = min(CGFloat(navigation.layout.panelHeight), (screen?.visibleFrame.height ?? 700) - 40)
+    popover.contentSize = NSSize(width: 392, height: monitor.panelHeight)
+  }
+
   func show() {
     guard let button = item.button else { return }
     navigation.preferences = false
@@ -1295,10 +1423,7 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
     monitor.refresh()
     applySavedPopoverAppearance()
     NSApp.activate(ignoringOtherApps: true)
-    // Keep the top anchored as the activity list grows or replies expand.
-    let screen = button.window?.screen ?? NSScreen.main
-    monitor.panelHeight = min(650, (screen?.visibleFrame.height ?? 700) - 40)
-    popover.contentSize = NSSize(width: 392, height: monitor.panelHeight)
+    resizeDashboard()
     popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
   }
   nonisolated func userNotificationCenter(

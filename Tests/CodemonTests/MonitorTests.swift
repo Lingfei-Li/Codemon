@@ -249,3 +249,43 @@ final class MonitorTests: XCTestCase {
     XCTAssertEqual(session.notification(reminder: true).body, "Session 12345678")
   }
 }
+
+final class HomeLayoutTests: XCTestCase {
+  func testOrderVisibilityHeightsAndReset() throws {
+    let name = "HomeLayout.\(UUID().uuidString)"
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    var layout = HomeLayout.load(from: defaults)
+    XCTAssertEqual(layout.visible, [.usage, .sessions, .context, .limits, .activity])
+    layout.move(.usage, by: -1)
+    layout.move(.activity, by: 1)
+    XCTAssertEqual(layout.order, HomeSection.allCases)
+    layout.move(.activity, by: -1)
+    layout.hidden = [.context, .sessions]
+    layout.heights[.activity] = 320
+    layout.panelHeight = 800
+    layout.save(to: defaults)
+    let saved = HomeLayout.load(from: defaults)
+    XCTAssertEqual(saved.visible, [.usage, .activity, .limits])
+    XCTAssertEqual(saved, layout)
+    layout.hidden = Set(HomeSection.allCases)
+    XCTAssertTrue(layout.visible.isEmpty)
+    HomeLayout().save(to: defaults)
+    XCTAssertEqual(HomeLayout.load(from: defaults), HomeLayout())
+  }
+
+  func testInvalidSizesAndDamagedLayoutUseDefaults() throws {
+    let name = "HomeLayout.\(UUID().uuidString)"
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    var layout = HomeLayout()
+    layout.panelHeight = -5
+    layout.heights = [.usage: -50, .sessions: 100]
+    layout.save(to: defaults)
+    let saved = HomeLayout.load(from: defaults)
+    XCTAssertEqual(saved.panelHeight, 650)
+    XCTAssertEqual(saved.heights, [.sessions: 100])
+    defaults.set(Data("broken".utf8), forKey: HomeLayout.key)
+    XCTAssertEqual(HomeLayout.load(from: defaults), HomeLayout())
+  }
+}
