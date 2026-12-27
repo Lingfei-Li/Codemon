@@ -1,8 +1,12 @@
+<p align="center">
+  <img src="website/art/caravan.png" width="360" alt="Codemon">
+</p>
+
 <h1 align="center">Codemon</h1>
 
 <p align="center">
-  <strong>Free, open-source macOS menu-bar monitor for AI coding agents — Codex, Claude Code, and Antigravity.</strong><br>
-  Local-only, zero sign-up, with unread reply reminders, context-window alerts, usage limit projections, Mac system stats, and a local MCP server.
+  <strong>Which agent is waiting for you?</strong><br>
+  Track Codex, Claude Code, and Antigravity from the macOS menu bar. Free and open source.
 </p>
 
 <p align="center">
@@ -14,72 +18,132 @@
 </p>
 
 <p align="center">
-  <a href="https://codemon.io/">
-    <img src="docs/assets/codemon-portrait.gif" width="324" alt="Codemon demo showing agent limits, context alerts, unread reminders, the upcoming iPhone companion, and Mac resource warnings">
-  </a>
+  <a href="README.zh-CN.md">简体中文</a> &nbsp; · &nbsp; <a href="https://github.com/Lingfei-Li/Codemon/releases/latest"><strong>Download for Mac ↗</strong></a> &nbsp; · &nbsp; <a href="#quick-start">Install</a> &nbsp; · &nbsp; <a href="#feature-tour">Feature tour</a> &nbsp; · &nbsp; <a href="https://codemon.io/">Live demo</a> &nbsp; · &nbsp; <a href="https://github.com/Lingfei-Li/Codemon/issues">Feedback</a>
 </p>
 
----
+<p align="center">
+  <img src="docs/assets/tour/overview.png" width="40%" alt="Mac dashboard with four running sessions, one unread question, and an 82% context warning">
+  &nbsp;
+  <img src="docs/assets/tour/light-top.png" width="30%" alt="Codemon · iPhone">
+  <br><sub>Mac and iPhone dashboards with separate sets of fictional sessions.</sub>
+</p>
 
-## Why Codemon?
+## Quick start
 
-Running multiple **Codex**, **Claude Code**, and **Antigravity** sessions in parallel means constantly juggling tabs, missing finished replies, and hitting context or quota limits unexpectedly.
-
-**Codemon** sits quietly in your macOS menu bar, reads local agent state read-only, and tells you the moment something needs your attention—with no account, no Codemon server, and no code or prompts ever leaving your Mac.
-
-### Key Features
-
-- **Multi-agent monitoring:** Track running sessions and unread replies across **Codex** (local, Codex Cloud, and optional SSH remote Mac such as a Mac mini), **Claude Code**, and **Antigravity**.
-- **Smart reply notifications & 5-minute reminders:** One tidy notification updates as agents finish and reminds you again if a reply stays unread for five minutes.
-- **Codex context-window alerts:** Watches running local Codex sessions and warns when context usage hits your threshold (default **80%**, adjustable in Settings).
-- **Agent usage limits & exhaustion projections (v1.4):** Shows remaining quota and reset countdowns for Codex and Antigravity, with predicted exhaustion times highlighted if a limit may run out before reset.
-- **One-click conversation links:** Jump straight from Activity to supported Codex conversations.
-- **Mac system usage monitor:** Live CPU, RAM, and SSD usage with `>90%` menu-bar warnings.
-- **Local MCP server (`--mcp`):** Ask Codex CLI, Claude Code, or Gemini CLI to change Codemon's appearance, reply alerts, or five-minute reminders in plain language.
-- **Built-in updates & appearances:** Automatic in-app update checks and four menu-bar styles (**Gaming** default, Native, Dark, Paper).
-- **Optional private iCloud sync:** Mirror session titles, counts, read status, and Mac stats to the upcoming iPhone companion & widget via your private Apple iCloud account.
-
----
-
-## Quick Start (macOS 14+)
-
-### Option 1: Install via Homebrew
+Install on **macOS 14 or later** with Homebrew, or open the [latest DMG](https://github.com/Lingfei-Li/Codemon/releases/latest) and drag **Codemon** into **Applications**.
 
 ```bash
 brew install --cask lingfei-li/tap/codemon
 ```
 
-### Option 2: Download the DMG
+Open **Codemon**, allow notifications, then click the waveform in the menu bar. Start a task in any supported agent. Codemon checks local activity every five seconds. Click the refresh arrow for an immediate check.
 
-1. Download [**Codemon-v1.5.dmg**](https://github.com/Lingfei-Li/Codemon/releases/download/v1.5/Codemon-v1.5.dmg) (or browse the [latest release](https://github.com/Lingfei-Li/Codemon/releases/latest)).
-2. Open the DMG and drag **Codemon** into `/Applications`.
-3. Launch **Codemon** from Applications and allow macOS notifications.
+Click the version number for [release notes](https://codemon.io/releases/). Builds with Sparkle offer automatic checks and **Check Now** in Settings. This tour covers the current source tree. Some features may be ahead of the packaged release.
 
-Optional read-only diagnostic check:
+## Feature tour
 
-```bash
-/Applications/Codemon.app/Contents/MacOS/Codemon --diagnose
-```
+[Sessions](#sessions) · [Replies](#replies) · [Limits and spend](#limits-and-spend) · [Mac resources](#mac-resources) · [Themes](#themes) · [iPhone](#iphone) · [MCP](#mcp) · [Privacy](#privacy)
 
-### Option 3: Build from Source (SwiftPM)
+### Sessions
 
-```bash
-git clone https://github.com/Lingfei-Li/Codemon.git
-cd Codemon
-swift test
-./build.sh
-open .build/Codemon.app
-```
+<p align="center">
+  <img src="docs/assets/tour/overview-bar.png" width="340" alt="4 running, 1 unread, 1 context warning, upload and download speeds">
+</p>
 
-> **Note:** SwiftPM builds do not include CloudKit iCloud sync. To enable private iCloud sync from source, run `xcodegen generate && open Codemon.xcodeproj`, sign in under **Xcode → Settings → Accounts**, enable automatic signing for your team, and run `CodemonMac`. See [`Apple/README.md`](Apple/README.md) for details.
+Read the menu bar from left to right. **4** sessions are running, **● 1** conversation has unread replies, and the orange brain flags **1** large context window. A hollow circle means your inbox is clear. The last two numbers show optional network speeds.
 
-To build the drag-to-Applications DMG installer yourself, see [`installer/README.md`](installer/README.md).
+Open **Sessions** to see the breakdown. Several replies in the same conversation count once.
 
----
+| Source | How Codemon tracks it | How to clear unread replies |
+| --- | --- | --- |
+| Codex on this Mac | Active turns and unarchived threads in local SQLite databases | Read in Codex or clear in Codemon |
+| Codex on a Mac mini | Optional SSH helper queries the remote Mac | Remote Codex read receipts or clear in Codemon |
+| Codex Cloud | Lists threads and turns using your existing Codex sign-in | Native read receipts when available. A dash means unavailable |
+| Claude Code | Watches top-level transcripts for final replies | Clear in Codemon |
+| Antigravity | Watches for new steps when a conversation goes idle after your input | Clear in Codemon |
 
-## Customize Codemon with MCP
+**Monitoring a second Mac?** Codemon detects an executable at `~/.local/bin/mini-run` and passes it one shell command. Your helper runs it on the remote Mac over SSH and returns standard output. The [read-only query](Sources/Codemon/Mini.swift) runs every 15 seconds. The helper is optional and supplied by you.
 
-With `Codemon.app` installed in `/Applications`, register the local MCP server with your coding agent:
+### Replies
+
+<p align="center">
+  <img src="docs/assets/tour/activity.png" width="480" alt="Fix cart totals asks “Round before tax?” while Refactor checkout has an estimated cost of $3.72">
+</p>
+
+- **Find the question.** In Activity, “Round before tax?” gets a **Needs reply** badge. Codemon checks for direct questions at the end of unread local and remote Mac Codex replies. Click a title to expand the available preview.
+- **Jump back in.** Click the arrow to open a supported local or remote Codex thread. Clicking a reply notification opens the corresponding app or falls back to Codemon.
+- **Clear the inbox.** Use the checkmark for one conversation or **Mark all read** for everything. This changes Codemon’s inbox only. Nothing is written back to the agent files.
+
+One macOS notification updates as replies arrive. For the example above, **Codex · New reply** becomes **Codex · Unread for 5 min** if you leave it unread. You can toggle the initial alert and the five-minute reminder independently.
+
+### Limits and spend
+
+<p align="center">
+  <img src="docs/assets/tour/limits.png" width="480" alt="82% context used and 20% of a five-hour quota left, with exhaustion predicted in 50 minutes">
+</p>
+
+**Will my quota last?** Here, Codex has **20%** left for the next **1 h 40 min**. Based on recent usage and longer-term trends, it will run out in **50 min**. Orange highlights a projected shortfall. Codemon shows remaining quota, sample age and reset countdowns for Codex and Antigravity when available.
+
+**Is the conversation getting too long?** “Refactor checkout” has used **82%** of its context. Running local Codex sessions trigger an alert at **80%** by default. Change **Context window alarm** in Settings. Sessions with the highest usage appear first. Click the arrow beside a warning to open the thread.
+
+**What might this session cost?** Activity shows the estimated API value of recorded local Codex usage by default. The example above shows **$3.72**. Estimates use standard OpenAI text-token rates and can differ from subscription charges. A **partial** estimate omits unverified requests. Hide estimates under **Settings → Session cost**.
+
+### Mac resources
+
+<p align="center">
+  <img src="docs/assets/tour/hot-bar.png" width="340" alt="CPU at 99% and RAM at 96% in the menu bar">
+  <br>
+  <img src="docs/assets/tour/resources.png" width="420" alt="CPU and RAM exceed their limits while SSD usage is 58%">
+</p>
+
+CPU and RAM have crossed **90%**, so both appear in the menu bar. SSD usage stays in the panel. In **Settings → Resource warnings**, set each threshold separately, use **100%** to silence one warning, or reset all three to **90%**. Enable **Network activity in menu bar** for upload ↑ and download ↓ speeds.
+
+### Themes
+
+Open **Settings → Home layout** to resize the dashboard, reorder sections or set their heights. Choose **Auto** to fit the content. Hidden sections still send alerts. Use **Reset layout** to restore the defaults.
+
+Open **Appearance** to change the theme. **Gaming** is the default. Both Gaming and System can follow the OS or stay light or dark. The Mac and iPhone have separate appearance controls.
+
+<p align="center">
+  <img src="docs/assets/tour/settings.png" width="43%" alt="Dashboard layout and section controls">
+  &nbsp;
+  <img src="docs/assets/tour/preferences.png" width="43%" alt="Seven themes, reply alerts, reminders and iCloud sync">
+</p>
+
+<p align="center">
+  <img src="docs/assets/tour/codemon.png" width="30%" alt="System theme">
+  <img src="docs/assets/tour/ember.png" width="30%" alt="Ember theme">
+  <img src="docs/assets/tour/dusk.png" width="30%" alt="Dusk theme">
+  <br><sub>System &nbsp; · &nbsp; Ember &nbsp; · &nbsp; Dusk</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/tour/paper.png" width="30%" alt="Paper theme">
+  <img src="docs/assets/tour/pulse.png" width="30%" alt="Pulse theme">
+  <img src="docs/assets/tour/bloom.png" width="30%" alt="Bloom theme">
+  <br><sub>Paper &nbsp; · &nbsp; Pulse &nbsp; · &nbsp; Bloom</sub>
+</p>
+
+### iPhone
+
+[**Download Codemon for iPhone**](https://apps.apple.com/app/codemon/id6850115373) · iOS 17+
+
+Install Codemon on your Mac, sign in to the same Apple Account on both devices and turn on **Settings → iCloud sync → Sync via iCloud** on the Mac. The iPhone setup screen walks you through these steps. Sync requires a CloudKit-enabled Mac build.
+
+<p align="center">
+  <img src="docs/assets/tour/light-top.png" width="30%" alt="Mac usage and agent counts on iPhone">
+  <img src="docs/assets/tour/light-bottom.png" width="30%" alt="Read controls and context warnings">
+  <img src="docs/assets/tour/dark-read.png" width="30%" alt="Dark mode with no unread conversations">
+  <br><sub>Check your Mac → review activity → mark a reply read</sub>
+</p>
+
+- **Multiple Macs.** Switch between reports, check the last update or refresh manually. **Stale** flags a report older than three minutes. Mark one or all conversations read and the change syncs back to Codemon on the Mac.
+- **Away from your desk.** Enable new replies, five-minute reminders and context alerts separately. Phone notifications wait until the reporting Mac has been idle for five minutes and iOS allows a refresh.
+- **At a glance.** Add a small or medium Home Screen widget. Enable **Live Activity** for running and unread counts on the Lock Screen and Dynamic Island on supported devices.
+
+## MCP
+
+With Codemon installed in `/Applications`, run the command for your client. Restart the client if needed.
 
 ```bash
 # Codex CLI
@@ -92,52 +156,44 @@ claude mcp add --scope user codemon -- "/Applications/Codemon.app/Contents/MacOS
 gemini mcp add --scope user codemon "/Applications/Codemon.app/Contents/MacOS/Codemon" -- --mcp
 ```
 
-Restart your coding assistant if needed, then ask it in plain language to change Codemon's appearance, reply alerts, or five-minute reminders. The MCP server runs locally and configures only this Mac.
+> “Show my Codemon settings, switch to Paper, turn on network speeds and warn me when context reaches 75%. Keep new reply alerts but turn off the five-minute reminder.”
+
+The local server exposes **`get_settings`** and **`update_settings`**. They cover appearance, reply alerts, reminders, network speeds, CPU/RAM/SSD and context thresholds, and iCloud sync on supported builds. A request with an invalid value changes nothing. These tools manage settings on this Mac and do not expose conversations.
+
+## Privacy
+
+Codemon requires no Codemon account or backend. It reads agent files without modifying them. Message previews stay in memory on the Mac. **Session titles can appear in notifications and iCloud reports**, so treat titles as potentially sensitive.
+
+| Source | Data access |
+| --- | --- |
+| Local Codex | `~/.codex/state_5.sqlite`, `thread_history_1.sqlite` and session JSONL files |
+| Claude Code | Recent transcript data in `~/.claude/projects/` |
+| Antigravity | `~/.gemini/antigravity/conversation_summaries.db` and, when installed, `~/.local/bin/agy usage --json` for limits |
+| Codex Cloud | Read-only HTTPS requests to OpenAI using existing credentials in `~/.codex/auth.json` |
+| Remote Mac | Your optional SSH helper returns session metadata, read receipts and available previews |
+| Optional iCloud sync | Your private CloudKit database stores device and session identifiers, names, timestamps, counts, read state, system metrics, quota, context warnings and phone alert eligibility |
+
+## Diagnostics and source builds
+
+If an agent is missing, run the read-only diagnostic. You can also export a local dashboard snapshot for testing. Review output and exported titles before sharing.
+
+```bash
+/Applications/Codemon.app/Contents/MacOS/Codemon --diagnose
+/Applications/Codemon.app/Contents/MacOS/Codemon --export-dashboard "$HOME/Desktop/codemon-dashboard.json"
+```
+
+Build and test the standalone Mac app with SwiftPM. This build omits CloudKit and Sparkle.
+
+```bash
+git clone https://github.com/Lingfei-Li/Codemon.git
+cd Codemon
+swift test
+./build.sh
+open .build/Codemon.app
+```
+
+For iCloud, iPhone and widget development, run `xcodegen generate && open Codemon.xcodeproj` and follow the [Apple signing guide](Apple/README.md). See the [DMG packaging guide](installer/README.md) to build an installer.
 
 ---
 
-## What Codemon Reads (Privacy & Data Sources)
-
-Codemon requires **no account**, runs **no servers**, and reads local agent files strictly **read-only**. Message previews stay in memory on your Mac and are never sent in notifications or iCloud.
-
-| Source | Session detection | Unread tracking |
-| --- | --- | --- |
-| **Codex** (local) | Active turns in `~/.codex/thread_history_1.sqlite` mapped to unarchived threads | Native read receipts; reading in Codex clears Codemon automatically |
-| **Codex · Mac mini** (optional SSH example) | Optional read-only SSH query via a user-supplied custom `mini-run` helper | Independent native receipts combined into menu-bar totals |
-| **Codex · Cloud** | Read-only ListThreads & ListTurns via ephemeral HTTPS using existing Codex auth | Native first-unread positions with status-only previews |
-| **Claude Code** | Top-level UUID transcripts in `~/.claude/projects` (last 256 KiB) | Detects new final replies; clear locally in Codemon |
-| **Antigravity** | Top-level running sessions in `~/.gemini/antigravity/conversation_summaries.db` | Tracks idle step changes after your input; clear locally in Codemon |
-
----
-
-## FAQ
-
-**Does Codemon send my code or chats anywhere?**
-No. Codemon runs locally with zero sign-up and no Codemon servers. Optional iCloud sync shares session titles, counts, read status, and Mac system stats through your private Apple iCloud account. Codemon v1.5 also shares agent limits and context window warnings.
-
-**Does marking a reply read modify Claude Code or Antigravity?**
-No. Clicking the checkmark or **Mark all read** only clears the item inside Codemon and never edits those apps' files. For Codex, Codemon reads native read receipts so reading a reply in Codex clears it here too.
-
-**Where can I see release notes and the interactive demo?**
-Try the live interactive menu-bar panel at [codemon.io](https://codemon.io/) and check full version history at [codemon.io/releases/](https://codemon.io/releases/).
-
-**Is Codemon free and open source?**
-Yes. Codemon is free and open source under the [MIT license](LICENSE).
-
----
-
-## Links
-
-- **Website & live demo:** [https://codemon.io/](https://codemon.io/)
-- **Release notes:** [https://codemon.io/releases/](https://codemon.io/releases/)
-- **Latest DMG (v1.5):** [Codemon-v1.5.dmg](https://github.com/Lingfei-Li/Codemon/releases/download/v1.5/Codemon-v1.5.dmg)
-- **Installer instructions:** [`installer/README.md`](installer/README.md)
-- **Apple / iCloud / iPhone build notes:** [`Apple/README.md`](Apple/README.md)
-
----
-
-<p align="center">
-  <a href="https://codemon.io/">
-    <img src="website/assets/homepage-readme.png" alt="Codemon — macOS menu-bar monitor for Codex, Claude Code, and Antigravity" width="100%">
-  </a>
-</p>
+[Website](https://codemon.io/) · [Release history](https://codemon.io/releases/) · [Report an issue](https://github.com/Lingfei-Li/Codemon/issues) · [Security](SECURITY.md) · [MIT license](LICENSE)
