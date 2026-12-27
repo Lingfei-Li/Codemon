@@ -35,13 +35,14 @@ struct AgentLimit: Codable, Equatable, Identifiable {
   let observed: Date?
   var windowDuration: TimeInterval? = nil
 
-  // Extrapolate the average consumption since the current window began.
-  var projectedExhaustion: Date? {
-    guard let reset, let observed, let windowDuration, windowDuration > 0,
-      remaining > 0, remaining < 100 else { return nil }
-    let elapsed = observed.timeIntervalSince(reset.addingTimeInterval(-windowDuration))
-    guard elapsed > 0, observed < reset else { return nil }
-    return observed.addingTimeInterval(elapsed * Double(remaining) / Double(100 - remaining))
+  // Only the forecast is synced. Account identifiers and samples stay on the Mac.
+  var projectedExhaustion: Date? = nil
+
+  func upcomingExhaustion(at now: Date) -> Date? {
+    guard let projectedExhaustion, let observed, let reset,
+      observed <= now, now.timeIntervalSince(observed) <= 15 * 60,
+      now < projectedExhaustion, projectedExhaustion < reset else { return nil }
+    return projectedExhaustion
   }
 
   static func observationDescription(_ observed: Date, now: Date = Date()) -> String {

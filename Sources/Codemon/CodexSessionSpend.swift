@@ -80,6 +80,9 @@ struct CodexSessionSpend {
     .map { Data($0.utf8) }
 
   private static let rates: [String: Rates] = [
+    "gpt-6.3-astra": Rates(8_000, 400, 10_000, 40_000),
+    "gpt-6.1-terra": Rates(1_000, 50, 1_250, 5_000),
+    "gpt-6-luna": Rates(100, 10, 125, 500),
     "gpt-6.2-sol": Rates(2_000, 100, 2_500, 10_000),
     "gpt-5.4": Rates(2_500, 250, nil, 15_000),
     "gpt-5.4-2026-03-05": Rates(2_500, 250, nil, 15_000),
@@ -92,6 +95,7 @@ struct CodexSessionSpend {
   private var amount: Decimal = 0
   private var hasUsage = false
   private var incomplete = false
+  private(set) var isPartial = false
   private var device: NSNumber?
   private var inode: NSNumber?
   private var offset: UInt64 = 0
@@ -179,7 +183,10 @@ struct CodexSessionSpend {
         expected.output_tokens == total.output_tokens,
         let estimate = modelRates.estimate(info.last_token_usage)
       else {
-        incomplete = true
+        // Continued threads can begin with inherited usage. Resume from the
+        // reported total and count only subsequent verifiable requests.
+        previous = total
+        isPartial = true
         return
       }
       previous = total

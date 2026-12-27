@@ -597,7 +597,8 @@ final class SyncTests: XCTestCase {
     ])
     let limit = AgentLimit(
       id: "primary", provider: "Codex", window: "5-hour", remaining: 20,
-      reset: t0.addingTimeInterval(1800), observed: t0, windowDuration: 18_000
+      reset: t0.addingTimeInterval(1800), observed: t0, windowDuration: 18_000,
+      projectedExhaustion: t0.addingTimeInterval(900)
     )
 
     publisher.update(snapshot: snapshot, ledger: Ledger(), usage: nil,

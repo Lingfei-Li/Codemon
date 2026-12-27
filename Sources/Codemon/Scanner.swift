@@ -68,9 +68,93 @@ enum CodexQuestion {
   }
 }
 
+struct LimitHistory: Codable, Equatable {
+  var loginModified: Date? = nil
+  private var samples: [String: [AgentLimit]] = [:]
+
+  mutating func update(_ limits: [AgentLimit]) -> [AgentLimit] {
+    samples = samples.filter { id, _ in limits.contains { $0.id == id } }
+    return limits.map { limit in
+      guard let observed = limit.observed, let reset = limit.reset,
+        let duration = limit.windowDuration, observed < reset,
+        reset.timeIntervalSince(observed) <= duration else {
+        samples[limit.id] = nil
+        return limit
+      }
+      var recent = samples[limit.id] ?? []
+      if let last = recent.last, let previous = last.observed {
+        // A refill can happen even when the provider keeps the same reset date.
+        if last.provider != limit.provider || last.reset != reset || last.windowDuration != duration
+          || limit.remaining > last.remaining || observed < previous {
+          recent.removeAll()
+        } else if observed == previous {
+          recent.removeLast()
+        }
+      }
+      // Keep both ends of each flat stretch. At integer precision this bounds
+      // each window to at most 202 observations, including week-long windows.
+      if recent.count >= 2, recent.last?.remaining == limit.remaining,
+        recent[recent.count - 2].remaining == limit.remaining {
+        recent.removeLast()
+      }
+      recent.append(limit)
+      samples[limit.id] = recent
+
+      guard let first = recent.first, let start = first.observed, limit.remaining > 0 else { return limit }
+      let elapsed = observed.timeIntervalSince(start)
+      let spent = first.remaining - limit.remaining
+      let weekly = duration >= 7 * 86400
+      let short: TimeInterval = weekly ? 86400 : 1800
+      let medium: TimeInterval = weekly ? 3 * 86400 : 7200
+      // Require two distinct drops. A single burst followed by a flat line
+      // is insufficient evidence of a sustained pace.
+      guard elapsed >= (weekly ? 6 * 3600 : 600), spent >= 2,
+        recent.contains(where: { $0.remaining < first.remaining && $0.remaining > limit.remaining })
+      else { return limit }
+
+      let overall = Double(spent) / elapsed
+      func rate(over period: TimeInterval) -> Double {
+        let cutoff = observed.addingTimeInterval(-period)
+        guard elapsed > period,
+          let index = recent.firstIndex(where: { ($0.observed ?? .distantPast) >= cutoff }),
+          let date = recent[index].observed else { return overall }
+        let anchor = recent[index]
+        // Flat stretches may straddle the cutoff after compression.
+        let flat = index > 0 && recent[index - 1].remaining == anchor.remaining
+        let span = flat ? period : observed.timeIntervalSince(date)
+        guard span >= period / 2 else { return overall }
+        return min(2 * overall, Double(anchor.remaining - limit.remaining) / span)
+      }
+      let pace = 0.6 * overall + 0.3 * rate(over: medium) + 0.1 * rate(over: short)
+      let exhaustion = observed.addingTimeInterval(Double(limit.remaining) / pace)
+      var result = limit
+      if exhaustion < reset { result.projectedExhaustion = exhaustion }
+      return result
+    }
+  }
+}
+
 final class Scanner {
   let home: URL
-  init(home: URL = FileManager.default.homeDirectoryForCurrentUser) { self.home = home }
+  private let monitorActivity: Bool
+  init(home: URL = FileManager.default.homeDirectoryForCurrentUser, monitorActivity: Bool = false) {
+    self.home = home
+    self.monitorActivity = monitorActivity
+    if monitorActivity {
+      gravityHistory = Self.loadHistory("gravityLimitHistory")
+    }
+  }
+  private static func loadHistory(_ key: String) -> LimitHistory {
+    guard let data = UserDefaults.standard.data(forKey: key),
+      let history = try? JSONDecoder().decode(LimitHistory.self, from: data) else { return LimitHistory() }
+    return history
+  }
+
+  private func saveHistory(_ history: LimitHistory, key: String) {
+    guard monitorActivity, let data = try? JSONEncoder().encode(history) else { return }
+    UserDefaults.standard.set(data, forKey: key)
+  }
+
   // Only the serial scan worker accesses this cache.
   private var gravityCache: (versions: [[String]], sessions: [Session])?
   private var spendRollouts = [URL: CodexSessionSpend]()
@@ -79,23 +163,62 @@ final class Scanner {
   private var limitCheck = Date.distantPast
   private var limitCache = [AgentLimit]()
 
+  private var codexHistory = LimitHistory()
+  private var authModified: Date?
+  private var accountID: String?
+  private var accountSince = Date.distantPast
+
+  private struct Login: Decodable {
+    struct Tokens: Decodable { let account_id: String? }
+    let tokens: Tokens?
+  }
+
   func codexLimits() -> [AgentLimit] {
+    let auth = home.appendingPathComponent(".codex/auth.json")
+    let modified = try? auth.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+    if modified != authModified {
+      let id = (try? JSONDecoder().decode(Login.self, from: Data(contentsOf: auth)))?.tokens?.account_id
+      if id != accountID || id == nil {
+        // Only restore across launches when the same login file is still present.
+        let saved = monitorActivity && authModified == nil && id != nil
+          ? Self.loadHistory("codexLimitHistory") : LimitHistory()
+        codexHistory = saved.loginModified == modified ? saved : LimitHistory()
+        codexHistory.loginModified = modified
+        saveHistory(codexHistory, key: "codexLimitHistory")
+        limitCache = []
+        // A restored login file can carry an old modification date.
+        accountSince = max(limitCheck, modified ?? Date())
+        limitCheck = .distantPast
+        accountID = id
+      }
+      authModified = modified
+      codexHistory.loginModified = modified
+    }
     guard Date().timeIntervalSince(limitCheck) >= 60 else { return limitCache }
     limitCheck = Date()
+    limitCache = []
+    var newest = Date.distantPast
     let root = home.appendingPathComponent(".codex/sessions")
     guard let enumerator = fm.enumerator(at: root, includingPropertiesForKeys: [.contentModificationDateKey], options: [.skipsHiddenFiles]) else { return [] }
     let files = enumerator.compactMap { $0 as? URL }.filter { $0.pathExtension == "jsonl" }
       .sorted { ((try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast) > ((try? $1.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast) }
+    let rateLimitsKey = Data(#""rate_limits""#.utf8)
     for file in files.prefix(30) {
+      // Rollouts are append-only. Older files cannot improve on this event.
+      if let modified = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+        modified < max(newest, accountSince) { break }
       guard let handle = try? FileHandle(forReadingFrom: file) else { continue }
       defer { try? handle.close() }
       guard let size = try? handle.seekToEnd(), (try? handle.seek(toOffset: size > 1_048_576 ? size - 1_048_576 : 0)) != nil,
         let data = try? handle.readToEnd() else { continue }
       for line in data.split(separator: 10).reversed() {
-        guard let event = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any],
+        guard line.range(of: rateLimitsKey) != nil,
+          let event = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any],
           let payload = event["payload"] as? [String: Any],
           let limits = payload["rate_limits"] as? [String: Any] else { continue }
         let observed = (event["timestamp"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) ?? ISO8601DateFormatter.fractional.date(from: $0) }
+        guard let observed, observed <= limitCheck else { continue }
+        if observed < accountSince || observed <= newest { break }
         let result: [AgentLimit] = ["primary", "secondary"].compactMap { key in
           guard let bucket = limits[key] as? [String: Any], let used = bucket["used_percent"] as? Double,
             used.isFinite, let minutes = bucket["window_minutes"] as? Int, minutes > 0 else { return nil }
@@ -103,12 +226,19 @@ final class Scanner {
           let reset = (bucket["resets_at"] as? Double).map { Date(timeIntervalSince1970: $0) }
           return AgentLimit(id: key, provider: "Codex", window: window, remaining: Int((100 - min(100, max(0, used))).rounded()), reset: reset, observed: observed, windowDuration: Double(minutes) * 60)
         }
-        if !result.isEmpty { limitCache = result; return result }
+        if !result.isEmpty {
+          newest = observed
+          limitCache = result
+          break
+        }
       }
     }
-    limitCache = []
-    return []
+    let before = codexHistory
+    limitCache = codexHistory.update(limitCache)
+    if before != codexHistory { saveHistory(codexHistory, key: "codexLimitHistory") }
+    return limitCache
   }
+  private var gravityHistory = LimitHistory()
   private var gravityLimitCheck = Date.distantPast
   private var gravityLimitCache = [AgentLimit]()
 
@@ -148,6 +278,8 @@ final class Scanner {
           windowDuration: window == "5h" ? 5 * 3600 : window == "weekly" ? 7 * 86400 : nil)
       }
     }
+    gravityLimitCache = gravityHistory.update(gravityLimitCache)
+    saveHistory(gravityHistory, key: "gravityLimitHistory")
     return gravityLimitCache
   }
 
@@ -191,11 +323,6 @@ final class Scanner {
       let watched = spendWatches.contains(Provider.codex.rawValue + "/" + r[0])
       guard running || !r[3].isEmpty || watched else { return nil }
       let rollout = URL(fileURLWithPath: r[1])
-      var estimatedSpend: Decimal?
-      if watched {
-        spendURLs.insert(rollout)
-        estimatedSpend = spendRollouts[rollout, default: CodexSessionSpend()].read(at: rollout)
-      }
       var markers = [String]()
       if !r[3].isEmpty {
         markers = try history.rows(
@@ -207,6 +334,11 @@ final class Scanner {
           """, [key, r[3], r[4]]
         ).map { $0[0] }
         if markers.isEmpty { markers = [r[3]] }
+      }
+      var estimatedSpend: Decimal?
+      if watched || (monitorActivity && (running || !markers.isEmpty)) {
+        spendURLs.insert(rollout)
+        estimatedSpend = spendRollouts[rollout, default: CodexSessionSpend()].read(at: rollout)
       }
       let preview = try? history.rows(
         """
@@ -234,7 +366,8 @@ final class Scanner {
         provider: .codex, key: r[0], title: r[2], running: running, markers: markers,
         preview: Session.excerpt(preview), navigationKey: r[0],
         contextFraction: running ? Self.contextFraction(at: rollout) : nil,
-        estimatedSpendUSD: estimatedSpend, questionMarker: questionMarker)
+        estimatedSpendUSD: estimatedSpend, spendIsPartial: spendRollouts[rollout]?.isPartial == true,
+        questionMarker: questionMarker)
     }
   }
   // Token-count events report the last request, rather than cumulative billed tokens.

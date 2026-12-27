@@ -44,6 +44,7 @@ struct Session: Identifiable {
   // Fraction of the model context window reported by the agent.
   var contextFraction: Double? = nil
   var estimatedSpendUSD: Decimal? = nil
+  var spendIsPartial = false
   var questionMarker: String? = nil
 
   static func excerpt(_ text: String?) -> String? {
