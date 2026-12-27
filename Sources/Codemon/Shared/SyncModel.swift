@@ -37,6 +37,19 @@ struct AgentLimit: Codable, Equatable, Identifiable {
 
   // Only the forecast is synced. Account identifiers and samples stay on the Mac.
   var projectedExhaustion: Date? = nil
+  var resetsBeforeExhaustion: Bool? = nil
+
+  func forecastStatus(at now: Date) -> String? {
+    guard let reset, reset > now, let observed, windowDuration != nil else { return nil }
+    if now.timeIntervalSince(observed) > 15 * 60 { return "Awaiting update" }
+    if remaining == 0 { return "Exhausted" }
+    if remaining == 100 { return "No usage yet" }
+    if let exhaustion = upcomingExhaustion(at: now) {
+      return Self.exhaustionDescription(exhaustion, now: now)
+    }
+    if projectedExhaustion != nil { return "Awaiting update" }
+    return resetsBeforeExhaustion == true ? "Reset expected first" : "Estimating pace…"
+  }
 
   func upcomingExhaustion(at now: Date) -> Date? {
     guard let projectedExhaustion, let observed, let reset,
