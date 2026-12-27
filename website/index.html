@@ -328,9 +328,9 @@
                 </svg>
               </summary>
               <div class="install-options iphone-install-options">
-                <div class="iphone-qr-frame">
-                  <img src="assets/iphone-app-qr.png" alt="QR code for Codemon on the App Store" width="160" height="160">
-                </div>
+                <button class="iphone-qr-frame" type="button" data-copy-target="iphone-app-url" aria-label="Copy App Store link" title="Copy App Store link">
+                  <img src="assets/iphone-app-qr.png" alt="" width="160" height="160">
+                </button>
                 <div class="install-brew">
                   App Store link
                   <button class="copy-btn" type="button" data-copy-target="iphone-app-url" aria-live="polite">Copy</button>
@@ -1120,6 +1120,8 @@ open Codemon.xcodeproj</code></pre>
       </div>
     </div>
   </dialog>
+
+  <div class="copy-game-toast" id="iphone-copy-toast" role="status" aria-live="polite" hidden></div>
 
   <script src="analytics.js" defer></script>
   <script src="app.js" defer></script>
