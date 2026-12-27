@@ -147,9 +147,9 @@ struct PhoneDashboard: View {
       if let reset = limit.reset, !(limit.remaining == 100 && reset <= now) {
         Text(AgentLimit.resetDescription(reset, now: now))
       }
-      if let exhaustion = limit.projectedExhaustion, let reset = limit.reset, reset > now {
+      if let exhaustion = limit.upcomingExhaustion(at: now) {
         Text(AgentLimit.exhaustionDescription(exhaustion, now: now))
-          .foregroundStyle(exhaustion < reset ? style.accents.warningInk.color : style.text.secondary.color)
+          .foregroundStyle(style.accents.warningInk.color)
       }
     }
     .font(.caption)

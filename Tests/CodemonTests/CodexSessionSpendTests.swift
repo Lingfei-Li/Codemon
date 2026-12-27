@@ -27,6 +27,20 @@ final class CodexSessionSpendTests: XCTestCase {
     XCTAssertEqual(reader.read(at: url), Decimal(string: "1.7175"))
   }
 
+  func testAstraAndTerraAfterInheritedUsage() throws {
+    let request = tokens(100_000, 20_000, 10_000, 10_000)
+    let url = try rollout([
+      meta, model("gpt-6.3-astra"),
+      usage(total: tokens(200_000, 40_000, 20_000, 20_000), last: request),
+      usage(total: tokens(300_000, 60_000, 30_000, 30_000), last: request),
+      model("gpt-6.1-terra"),
+      usage(total: tokens(400_000, 80_000, 40_000, 40_000), last: request)
+    ])
+    var reader = CodexSessionSpend()
+    XCTAssertEqual(reader.read(at: url), Decimal(string: "1.2015"))
+    XCTAssertTrue(reader.isPartial)
+  }
+
   func testMissingPricingAndGapsAreUnavailable() throws {
     let complete = usage(total: tokens(200, 0, 0, 50), last: tokens(200, 0, 0, 50))
     let gap = usage(total: tokens(200, 0, 0, 50), last: tokens(100, 0, 0, 25))

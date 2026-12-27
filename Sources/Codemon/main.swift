@@ -187,7 +187,7 @@ final class Monitor: ObservableObject {
     }
   }
   var usage: SystemUsage? { sample?.applying(thresholds) }
-  nonisolated private let scanner = Scanner()
+  nonisolated private let scanner = Scanner(monitorActivity: true)
   nonisolated private let sampler = SystemSampler()
   @Published var agentLimits: [AgentLimit] = []
   @Published var snapshot = Snapshot()
@@ -548,6 +548,14 @@ struct Dashboard: View {
     }
   }
 
+  private func openThread(_ session: Session) {
+    guard let url = session.conversationURL,
+      let bundleID = NotificationAgent.bundleIdentifier(for: session.provider.rawValue),
+      let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
+    else { return }
+    NSWorkspace.shared.open([url], withApplicationAt: appURL, configuration: NSWorkspace.OpenConfiguration())
+  }
+
   var body: some View {
     let unread = monitor.ledger.unread
     let active = monitor.snapshot.sessions.filter(\.running)
@@ -623,7 +631,7 @@ struct Dashboard: View {
                 value: $spendBudget,
                 in: SessionSpendAlert.budgets
               )
-              Text("Enable Track API spend from a local Codex session in Activity. Estimates use standard OpenAI text-token rates and 30-minute cache writes.")
+              Text("Expand a local Codex session in Activity to set a cost alert. Estimates use standard OpenAI text-token rates and 30-minute cache writes.")
                 .font(.caption)
                 .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
                 .fixedSize(horizontal: false, vertical: true)
@@ -813,10 +821,28 @@ struct Dashboard: View {
                   HStack(spacing: 7) {
                     Image(systemName: session.provider.symbol)
                       .foregroundStyle(session.provider.tint).frame(width: 19)
-                    Text(session.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                      ? "Untitled session" : session.title)
-                      .lineLimit(1)
-                    Spacer(minLength: 4)
+                    let title = session.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                      ? "Untitled session" : session.title
+                    if session.conversationURL != nil {
+                      Button {
+                        openThread(session)
+                      } label: {
+                        HStack(spacing: 4) {
+                          Text(title).lineLimit(1)
+                          Image(systemName: "arrow.up.right.square")
+                            .foregroundStyle(style.isSystemDefault ? Color.accentColor : style.accents.primaryInk.color)
+                            .accessibilityHidden(true)
+                          Spacer(minLength: 4)
+                        }
+                        .contentShape(Rectangle())
+                      }
+                      .buttonStyle(.plain)
+                      .accessibilityLabel("Open thread: \(title)")
+                      .help("Open thread in \(session.provider.rawValue)")
+                    } else {
+                      Text(title).lineLimit(1)
+                      Spacer(minLength: 4)
+                    }
                     Text(session.contextFraction.map { "\(Int(($0 * 100).rounded()))%" } ?? "—")
                       .monospacedDigit()
                       .foregroundStyle(style.isSystemDefault ? Color.orange : style.accents.warningInk.color)
@@ -824,7 +850,7 @@ struct Dashboard: View {
                   }
                   .font(.caption)
                   .frame(height: 18)
-                  .accessibilityElement(children: .combine)
+                  .accessibilityElement(children: .contain)
                 }
               }
             }
@@ -864,13 +890,13 @@ struct Dashboard: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                         Spacer(minLength: 4)
-                        if let exhaustion = limit.projectedExhaustion {
+                        if let exhaustion = limit.upcomingExhaustion(at: context.date) {
                           Text(AgentLimit.exhaustionDescription(exhaustion, now: context.date))
                             .font(.caption2)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
-                            .foregroundStyle(limit.reset.map { exhaustion < $0 } == true ? Color.orange : Color.secondary)
-                            .help("Estimated from average usage since the current limit window began.")
+                            .foregroundStyle(Color.orange)
+                            .help("Blends the average since tracking began this window with medium and short-term usage. Longer trends carry more weight.")
                         }
                       }
                     }
@@ -1003,34 +1029,27 @@ struct Dashboard: View {
                     .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
-                    if live?.provider == .codex {
-                      if monitor.spendWatches[id] != nil {
-                        HStack {
-                          if let estimate = live?.estimatedSpendUSD {
-                            Text("\(estimate.formatted(.currency(code: "USD"))) estimated")
-                              .monospacedDigit()
-                          } else {
-                            Text("Cost unavailable")
-                          }
-                          Button("Stop tracking") { monitor.setSpendWatch(id, enabled: false) }
-                            .buttonStyle(.link)
+                    if let live, live.provider == .codex {
+                      HStack {
+                        if let estimate = live.estimatedSpendUSD {
+                          Text("\(estimate.formatted(.currency(code: "USD"))) API est.\(live.spendIsPartial ? " (partial)" : "")")
+                            .monospacedDigit()
+                            .help("Standard API value of recorded tokens so far. Subscription charges may differ. Partial estimates omit unverified requests.")
+                        } else if open || monitor.spendWatches[id] != nil {
+                          Text("No priced usage yet")
                         }
-                        .font(.caption)
-                      } else if open {
-                        Button("Track API spend") { spendSessionToTrack = id }
-                          .font(.caption)
-                          .buttonStyle(.link)
+                        if monitor.spendWatches[id] != nil {
+                          Button("Stop alert") { monitor.setSpendWatch(id, enabled: false) }
+                        } else if open {
+                          Button("Set cost alert") { spendSessionToTrack = id }
+                        }
                       }
+                      .font(.caption)
+                      .buttonStyle(.link)
                     }
                   }.frame(maxWidth: .infinity, alignment: .leading)
                   Button {
-                    if let url = row?.conversationURL,
-                      let bundleID = row.flatMap({ NotificationAgent.bundleIdentifier(for: $0.provider.rawValue) }),
-                      let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
-                    {
-                      NSWorkspace.shared.open(
-                        [url], withApplicationAt: appURL, configuration: NSWorkspace.OpenConfiguration())
-                    }
+                    if let row { openThread(row) }
                   } label: {
                     Image(systemName: "arrow.up.right.square")
                       .font(.title3)
@@ -1099,17 +1118,17 @@ struct Dashboard: View {
     .tint(style.isSystemDefault ? .teal : style.accents.primary.color)
     .preferredColorScheme(effectiveColorScheme.preferredColorScheme)
     .alert(
-      "Track this API-key session?",
+      "Enable a session cost alert?",
       isPresented: Binding(
         get: { spendSessionToTrack != nil },
         set: { if !$0 { spendSessionToTrack = nil } }
       ),
       presenting: spendSessionToTrack
     ) { id in
-      Button("Track API spend") { monitor.setSpendWatch(id, enabled: true) }
+      Button("Set cost alert") { monitor.setSpendWatch(id, enabled: true) }
       Button("Cancel", role: .cancel) {}
     } message: { _ in
-      Text("Use this for sessions billed at standard OpenAI API rates. Codemon reads local usage and never asks for an API key.")
+      Text("Alerts use estimated standard API prices. Your subscription or actual bill may differ.")
     }
     .onChange(of: effectiveColorScheme, initial: true) { _, scheme in
       onAppearanceChange?(scheme)

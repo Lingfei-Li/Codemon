@@ -105,18 +105,96 @@ final class MonitorTests: XCTestCase {
     XCTAssertNotNil(limits.first?.reset)
   }
 
-  func testProjectedLimitExhaustion() {
-    let start = Date(timeIntervalSince1970: 0)
-    let reset = start.addingTimeInterval(10 * 3600)
-    let observed = start.addingTimeInterval(4 * 3600)
-    let limit = AgentLimit(id: "test", provider: "Test", window: "10-hour",
-      remaining: 20, reset: reset, observed: observed, windowDuration: 10 * 3600)
-    XCTAssertEqual(limit.projectedExhaustion, start.addingTimeInterval(5 * 3600))
-    XCTAssertEqual(AgentLimit.exhaustionDescription(limit.projectedExhaustion!, now: observed), "Predicted exhaustion in 1h 0m")
-    XCTAssertEqual(AgentLimit.exhaustionDescription(observed, now: observed), "Predicted exhaustion: now")
-    let unused = AgentLimit(id: "test", provider: "Test", window: "10-hour",
-      remaining: 100, reset: reset, observed: observed, windowDuration: 10 * 3600)
-    XCTAssertNil(unused.projectedExhaustion)
+  func testProjectedLimitExhaustion() throws {
+    var history = LimitHistory()
+    func sample(_ seconds: Double, _ remaining: Int, reset: Double = 18000) -> AgentLimit {
+      history.update([AgentLimit(id: "primary", provider: "Codex", window: "5-hour",
+        remaining: remaining, reset: start.addingTimeInterval(reset),
+        observed: start.addingTimeInterval(seconds), windowDuration: 18000)])[0]
+    }
+
+    XCTAssertNil(sample(0, 30).projectedExhaustion)
+    XCTAssertNil(sample(60, 28).projectedExhaustion)
+    let limit = sample(600, 20)
+    let observed = start.addingTimeInterval(600)
+    let exhaustion = try XCTUnwrap(limit.upcomingExhaustion(at: observed))
+    XCTAssertEqual(exhaustion, start.addingTimeInterval(1800))
+    XCTAssertEqual(AgentLimit.exhaustionDescription(exhaustion, now: observed), "Predicted exhaustion in 20m")
+    XCTAssertNil(limit.upcomingExhaustion(at: observed.addingTimeInterval(901)))
+    XCTAssertNil(limit.upcomingExhaustion(at: exhaustion))
+
+    XCTAssertNil(sample(900, 50).projectedExhaustion) // Refill without a reset date change.
+    XCTAssertNil(sample(1200, 45).projectedExhaustion)
+    XCTAssertNotNil(sample(1500, 40).projectedExhaustion)
+    XCTAssertNil(sample(1800, 20, reset: 19000).projectedExhaustion)
+    XCTAssertNil(sample(6000, 10, reset: 19000).projectedExhaustion) // Idle gap.
+    XCTAssertNotNil(sample(6600, 9, reset: 19000).projectedExhaustion) // Earlier usage still contributes.
+    XCTAssertNil(sample(7200, 0, reset: 19000).projectedExhaustion)
+    XCTAssertNil(sample(8000, 100).projectedExhaustion)
+    XCTAssertNil(sample(8600, 98).projectedExhaustion) // Reset comes first.
+  }
+
+  func testMultiPeriodForecastDampensBurstsAndSurvivesRestart() throws {
+    var history = LimitHistory()
+    func sample(_ minute: Int, _ remaining: Int) -> Date? {
+      history.update([AgentLimit(id: "primary", provider: "Codex", window: "5-hour",
+        remaining: remaining, reset: start.addingTimeInterval(18000),
+        observed: start.addingTimeInterval(Double(minute * 60)), windowDuration: 18000)])[0].projectedExhaustion
+    }
+    XCTAssertNil(sample(0, 60))
+    XCTAssertNil(sample(60, 50))
+    _ = sample(120, 40)
+    _ = sample(150, 35)
+    history = try JSONDecoder().decode(LimitHistory.self, from: JSONEncoder().encode(history))
+    let predicted = try XCTUnwrap(sample(180, 15))
+    // Overall 15 points/h, two-hour 17.5, half-hour 40 capped at 30.
+    let seconds = predicted.timeIntervalSince(start.addingTimeInterval(10800))
+    XCTAssertEqual(seconds, 15 * 3600 / 17.25, accuracy: 0.01)
+    XCTAssertNil(sample(190, 90))
+    XCTAssertNil(sample(210, 60)) // A single burst cannot establish a trend.
+  }
+
+  func testWeeklyForecastUsesDaysOfHistory() throws {
+    var history = LimitHistory()
+    func sample(_ hours: Double, _ remaining: Int) -> Date? {
+      history.update([AgentLimit(id: "secondary", provider: "Codex", window: "Weekly",
+        remaining: remaining, reset: start.addingTimeInterval(7 * 86400),
+        observed: start.addingTimeInterval(hours * 3600), windowDuration: 7 * 86400)])[0].projectedExhaustion
+    }
+    XCTAssertNil(sample(0, 100))
+    XCTAssertNil(sample(1, 95))
+    XCTAssertNil(sample(2, 92))
+    _ = sample(24, 80)
+    _ = sample(72, 40)
+    let predicted = try XCTUnwrap(sample(96, 10))
+    // 22.5 points/day overall, 70/3 over three days, 30 over the last day.
+    XCTAssertEqual(predicted.timeIntervalSince(start.addingTimeInterval(4 * 86400)),
+      10 * 86400 / 23.5, accuracy: 0.01)
+  }
+
+  func testCodexLimitsUseNewestEventAndInvalidateCacheOnAccountChange() throws {
+    let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: home) }
+    let folder = home.appendingPathComponent(".codex/sessions")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let auth = home.appendingPathComponent(".codex/auth.json")
+    func login(_ id: String, at time: Double) throws {
+      try #"{"tokens":{"account_id":"\#(id)"}}"#.write(to: auth, atomically: true, encoding: .utf8)
+      try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: time)], ofItemAtPath: auth.path)
+    }
+    func writeEvent(_ minute: String, used: Int, modified: Double) throws {
+      let file = folder.appendingPathComponent(minute + ".jsonl")
+      let event = #"{"timestamp":"1970-01-01T00:\#(minute):00Z","payload":{"rate_limits":{"primary":{"used_percent":\#(used),"window_minutes":300,"resets_at":18000}}}}"#
+      try event.write(to: file, atomically: true, encoding: .utf8)
+      try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: modified)], ofItemAtPath: file.path)
+    }
+    try login("first", at: 60)
+    try writeEvent("10", used: 20, modified: 900)
+    try writeEvent("12", used: 30, modified: 750)
+    let scanner = Codemon.Scanner(home: home)
+    XCTAssertEqual(scanner.codexLimits().first?.remaining, 70)
+    try login("second", at: 960)
+    XCTAssertTrue(scanner.codexLimits().isEmpty)
   }
 
   func testLimitResetCountdown() {
