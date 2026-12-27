@@ -1,3 +1,4 @@
+import SQLite3
 import XCTest
 
 @testable import Codemon
@@ -55,20 +56,34 @@ final class CodexSessionSpendTests: XCTestCase {
     }
   }
 
-  func testSpendAlertOnlyFiresForWatchedCodexSessionOnce() {
-    let below = session("low", 4)
-    let reached = session("high", 5)
-    let unknown = session("unknown", nil)
-    let notWatched = session("unwatched", 10)
-    let result = [below, reached, unknown, notWatched]
-    var watches = [below.id: false, reached.id: false, unknown.id: false]
-    XCTAssertEqual(SessionSpendAlert.crossings(result, watches: &watches, budget: 5).map(\.id), [reached.id])
-    XCTAssertEqual(watches, [below.id: false, reached.id: true, unknown.id: false])
-    XCTAssertTrue(SessionSpendAlert.crossings(result, watches: &watches, budget: 5).isEmpty)
-  }
-
-  private func session(_ key: String, _ amount: Decimal?) -> Session {
-    Session(provider: .codex, key: key, title: key, running: true, markers: [], estimatedSpendUSD: amount)
+  func testCostSwitchLeavesRunningSessionsVisible() throws {
+    let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let folder = home.appendingPathComponent(".codex")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: home) }
+    let request = tokens(1000, 0, 0, 100)
+    let file = try rollout([meta, model("gpt-6.3-astra"), usage(total: request, last: request)])
+    func create(_ name: String, _ sql: String) {
+      var db: OpaquePointer?
+      XCTAssertEqual(sqlite3_open(folder.appendingPathComponent(name).path, &db), SQLITE_OK)
+      defer { sqlite3_close(db) }
+      XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK)
+    }
+    create("state_5.sqlite", """
+      CREATE TABLE threads(id,rollout_path,name,title,first_user_message,archived,source,agent_role);
+      INSERT INTO threads VALUES('id','\(file.path)','Demo','','',0,'local',NULL);
+      CREATE TABLE thread_read_receipts(thread_id,first_unread_turn,last_published_turn,revision);
+      """)
+    create("thread_history_1.sqlite", """
+      CREATE TABLE thread_turns(thread_id,status);
+      INSERT INTO thread_turns VALUES('id','inProgress');
+      """)
+    let scanner = Codemon.Scanner(home: home)
+    for enabled in [true, false, true] {
+      let session = try XCTUnwrap(scanner.codex(estimateCosts: enabled).first)
+      XCTAssertTrue(session.running)
+      XCTAssertEqual(session.estimatedSpendUSD, enabled ? Decimal(string: "0.012") : nil)
+    }
   }
 
   private func model(_ model: String) -> String {

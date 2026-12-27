@@ -197,25 +197,3 @@ struct CodexSessionSpend {
     }
   }
 }
-
-enum SessionSpendAlert {
-  static let budgetKey = "sessionSpendBudgetUSD"
-  static let watchesKey = "sessionSpendWatches"
-  static let defaultBudget = 5
-  static let budgets = 1...1_000
-
-  static func crossings(_ sessions: [Session], watches: inout [String: Bool], budget: Int)
-    -> [Session]
-  {
-    var crossed = [Session]()
-    guard budgets.contains(budget) else { return crossed }
-    for session in sessions {
-      guard session.provider == .codex, watches[session.id] == false,
-        let estimate = session.estimatedSpendUSD, estimate >= Decimal(budget)
-      else { continue }
-      watches[session.id] = true
-      crossed.append(session)
-    }
-    return crossed
-  }
-}

@@ -152,3 +152,48 @@ struct ContextAlarm {
     return alarms
   }
 }
+
+enum HomeSection: String, CaseIterable, Codable {
+  case usage, sessions, context, limits, activity
+
+  var title: String {
+    switch self {
+    case .usage: return "System usage"
+    case .sessions: return "Sessions"
+    case .context: return "Large Context Window"
+    case .limits: return "Agent limits"
+    case .activity: return "Activity"
+    }
+  }
+}
+
+struct HomeLayout: Codable, Equatable {
+  static let key = "dashboardHomeLayout"
+  static let heights = [60, 80, 100, 120, 150, 180, 220, 260, 320, 400, 500, 600]
+  static let panelHeights = [400, 500, 550, 600, 650, 700, 750, 800, 900, 1000]
+  var panelHeight = 650
+  private(set) var order = HomeSection.allCases
+  var hidden: Set<HomeSection> = []
+  var heights: [HomeSection: Int] = [:]
+
+  var visible: [HomeSection] { order.filter { !hidden.contains($0) } }
+
+  mutating func move(_ section: HomeSection, by offset: Int) {
+    guard let index = order.firstIndex(of: section), order.indices.contains(index + offset) else { return }
+    order.swapAt(index, index + offset)
+  }
+
+  func save(to defaults: UserDefaults) {
+    if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.key) }
+  }
+
+  static func load(from defaults: UserDefaults) -> Self {
+    guard let data = defaults.data(forKey: key),
+      var layout = try? JSONDecoder().decode(Self.self, from: data) else { return Self() }
+    var seen = Set<HomeSection>()
+    layout.order = (layout.order + HomeSection.allCases).filter { seen.insert($0).inserted }
+    layout.heights = layout.heights.filter { Self.heights.contains($0.value) }
+    if !panelHeights.contains(layout.panelHeight) { layout.panelHeight = Self().panelHeight }
+    return layout
+  }
+}
