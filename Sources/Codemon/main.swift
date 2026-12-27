@@ -442,7 +442,7 @@ private struct HomeLayoutEditor: View {
           moveButton(section, up: false)
         }
       }
-      Text("Auto sizes sections to fit their content and lets Activity fill the remaining space. Hiding a section keeps its alerts active.")
+      Text("Auto fits all rows. For shorter sections, use Show all to expand them. Hiding a section keeps its alerts active.")
         .font(.caption)
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
@@ -637,7 +637,7 @@ struct Dashboard: View {
     let groups = Dictionary(grouping: monitor.ledger.unread, by: \.session)
     return Grid(horizontalSpacing: 14, verticalSpacing: style.elevation == .crisp ? 8 : 10) {
       GridRow {
-        Text(style.headingText("Sessions")).gridColumnAlignment(.leading)
+        Text(style.headingText("Agent")).gridColumnAlignment(.leading)
         Text(style.headingText("Running")).gridColumnAlignment(.trailing)
         Text(style.headingText("Unread")).gridColumnAlignment(.trailing)
       }
@@ -687,6 +687,7 @@ struct Dashboard: View {
         .monospacedDigit()
       }
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
     .padding(style.elevation == .crisp ? 10 : 12)
     .background {
       if style.isSystemDefault {
@@ -705,101 +706,94 @@ struct Dashboard: View {
     }
   }
 
-  private func contextWarnings(_ highContext: [Session], custom: Bool) -> some View {
+  private func contextWarnings(_ highContext: [Session]) -> some View {
     VStack(alignment: .leading, spacing: 6) {
       sectionHeader("Large Context Window")
-      ScrollView {
-        VStack(spacing: 5) {
-          ForEach(highContext.sorted { ($0.contextFraction ?? 0) > ($1.contextFraction ?? 0) }) { session in
-            HStack(spacing: 7) {
-              Image(systemName: session.provider.symbol)
-                .foregroundStyle(session.provider.tint).frame(width: 19)
-              let title = session.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                ? "Untitled session" : session.title
-              if session.conversationURL != nil {
-                Button {
-                  openThread(session)
-                } label: {
-                  HStack(spacing: 4) {
-                    Text(title).lineLimit(1)
-                    Image(systemName: "arrow.up.right.square")
-                      .foregroundStyle(style.isSystemDefault ? Color.accentColor : style.accents.primaryInk.color)
-                      .accessibilityHidden(true)
-                    Spacer(minLength: 4)
-                  }
-                  .contentShape(Rectangle())
+      VStack(spacing: 5) {
+        ForEach(highContext.sorted { ($0.contextFraction ?? 0) > ($1.contextFraction ?? 0) }) { session in
+          HStack(spacing: 7) {
+            Image(systemName: session.provider.symbol)
+              .foregroundStyle(session.provider.tint).frame(width: 19)
+            let title = session.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+              ? "Untitled session" : session.title
+            if session.conversationURL != nil {
+              Button {
+                openThread(session)
+              } label: {
+                HStack(spacing: 4) {
+                  Text(title).lineLimit(1)
+                  Image(systemName: "arrow.up.right.square")
+                    .foregroundStyle(style.isSystemDefault ? Color.accentColor : style.accents.primaryInk.color)
+                    .accessibilityHidden(true)
+                  Spacer(minLength: 4)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Open thread: \(title)")
-                .help("Open thread in \(session.provider.rawValue)")
-              } else {
-                Text(title).lineLimit(1)
-                Spacer(minLength: 4)
+                .contentShape(Rectangle())
               }
-              Text(session.contextFraction.map { "\(Int(($0 * 100).rounded()))%" } ?? "—")
-                .monospacedDigit()
-                .foregroundStyle(style.isSystemDefault ? Color.orange : style.accents.warningInk.color)
-                .help("Reported context window usage")
+              .buttonStyle(.plain)
+              .accessibilityLabel("Open thread: \(title)")
+              .help("Open thread in \(session.provider.rawValue)")
+            } else {
+              Text(title).lineLimit(1)
+              Spacer(minLength: 4)
             }
-            .font(.caption)
-            .frame(height: 18)
-            .accessibilityElement(children: .contain)
+            Text(session.contextFraction.map { "\(Int(($0 * 100).rounded()))%" } ?? "—")
+              .monospacedDigit()
+              .foregroundStyle(style.isSystemDefault ? Color.orange : style.accents.warningInk.color)
+              .help("Reported context window usage")
           }
+          .font(.caption)
+          .frame(height: 18)
+          .accessibilityElement(children: .contain)
         }
       }
-      .frame(height: custom ? nil : min(CGFloat(highContext.count * 23 - 5), 110))
     }
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  private func agentLimits(custom: Bool) -> some View {
+  private var agentLimits: some View {
     VStack(alignment: .leading, spacing: 4) {
       sectionHeader("Agent limits")
-      ScrollView {
-        VStack(alignment: .leading, spacing: 6) {
-          ForEach(monitor.agentLimits) { limit in
-            TimelineView(.periodic(from: .now, by: 60)) { context in
-              VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                  Text("\(limit.provider) · \(limit.window)")
-                    .font(.caption.weight(.medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                  Spacer(minLength: 4)
-                  if let reset = limit.reset, !(limit.remaining == 100 && reset <= context.date) {
-                    Text(AgentLimit.resetDescription(reset, now: context.date))
-                      .font(.caption)
-                      .fixedSize()
-                  }
-                }
-                HStack(spacing: 4) {
-                  HStack(spacing: 3) {
-                    Text("\(limit.remaining)% remaining")
-                    if let observed = limit.observed {
-                      Text("(as of \(AgentLimit.observationDescription(observed, now: context.date)))")
-                        .foregroundStyle(.secondary)
-                    }
-                  }
-                  .font(.caption)
+      VStack(alignment: .leading, spacing: 6) {
+        ForEach(monitor.agentLimits) { limit in
+          TimelineView(.periodic(from: .now, by: 60)) { context in
+            VStack(alignment: .leading, spacing: 2) {
+              HStack(spacing: 4) {
+                Text("\(limit.provider) · \(limit.window)")
+                  .font(.caption.weight(.medium))
                   .lineLimit(1)
                   .minimumScaleFactor(0.7)
-                  Spacer(minLength: 4)
-                  if let exhaustion = limit.upcomingExhaustion(at: context.date) {
-                    Text(AgentLimit.exhaustionDescription(exhaustion, now: context.date))
-                      .font(.caption2)
-                      .lineLimit(1)
-                      .minimumScaleFactor(0.7)
-                      .foregroundStyle(Color.orange)
-                      .help("Blends the average since tracking began this window with medium and short-term usage. Longer trends carry more weight.")
+                Spacer(minLength: 4)
+                if let reset = limit.reset, !(limit.remaining == 100 && reset <= context.date) {
+                  Text(AgentLimit.resetDescription(reset, now: context.date))
+                    .font(.caption)
+                    .fixedSize()
+                }
+              }
+              HStack(spacing: 4) {
+                HStack(spacing: 3) {
+                  Text("\(limit.remaining)% remaining")
+                  if let observed = limit.observed {
+                    Text("(as of \(AgentLimit.observationDescription(observed, now: context.date)))")
+                      .foregroundStyle(.secondary)
                   }
+                }
+                .font(.caption)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                Spacer(minLength: 4)
+                if let exhaustion = limit.upcomingExhaustion(at: context.date) {
+                  Text(AgentLimit.exhaustionDescription(exhaustion, now: context.date))
+                    .font(.caption2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .foregroundStyle(Color.orange)
+                    .help("Blends the average since tracking began this window with medium and short-term usage. Longer trends carry more weight.")
                 }
               }
             }
           }
         }
       }
-      .frame(height: custom ? nil : min(120, max(60, monitor.panelHeight * 0.17)))
-      .layoutPriority(1)
     }.frame(maxWidth: .infinity, alignment: .leading)
   }
 
@@ -832,159 +826,199 @@ struct Dashboard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 6)
       } else {
-        ScrollView {
-          LazyVStack(spacing: 0) {
-            ForEach(ids, id: \.self) { id in
-              let live = monitor.snapshot.sessions.first { $0.id == id }
-              let row = live ?? monitor.cachedActivity[id]
-              let title = row?.title.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-              let agent = String(id.prefix(while: { $0 != "/" }))
-              let items = groups[id] ?? []
-              let needsReply = live?.questionMarker.map { marker in
-                items.contains { $0.marker == marker }
-              } ?? false
-              let open = expanded == id
-              if id != ids.first { styledDivider }
-              HStack(alignment: .top, spacing: 9) {
-                Image(systemName: row?.provider.symbol ?? "clock")
-                  .foregroundStyle(
-                    row?.provider.tint
-                      ?? (style.isSystemDefault ? .secondary : style.text.tertiary.color)
-                  )
-                  .frame(width: 17, height: 18)
-                VStack(alignment: .leading, spacing: 4) {
-                  Button {
-                    expanded = open ? nil : id
-                  } label: {
-                    HStack(spacing: 4) {
-                      Text(
-                        title.isEmpty
-                          ? (live == nil ? "Waiting for \(agent)" : "Untitled session") : title
+        LazyVStack(spacing: 0) {
+          ForEach(ids, id: \.self) { id in
+            let live = monitor.snapshot.sessions.first { $0.id == id }
+            let row = live ?? monitor.cachedActivity[id]
+            let title = row?.title.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let agent = String(id.prefix(while: { $0 != "/" }))
+            let items = groups[id] ?? []
+            let needsReply = live?.questionMarker.map { marker in
+              items.contains { $0.marker == marker }
+            } ?? false
+            let open = expanded == id
+            if id != ids.first { styledDivider }
+            HStack(alignment: .top, spacing: 9) {
+              Image(systemName: row?.provider.symbol ?? "clock")
+                .foregroundStyle(
+                  row?.provider.tint
+                    ?? (style.isSystemDefault ? .secondary : style.text.tertiary.color)
+                )
+                .frame(width: 17, height: 18)
+              VStack(alignment: .leading, spacing: 4) {
+                Button {
+                  expanded = open ? nil : id
+                } label: {
+                  HStack(spacing: 4) {
+                    Text(
+                      title.isEmpty
+                        ? (live == nil ? "Waiting for \(agent)" : "Untitled session") : title
+                    )
+                    .fontWeight(style.typography.rowTitleWeight.swiftUI)
+                    .foregroundStyle(style.isSystemDefault ? .primary : style.text.primary.color)
+                    .lineLimit(open ? nil : 1)
+                    Spacer(minLength: 0)
+                    if row?.preview != nil || live?.provider == .codex {
+                      Image(systemName: open ? "chevron.up" : "chevron.down").font(.caption2)
+                        .foregroundStyle(
+                          style.isSystemDefault ? .secondary : style.text.tertiary.color)
+                    }
+                  }.contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                if let message = row?.preview {
+                  if open {
+                    Text(verbatim: message)
+                      .font(.callout)
+                      .foregroundStyle(
+                        style.isSystemDefault ? .primary : style.text.primary.color
                       )
-                      .fontWeight(style.typography.rowTitleWeight.swiftUI)
-                      .foregroundStyle(style.isSystemDefault ? .primary : style.text.primary.color)
-                      .lineLimit(open ? nil : 1)
-                      Spacer(minLength: 0)
-                      if row?.preview != nil || live?.provider == .codex {
-                        Image(systemName: open ? "chevron.up" : "chevron.down").font(.caption2)
-                          .foregroundStyle(
-                            style.isSystemDefault ? .secondary : style.text.tertiary.color)
-                      }
-                    }.contentShape(Rectangle())
-                  }.buttonStyle(.plain)
-                  if let message = row?.preview {
-                    if open {
-                      Text(verbatim: message)
-                        .font(.callout)
-                        .foregroundStyle(
-                          style.isSystemDefault ? .primary : style.text.primary.color
-                        )
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
+                      .textSelection(.enabled)
+                      .fixedSize(horizontal: false, vertical: true)
+                  } else {
+                    Button {
+                      expanded = id
+                    } label: {
+                      Text(
+                        verbatim: message.split(whereSeparator: { $0.isWhitespace }).joined(
+                          separator: " ")
+                      )
+                      .font(.callout)
+                      .foregroundStyle(
+                        style.isSystemDefault ? .primary : style.text.secondary.color
+                      )
+                      .lineLimit(2).multilineTextAlignment(.leading)
+                      .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                    }.buttonStyle(.plain).help("Expand message")
+                  }
+                }
+                HStack(spacing: 4) {
+                  Text(agent)
+                  if live == nil {
+                    Text("· Offline")
+                  } else if live?.running == true {
+                    if style.isSystemDefault {
+                      Text("· Running").foregroundStyle(.teal)
+                    } else if style.typography.usePillIndicators {
+                      Text("Running")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(style.accents.primaryInk.color)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1.5)
+                        .background(style.accents.primaryTint.color, in: Capsule())
                     } else {
-                      Button {
-                        expanded = id
-                      } label: {
-                        Text(
-                          verbatim: message.split(whereSeparator: { $0.isWhitespace }).joined(
-                            separator: " ")
-                        )
-                        .font(.callout)
-                        .foregroundStyle(
-                          style.isSystemDefault ? .primary : style.text.secondary.color
-                        )
-                        .lineLimit(2).multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                      }.buttonStyle(.plain).help("Expand message")
+                      Text("· Running").foregroundStyle(style.accents.primaryInk.color)
                     }
                   }
-                  HStack(spacing: 4) {
-                    Text(agent)
-                    if live == nil {
-                      Text("· Offline")
-                    } else if live?.running == true {
-                      if style.isSystemDefault {
-                        Text("· Running").foregroundStyle(.teal)
-                      } else if style.typography.usePillIndicators {
-                        Text("Running")
-                          .font(.caption2.weight(.semibold))
-                          .foregroundStyle(style.accents.primaryInk.color)
-                          .padding(.horizontal, 6)
-                          .padding(.vertical, 1.5)
-                          .background(style.accents.primaryTint.color, in: Capsule())
-                      } else {
-                        Text("· Running").foregroundStyle(style.accents.primaryInk.color)
-                      }
+                  if let first = items.first {
+                    if needsReply {
+                      Label("Needs reply", systemImage: "questionmark.bubble.fill")
+                        .fontWeight(.semibold)
+                        .foregroundStyle(style.accents.infoInk.color)
+                      Text("·")
+                    } else {
+                      Text("· Unread ·")
+                        .foregroundStyle(
+                          style.isSystemDefault ? .secondary : style.accents.warningInk.color)
                     }
-                    if let first = items.first {
-                      if needsReply {
-                        Label("Needs reply", systemImage: "questionmark.bubble.fill")
-                          .fontWeight(.semibold)
-                          .foregroundStyle(style.accents.infoInk.color)
-                        Text("·")
-                      } else {
-                        Text("· Unread ·")
-                          .foregroundStyle(
-                            style.isSystemDefault ? .secondary : style.accents.warningInk.color)
-                      }
-                      Text(first.since, style: .relative)
+                    Text(first.since, style: .relative)
+                  }
+                }
+                .font(.caption)
+                .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                if monitor.showSessionCost, let live, live.provider == .codex {
+                  HStack {
+                    if let estimate = live.estimatedSpendUSD {
+                      Text("\(estimate.formatted(.currency(code: "USD"))) API est.\(live.spendIsPartial ? " (partial)" : "")")
+                        .monospacedDigit()
+                        .help("Standard API value of recorded tokens so far. Subscription charges may differ. Partial estimates omit unverified requests.")
+                    } else if open {
+                      Text("No priced usage yet")
                     }
                   }
                   .font(.caption)
-                  .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
-                  .lineLimit(1)
-                  .minimumScaleFactor(0.85)
-                  if monitor.showSessionCost, let live, live.provider == .codex {
-                    HStack {
-                      if let estimate = live.estimatedSpendUSD {
-                        Text("\(estimate.formatted(.currency(code: "USD"))) API est.\(live.spendIsPartial ? " (partial)" : "")")
-                          .monospacedDigit()
-                          .help("Standard API value of recorded tokens so far. Subscription charges may differ. Partial estimates omit unverified requests.")
-                      } else if open {
-                        Text("No priced usage yet")
-                      }
-                    }
-                    .font(.caption)
-                  }
-                }.frame(maxWidth: .infinity, alignment: .leading)
+                }
+              }.frame(maxWidth: .infinity, alignment: .leading)
+              Button {
+                if let row { openThread(row) }
+              } label: {
+                Image(systemName: "arrow.up.right.square")
+                  .font(.title3)
+              }
+              .buttonStyle(.plain)
+              .disabled(row?.conversationURL == nil)
+              .help(row?.conversationURL == nil ? "Direct thread link unavailable" : "Open thread in \(agent)")
+              if !items.isEmpty {
                 Button {
-                  if let row { openThread(row) }
+                  monitor.clear(id)
                 } label: {
-                  Image(systemName: "arrow.up.right.square")
+                  Image(systemName: "checkmark.circle")
                     .font(.title3)
+                    .foregroundStyle(
+                      style.isSystemDefault ? .primary : style.accents.warningInk.color)
                 }
-                .buttonStyle(.plain)
-                .disabled(row?.conversationURL == nil)
-                .help(row?.conversationURL == nil ? "Direct thread link unavailable" : "Open thread in \(agent)")
-                if !items.isEmpty {
-                  Button {
-                    monitor.clear(id)
-                  } label: {
-                    Image(systemName: "checkmark.circle")
-                      .font(.title3)
-                      .foregroundStyle(
-                        style.isSystemDefault ? .primary : style.accents.warningInk.color)
-                  }
-                  .buttonStyle(.plain).help("Mark read in Codemon")
-                }
-              }.padding(.vertical, style.elevation == .crisp ? 7 : 9).padding(.trailing, 5)
+                .buttonStyle(.plain).help("Mark read in Codemon")
+              }
+            }.padding(.vertical, style.elevation == .crisp ? 7 : 9).padding(.trailing, 5)
+          }
+        }
+      }
+    }
+  }
+
+  private struct SizedCard<Content: View>: View {
+    let height: CGFloat
+    @ViewBuilder let content: () -> Content
+    @State private var expanded = false
+    @State private var contentHeight: CGFloat = 0
+
+    var body: some View {
+      let overflows = contentHeight > height
+      VStack(alignment: .leading, spacing: 4) {
+        content()
+          .fixedSize(horizontal: false, vertical: true)
+          .background {
+            GeometryReader { proxy in
+              Color.clear.onChange(of: proxy.size.height, initial: true) { _, value in
+                contentHeight = value
+              }
             }
           }
-        }.frame(maxHeight: .infinity)
+          .frame(height: expanded && overflows ? nil : height, alignment: .top)
+          .clipped()
+          .contentShape(Rectangle())
+        if overflows {
+          Button(expanded ? "Show less" : "Show all") { expanded.toggle() }
+            .buttonStyle(.link)
+            .font(.caption)
+        }
       }
     }
   }
 
   @ViewBuilder
-  private func sizedCard<Content: View>(_ height: CGFloat?, @ViewBuilder content: () -> Content) -> some View {
-    if let height {
-      ScrollView { content() }.frame(height: height)
-    } else {
-      content().fixedSize(horizontal: false, vertical: true)
+  private func homeSection(_ section: HomeSection, warnings: [Session]) -> some View {
+    switch section {
+    case .usage:
+      if let usage = monitor.usage {
+        VStack(alignment: .leading, spacing: 6) {
+          sectionHeader("Resource warnings")
+          UsagePanel(usage: usage)
+        }
+      }
+    case .sessions:
+      VStack(alignment: .leading, spacing: 6) {
+        sectionHeader("Sessions")
+        sessions
+      }
+    case .context: contextWarnings(warnings)
+    case .limits: agentLimits
+    case .activity: activity
     }
   }
 
-  private func homeSections(scrolling: Bool) -> some View {
+  private var homeSections: some View {
     let warnings = ContextAlarm.exceedingSessions(monitor.snapshot.sessions, threshold: contextWarningPercent)
     let sections = navigation.layout.visible.filter { section in
       switch section {
@@ -1004,26 +1038,10 @@ struct Dashboard: View {
         }
       }
       ForEach(sections, id: \.self) { section in
-        let height = navigation.layout.heights[section].map { CGFloat($0) }
-        switch section {
-        case .usage:
-          if let usage = monitor.usage {
-            sizedCard(height) { UsagePanel(usage: usage) }
-          }
-        case .sessions:
-          sizedCard(height) { sessions }
-        case .context:
-          contextWarnings(warnings, custom: height != nil).frame(height: height, alignment: .top)
-        case .limits:
-          agentLimits(custom: height != nil).frame(height: height, alignment: .top)
-        case .activity:
-          if let height {
-            activity.frame(height: height, alignment: .top)
-          } else if scrolling {
-            activity.frame(height: 240, alignment: .top)
-          } else {
-            activity.frame(minHeight: 100, maxHeight: .infinity, alignment: .top)
-          }
+        if let height = navigation.layout.heights[section] {
+          SizedCard(height: CGFloat(height)) { homeSection(section, warnings: warnings) }
+        } else {
+          homeSection(section, warnings: warnings)
         }
       }
     }
@@ -1198,13 +1216,13 @@ struct Dashboard: View {
         }
         .frame(maxHeight: .infinity)
       } else {
-        ViewThatFits(in: .vertical) {
-          homeSections(scrolling: false)
-          ScrollView {
-            homeSections(scrolling: true)
-              .padding(.trailing, 3)
-          }
+        ScrollView {
+          homeSections
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.trailing, 12)
         }
+        // Keep the indicator in the popover margin, clear of values and buttons.
+        .padding(.trailing, -12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
       }
       if monitor.denied {
