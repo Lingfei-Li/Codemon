@@ -43,6 +43,11 @@ final class RecapTests: XCTestCase {
     XCTAssertNil(Recap.file("../2025-01"))
   }
 
+  func testInboxMigrationPreservesRecap() {
+    let delivered = [InboxNotification.identifier, RecapController.notificationID, "legacy-reply"]
+    XCTAssertEqual(InboxNotification.legacyIdentifiers(delivered), ["legacy-reply"])
+  }
+
   func testCompanionIgnoresRepeatedAndStaleAlerts() throws {
     let now = Date()
     let notice = RecapNotice(month: "2025-01", created: now, id: UUID())

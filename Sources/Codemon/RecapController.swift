@@ -4,7 +4,7 @@ import UserNotifications
 
 @MainActor
 final class RecapController: ObservableObject {
-  static let notificationID = "codemon.recap"
+  nonisolated static let notificationID = "codemon.recap"
   private let defaults = UserDefaults.standard
   private let checkpoint = "recap.lastScheduleCheck"
   private var nextCheck = Date.distantPast
