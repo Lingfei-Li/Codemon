@@ -1,7 +1,43 @@
 import SwiftUI
 import UIKit
 
+enum DashboardSection: String, CaseIterable, Identifiable {
+  case system, sessions, agentLimits, contextWarnings, activity
+
+  var id: String { rawValue }
+  var title: String {
+    switch self {
+    case .system: "System"
+    case .sessions: "Sessions"
+    case .agentLimits: "Agent limits"
+    case .contextWarnings: "Large Context Window"
+    case .activity: "Activity"
+    }
+  }
+
+  static let storageKey = "phone.dashboardSectionOrder"
+  static let hiddenKey = "phone.hiddenDashboardSections"
+
+  static func visible(order stored: String, hidden: String) -> [Self] {
+    let excluded = Set(hidden.split(separator: ",").map(String.init))
+    return order(from: stored).filter { !excluded.contains($0.rawValue) }
+  }
+
+  static var defaultOrder: String { allCases.map(\.rawValue).joined(separator: ",") }
+
+  static func order(from stored: String) -> [Self] {
+    var result: [Self] = []
+    for value in stored.split(separator: ",") {
+      if let section = Self(rawValue: String(value)), !result.contains(section) {
+        result.append(section)
+      }
+    }
+    return result + allCases.filter { !result.contains($0) }
+  }
+}
+
 struct PhoneDashboard: View {
+  var previewSection: DashboardSection? = nil
   let report: MacReport
   let scroll: ScrollViewProxy
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -9,6 +45,12 @@ struct PhoneDashboard: View {
   let reply: (SyncState.ChatTarget) -> Void
   let clear: (Set<String>) -> Void
   @Environment(\.appearanceStyle) private var style
+  @AppStorage(DashboardSection.storageKey) private var sectionOrder = DashboardSection.defaultOrder
+  @AppStorage(DashboardSection.hiddenKey) private var hiddenSections = ""
+
+  private var visibleSections: [DashboardSection] {
+    DashboardSection.visible(order: sectionOrder, hidden: hiddenSections)
+  }
 
   private var systemMetrics: [Metric] {
     report.metrics.filter { !$0.label.localizedCaseInsensitiveContains("pressure") }
@@ -34,16 +76,32 @@ struct PhoneDashboard: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: CGFloat(style.typography.sectionSpacing)) {
-      metricsSection
-      sessionsSection
-      agentLimitsSection
-      contextWarningsSection
-      activitySection.id("activity")
+    if let previewSection {
+      content(for: previewSection)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(previewSection.title)
+    } else {
+      VStack(alignment: .leading, spacing: CGFloat(style.typography.sectionSpacing)) {
+        ForEach(visibleSections) { section in
+          content(for: section)
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .accessibilityElement(children: .contain)
+      .accessibilityIdentifier("phoneDashboard")
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .accessibilityElement(children: .contain)
-    .accessibilityIdentifier("phoneDashboard")
+  }
+
+  @ViewBuilder
+  private func content(for section: DashboardSection) -> some View {
+    switch section {
+    case .system: metricsSection
+    case .sessions: sessionsSection
+    case .agentLimits: agentLimitsSection
+    case .contextWarnings: contextWarningsSection
+    case .activity: activitySection.id("activity")
+    }
   }
 
   // MARK: - Hero Summary
@@ -72,7 +130,8 @@ struct PhoneDashboard: View {
         )
       }
       .buttonStyle(.plain)
-      .accessibilityHint("Jump to running conversations")
+      .disabled(!visibleSections.contains(.activity))
+      .accessibilityHint(visibleSections.contains(.activity) ? "Jump to running conversations" : "")
 
       Button {
         let target = report.activities.first { !$0.replies.isEmpty }
@@ -94,7 +153,8 @@ struct PhoneDashboard: View {
         )
       }
       .buttonStyle(.plain)
-      .accessibilityHint("Jump to unread conversations")
+      .disabled(!visibleSections.contains(.activity))
+      .accessibilityHint(visibleSections.contains(.activity) ? "Jump to unread conversations" : "")
     }
   }
 
