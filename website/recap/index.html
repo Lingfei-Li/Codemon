@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>16 coding types and 30 badges · Codemon Recap</title>
+<meta name="description" content="Explore the 16 coding styles and 30 monthly badges in Codemon Recap. See the rules for every Bronze, Silver and Gold tier.">
+<link rel="canonical" href="https://codemon.io/recap/">
+<link rel="icon" href="../assets/favicon.png">
+<style>
+@font-face{font-family:Pixel;src:url(../fonts/jersey-10-latin-400-normal.woff2)}
+@font-face{font-family:Jakarta;src:url(../fonts/plus-jakarta-sans-latin-wght-normal.woff2);font-weight:200 800}
+*{box-sizing:border-box}body{margin:0;background:#faf7ee;color:#191936;font:500 16px/1.55 Jakarta,sans-serif}
+header{background:#181936;color:#fff;padding:22px 0 42px}
+.wrap{max-width:1120px;width:90%;margin:auto}
+a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}
+nav,.tabs,.row{display:flex;align-items:center;gap:14px}nav{justify-content:space-between;font-size:14px}
+.logo{font:36px Pixel;color:#99f5d6}
+h1,h2,h3,p{margin:0}h1{font:clamp(52px,8vw,98px)/.95 Pixel;margin:42px 0 16px}
+header p{color:#dedcf3;max-width:590px}
+.tabs{margin:26px 0;gap:6px;background:#ece8fa;border-radius:12px;padding:5px;width:fit-content}
+.tabs a{padding:10px 16px;border-radius:8px;font-weight:800;font-size:14px}
+[aria-current=page]{background:#342762;color:white}
+h2{font:48px/1 Pixel;margin:24px 0 12px}
+main p{max-width:720px;color:#4a4761}
+.list{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));margin:24px 0 42px}
+article{padding:20px;border:1px solid #dcd7c9;background:#fffdf7;border-radius:16px;display:flex;flex-direction:column;gap:12px}
+small{font:700 12px/1.4 monospace;text-transform:uppercase;letter-spacing:1px;color:#674fa3}
+svg{width:54px;flex:none}
+article p{font-size:15px}
+.tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:auto}
+.tiers span{font-size:12px;text-align:center;background:#ffe3ce;border-radius:8px;padding:6px;font-weight:700}
+.tiers span+span{background:#e2e8fa}.tiers span:last-child{background:#ffefb4}
+b{display:block;font:30px/1 Pixel}
+select{font:700 15px Jakarta;color:inherit;background:white;border:1px solid #c5c0d5;padding:11px;border-radius:9px;margin-top:18px}
+footer{border-top:1px solid #dcd7c9;padding:24px 0 42px;font-size:14px}
+</style>
+</head>
+<body>
+<header><div class="wrap"><nav><a class="logo" href="/">Codemon</a><a href="/">Back to home ↗</a></nav>
+<h1>Recap field guide</h1><p>Your coding type describes the pattern of your month. Badges mark individual milestones. Both can change with each recap.</p></div></header>
+<main class="wrap">
+<div class="tabs"><a href="#types" id="typesLink">All 16 types</a><a href="#badges" id="badgesLink">30 badges</a></div>
+<section id="typeView"><h2>Coding types</h2><p>Read the rules in order. The first match wins. The recap skips rules that need unavailable data. Time windows use the recap’s time zone. An empty month has no type.</p><div class="list" id="styles"></div></section>
+<section id="badgeView" hidden><h2>Monthly badges</h2><p>Each badge has a challenge level and three milestones. Reach the number shown to earn that tier. For example, 12 active days earns Silver for Check In. Progress starts fresh each month.</p>
+<select aria-label="Badge category" id="category"><option value="">All categories</option></select>
+<select aria-label="Challenge level" id="difficulty"><option value="">All levels</option></select>
+<div class="list" id="collection"></div></section>
+<noscript>Enable JavaScript to view the guide.</noscript>
+<footer><strong>How we count activity</strong><p>A day counts when it has at least one recorded interaction. A session groups input minutes across agents until a gap exceeds 15 minutes. Its duration includes the first and last active minutes. Sessions belong to the day they start. Weeks begin on Monday.</p><p>Codex on different machines and in the cloud counts as one agent across multiple sources. Cloud turns count once each. This guide receives no personal recap data.</p></footer>
+</main>
+<script src="catalog.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+el('styles').innerHTML=profiles.map(([name,rule],i)=>`<article><small>Type ${String(i+1).padStart(2,'0')}</small><h3>The ${name}</h3><p>${rule}</p></article>`).join('');
+for(const [key,options] of [['category',groups],['difficulty',ranks]]){
+  options.forEach((item,i)=>el(key).add(new Option(item,i)));
+  el(key).onchange=render;
+}
+function render(){
+  const show=location.hash==='#badges';
+  el('badgeView').hidden=!show;
+  el('typeView').hidden=show;
+  for(const id of ['badges','types'])el(id+'Link').setAttribute('aria-current',(id==='badges')===show?'page':'false');
+  el('collection').innerHTML=badges.map(([name,unit,rank,steps],i)=>{
+    const group=Math.floor(i/6);
+    if(!['',String(group)].includes(el('category').value)||!['',String(rank)].includes(el('difficulty').value))return '';
+    return `<article><div class="row">${medal(i,3)}<div><small>${groups[group]} · ${ranks[rank]}</small><h3>${name}</h3></div></div>
+      <p>${unit}</p><div class="tiers">${steps.map((step,j)=>`<span>${tiers[j]}<b>${step}</b></span>`).join('')}</div></article>`;
+  }).join('')||'<p>No badges match these filters. Try another category or challenge level.</p>';
+}
+onhashchange=render;
+render();
+</script>
+</body>
+</html>

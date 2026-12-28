@@ -103,10 +103,14 @@ enum Cloud {
   typealias Request = (Method, Data) async throws -> Wire
 
   static func scan() async throws -> [Session] {
+    try await collect(authenticatedRequest())
+  }
+
+  static func authenticatedRequest() throws -> Request {
     guard let login = try? JSONDecoder().decode(SignIn.self, from: Data(contentsOf: auth)).tokens,
       !login.access_token.isEmpty, !login.account_id.isEmpty
     else { throw CloudError.signIn }
-    return try await collect { method, body in
+    return { method, body in
       let origin =
         "https://codex-cloud-backend.chatgpt.com/oaiproto.codex_app_server_backend.ThreadService/"
       var request = URLRequest(url: URL(string: origin + method.rawValue)!, timeoutInterval: 12)

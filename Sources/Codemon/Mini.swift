@@ -6,7 +6,7 @@ enum Mini {
   static var installed: Bool { FileManager.default.isExecutableFile(atPath: helper.path) }
 
   // SQLite may lack WAL sidecars when Codex is closed. Recheck on every scan.
-  static let command = """
+  static let preamble = """
     cd "$HOME/.codex" || exit 1
     readonly_db() {
       if [[ -e "$1-wal" || -e "$1-shm" ]]; then
@@ -19,6 +19,8 @@ enum Mini {
     /usr/bin/sqlite3 -batch -bail -readonly "$(readonly_db state_5.sqlite)" <<SQL
     ATTACH DATABASE '$history_uri' AS history;
     PRAGMA query_only=ON;
+    """
+  static let command = preamble + "\n" + """
     WITH threads_to_check AS (
       SELECT id, coalesce(nullif(trim(name),''),nullif(title,first_user_message),'') AS label,
         CASE WHEN rollout_path LIKE '%.jsonl' THEN substr(rollout_path,-42,36) ELSE id END AS history_id,
@@ -80,6 +82,10 @@ enum Mini {
   }
 
   static func scan() throws -> [Session] {
+    try parse(run(command))
+  }
+
+  static func run(_ command: String) throws -> Data {
     let task = Process()
     let pipe = Pipe()
     task.executableURL = helper
@@ -94,6 +100,6 @@ enum Mini {
     let data = pipe.fileHandleForReading.readDataToEndOfFile()
     task.waitUntilExit()
     guard task.terminationStatus == 0 else { throw CocoaError(.fileReadUnknown) }
-    return try parse(data)
+    return data
   }
 }

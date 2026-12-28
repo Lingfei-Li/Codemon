@@ -156,10 +156,14 @@ struct PhoneSettingsView: View {
           set: { controller.setContextAlerts($0) }
         ))
 
+        Toggle("Notify when a Mac recap is ready", isOn: Binding(
+          get: { controller.recapAlertsEnabled },
+          set: { controller.setRecapAlerts($0) }
+        ))
         LabeledContent("Permission", value: permissionLabel)
 
         if controller.notificationStatus == .denied
-          && (controller.newReplyAlertsEnabled || controller.remindersEnabled || controller.contextAlertsEnabled)
+          && (controller.newReplyAlertsEnabled || controller.remindersEnabled || controller.contextAlertsEnabled || controller.recapAlertsEnabled)
         {
           Button {
             if let url = URL(string: UIApplication.openSettingsURLString) {

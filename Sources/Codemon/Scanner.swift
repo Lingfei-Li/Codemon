@@ -3,7 +3,7 @@ import SQLite3
 
 private enum ReadFailure: Error { case missing, database, format }
 
-private final class DB {
+final class DB {
   private var db: OpaquePointer?
   init(_ url: URL) throws {
     guard FileManager.default.fileExists(atPath: url.path) else { throw ReadFailure.missing }

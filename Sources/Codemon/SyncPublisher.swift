@@ -341,6 +341,7 @@ struct PublishDigest: Equatable {
   let activities: [Activity]
   let agentLimits: [AgentLimit]?
   let phoneAlertsAllowed: Bool?
+  let recap: RecapNotice?
   let quickReplyEnabled: Bool?
   let quickReplyOpenSessions: Bool?
   let quickReplyFinishedIDs: [String]?
@@ -350,6 +351,7 @@ struct PublishDigest: Equatable {
     self.activities = report.activities
     self.agentLimits = report.agentLimits
     self.phoneAlertsAllowed = report.phoneAlertsAllowed
+    self.recap = report.recap
     self.quickReplyEnabled = report.quickReplyEnabled
     self.quickReplyOpenSessions = report.quickReplyOpenSessions
     self.quickReplyFinishedIDs = report.quickReplyFinishedIDs
@@ -506,7 +508,8 @@ final class SyncPublisher {
     phoneAlertsAllowed: Bool? = nil,
     includeMini: Bool = Mini.installed,
     quickReplyOffers: [QuickReplyOffer]? = nil,
-    quickReplyFinishedIDs: [String] = []
+    quickReplyFinishedIDs: [String] = [],
+    recap: RecapNotice? = nil
   ) {
     var report = ReportMapper.makeReport(
       deviceID: deviceID,
@@ -520,6 +523,7 @@ final class SyncPublisher {
       includeMini: includeMini,
       now: clock()
     )
+    report.recap = recap
     report.applyQuickReplyOffers(quickReplyOffers)
     if quickReplyOffers != nil, UserDefaults.standard.bool(forKey: "quickReply.openSessions") {
       report.quickReplyOpenSessions = true

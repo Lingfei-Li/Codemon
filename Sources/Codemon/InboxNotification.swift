@@ -3,6 +3,9 @@ import UserNotifications
 
 struct InboxNotification {
   static let identifier = "codemon.unread"
+  static func legacyIdentifiers(_ delivered: [String]) -> [String] {
+    delivered.filter { $0 != identifier && $0 != RecapController.notificationID }
+  }
   static let providerKey = "codemon.provider"
   static let sessionKey = "codemon.sessionKey"
   let unread: [Reply]
@@ -62,7 +65,7 @@ final class InboxDelivery {
       await prior?.value
       let id = InboxNotification.identifier
       let delivered = await center.deliveredNotifications().map { $0.request.identifier }
-      let legacy = delivered.filter { $0 != id }
+      let legacy = InboxNotification.legacyIdentifiers(delivered)
       if migrate && !legacy.isEmpty {
         center.removeDeliveredNotifications(withIdentifiers: legacy)
       }

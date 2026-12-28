@@ -136,6 +136,7 @@ final class PhoneController: ObservableObject {
   @Published private(set) var syncIssue: SyncIssue?
   @Published private(set) var writeError: String?
   @Published private(set) var notificationStatus: UNAuthorizationStatus = .notDetermined
+  @Published private(set) var recapAlertsEnabled: Bool
   @Published private(set) var newReplyAlertsEnabled: Bool
   @Published private(set) var remindersEnabled: Bool
   @Published private(set) var contextAlertsEnabled: Bool
@@ -169,6 +170,9 @@ final class PhoneController: ObservableObject {
     self.notificationManager = notificationManager ?? PhoneNotificationManager(defaults: defaults)
     self.accountStatus = fixture ? .fixture : .checking
     self.hasVerifiedAccountThisLaunch = fixture
+    let recapAlerts = !fixture && (defaults.object(forKey: PhoneNotificationManager.recapKey) as? Bool ?? defaults.bool(forKey: DefaultsKey.newAlertsEnabled))
+    self.recapAlertsEnabled = recapAlerts
+    if !fixture { defaults.set(recapAlerts, forKey: PhoneNotificationManager.recapKey) }
     self.newReplyAlertsEnabled = fixture ? false : defaults.bool(forKey: DefaultsKey.newAlertsEnabled)
     self.remindersEnabled = fixture ? false : defaults.bool(forKey: DefaultsKey.remindersEnabled)
     self.contextAlertsEnabled =
@@ -294,6 +298,13 @@ final class PhoneController: ObservableObject {
       return
     }
     notificationStatus = await notificationManager.authorizationStatus()
+  }
+
+  func setRecapAlerts(_ enabled: Bool) {
+    guard !isFixtureMode else { return }
+    recapAlertsEnabled = enabled
+    defaults.set(enabled, forKey: PhoneNotificationManager.recapKey)
+    Task { await updateNotificationAuthorizationIfNeeded(enabling: enabled) }
   }
 
   func setNewReplyAlerts(_ enabled: Bool) {

@@ -102,6 +102,7 @@ struct MacReport: Codable, Equatable, Identifiable {
   var activities: [Activity]
   var agentLimits: [AgentLimit]? = nil
   var phoneAlertsAllowed: Bool? = nil
+  var recap: RecapNotice? = nil
   var quickReplyEnabled: Bool? = nil
   var quickReplyOpenSessions: Bool? = nil
   var quickReplyFinishedIDs: [String]? = nil

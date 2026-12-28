@@ -221,6 +221,7 @@ final class Monitor: ObservableObject {
   private var contextAlarm = ContextAlarm()
   private var phoneAlertsAllowed: Bool?
   private let sync: SyncPublisher
+  let recap = RecapController()
   let quickReply: MacQuickReply
   var changed: (() -> Void)?
 
@@ -237,6 +238,10 @@ final class Monitor: ObservableObject {
     sync = SyncPublisher(defaults: defaults)
     quickReply = MacQuickReply(deviceID: sync.deviceID, restore: sync.enabled && SyncStore.isLiveCloudKitAvailable)
     syncStatus = sync.status
+    recap.changed = { [weak self] in
+      self?.publishSyncReport(phoneAlertsAllowed: MacInputActivity.phoneAlertsAllowed())
+      self?.changed?()
+    }
     sync.onAccountChange = { [weak self] in
       self?.quickReply.revoke()
     }
@@ -256,6 +261,7 @@ final class Monitor: ObservableObject {
     sync.setEnabled(enabled)
   }
   func refresh(manual: Bool = false) {
+    recap.check()
     let allowsAlerts = MacInputActivity.phoneAlertsAllowed()
     if phoneAlertsAllowed != allowsAlerts {
       publishSyncReport(phoneAlertsAllowed: allowsAlerts)
@@ -384,7 +390,8 @@ final class Monitor: ObservableObject {
       contextWarningThreshold: ContextAlarm.threshold(defaults),
       phoneAlertsAllowed: phoneAlertsAllowed,
       quickReplyOffers: sync.enabled ? quickReply.update(snapshot: snapshot, ledger: ledger) : nil,
-      quickReplyFinishedIDs: quickReply.finishedIDs
+      quickReplyFinishedIDs: quickReply.finishedIDs,
+      recap: recap.notice
     )
   }
 }
@@ -1135,6 +1142,7 @@ struct Dashboard: View {
       }
     }
     return VStack(spacing: contentSpacing) {
+      if report == nil { RecapCard(controller: monitor.recap, style: style) }
       if sections.isEmpty {
         Text(navigation.layout.visible.isEmpty ? "All sections are hidden." : "No data for the selected sections.")
           .foregroundStyle(.secondary)
@@ -1205,6 +1213,7 @@ struct Dashboard: View {
         if !navigation.preferences && !monitor.machines.reports.isEmpty {
           machinePicker
         }
+        RecapMenu(controller: monitor.recap)
         Button {
           navigation.preferences.toggle()
         } label: {
@@ -1496,12 +1505,13 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
     item.button?.image = NSImage(
       systemSymbolName: "waveform.path.ecg", accessibilityDescription: "Codemon")
     item.button?.imagePosition = .imageLeading
+    popover.animates = false
     popover.behavior = .transient
     popover.delegate = self
     applySavedPopoverAppearance()
     let host = NSHostingController(
       rootView: Dashboard(monitor: monitor, navigation: navigation, onHeightChange: { [weak self] height in
-        self?.resizeDashboard(contentHeight: height)
+        self?.scheduleDashboardResize(contentHeight: height)
       }) { [weak self] scheme in
         self?.applyPopoverAppearance(scheme)
       })
@@ -1513,6 +1523,7 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
       let unread = Set(monitor.ledger.unread.map(\.session)).count
       let title = NSMutableAttributedString(
         string: " \(running)  \(unread > 0 ? "●":"○") \(unread)")
+      if monitor.recap.unread { title.append(NSAttributedString(string: "  ★ Recap")) }
       let contextCount = ContextAlarm.exceedingCount(
         monitor.snapshot.sessions, threshold: ContextAlarm.threshold(.standard))
       let menuFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
@@ -1631,8 +1642,22 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
   }
   private var measuredHeight: CGFloat = 650
 
-  private func resizeDashboard(contentHeight: CGFloat? = nil) {
+  private var resizeScheduled = false
+
+  // AppKit can enter a nested run loop if we resize the popover during SwiftUI layout.
+  // Apply only the latest measurement after the current layout pass finishes.
+  private func scheduleDashboardResize(contentHeight: CGFloat?) {
     if let contentHeight { measuredHeight = contentHeight }
+    guard !resizeScheduled else { return }
+    resizeScheduled = true
+    DispatchQueue.main.async { [weak self] in
+      guard let self else { return }
+      self.resizeScheduled = false
+      self.resizeDashboard()
+    }
+  }
+
+  private func resizeDashboard() {
     let window = dashboardWindow.flatMap { $0.contentViewController == nil ? nil : $0 }
     let screen = window?.screen ?? item.button?.window?.screen ?? NSScreen.main
     let height = navigation.layout.resolvedHeight(content: measuredHeight, screen: screen?.visibleFrame.height ?? 700)
@@ -1683,6 +1708,12 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
       self.pendingReopen?.cancel()
       self.lastNotificationClick = .now
       if self.popover.isShown { self.popover.performClose(nil) }
+      if response.notification.request.identifier == RecapController.notificationID,
+        let key = info["month"] as? String {
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier { self.monitor.recap.open(key) }
+        completionHandler()
+        return
+      }
       guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
         let provider, let bundleID = NotificationAgent.bundleIdentifier(for: provider),
         let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
