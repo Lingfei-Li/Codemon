@@ -1142,6 +1142,7 @@ struct Dashboard: View {
       }
     }
     return VStack(spacing: contentSpacing) {
+      if report == nil { RecapCard(controller: monitor.recap, style: style) }
       if sections.isEmpty {
         Text(navigation.layout.visible.isEmpty ? "All sections are hidden." : "No data for the selected sections.")
           .foregroundStyle(.secondary)
@@ -1504,12 +1505,13 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
     item.button?.image = NSImage(
       systemSymbolName: "waveform.path.ecg", accessibilityDescription: "Codemon")
     item.button?.imagePosition = .imageLeading
+    popover.animates = false
     popover.behavior = .transient
     popover.delegate = self
     applySavedPopoverAppearance()
     let host = NSHostingController(
       rootView: Dashboard(monitor: monitor, navigation: navigation, onHeightChange: { [weak self] height in
-        self?.resizeDashboard(contentHeight: height)
+        self?.scheduleDashboardResize(contentHeight: height)
       }) { [weak self] scheme in
         self?.applyPopoverAppearance(scheme)
       })
@@ -1640,8 +1642,22 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
   }
   private var measuredHeight: CGFloat = 650
 
-  private func resizeDashboard(contentHeight: CGFloat? = nil) {
+  private var resizeScheduled = false
+
+  // AppKit can enter a nested run loop if we resize the popover during SwiftUI layout.
+  // Apply only the latest measurement after the current layout pass finishes.
+  private func scheduleDashboardResize(contentHeight: CGFloat?) {
     if let contentHeight { measuredHeight = contentHeight }
+    guard !resizeScheduled else { return }
+    resizeScheduled = true
+    DispatchQueue.main.async { [weak self] in
+      guard let self else { return }
+      self.resizeScheduled = false
+      self.resizeDashboard()
+    }
+  }
+
+  private func resizeDashboard() {
     let window = dashboardWindow.flatMap { $0.contentViewController == nil ? nil : $0 }
     let screen = window?.screen ?? item.button?.window?.screen ?? NSScreen.main
     let height = navigation.layout.resolvedHeight(content: measuredHeight, screen: screen?.visibleFrame.height ?? 700)

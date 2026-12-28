@@ -105,6 +105,63 @@ final class RecapController: ObservableObject {
   }
 }
 
+struct RecapCard: View {
+  @ObservedObject var controller: RecapController
+  let style: AppearanceStyle
+
+  var body: some View {
+    if let notice = controller.notice {
+      let accent = style.isSystemDefault ? Color.accentColor : style.accents.primaryInk.color
+      let shape = RoundedRectangle(
+        cornerRadius: style.isSystemDefault ? 12 : CGFloat(style.radii.compactCard), style: .continuous)
+      Button {
+        controller.open(notice.month)
+      } label: {
+        HStack(spacing: 10) {
+          Image(systemName: "gift.fill")
+            .font(.title2)
+            .foregroundStyle(accent)
+            .accessibilityHidden(true)
+          Text(notice.cardTitle)
+            .font(.system(.headline, design: style.typography.titleDesign.swiftUI))
+            .foregroundStyle(style.isSystemDefault ? Color.primary : style.text.primary.color)
+          Spacer(minLength: 4)
+          if controller.unread {
+            Text("New")
+              .font(.caption.bold())
+              .foregroundStyle(accent)
+              .padding(.horizontal, 7).padding(.vertical, 3)
+              .background(style.isSystemDefault ? accent.opacity(0.12) : style.accents.primaryTint.color, in: Capsule())
+          }
+          Image(systemName: "arrow.up.right").foregroundStyle(accent).accessibilityHidden(true)
+        }
+        .padding(.horizontal, 12)
+        .frame(minHeight: 48)
+        .background(style.isSystemDefault ? accent.opacity(0.06) : style.surfaces.card.color, in: shape)
+        .overlay {
+          shape.strokeBorder(style.isSystemDefault ? accent.opacity(0.3) : style.borders.subtle.color,
+            lineWidth: style.isSystemDefault ? 1 : CGFloat(style.borders.width))
+        }
+        .contentShape(shape)
+      }
+      .buttonStyle(.plain)
+      .accessibilityIdentifier("mac.openRecap")
+      .help("Open your monthly recap")
+    }
+  }
+}
+
+extension RecapNotice {
+  var cardTitle: String {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.dateFormat = "yyyy-MM"
+    guard let date = formatter.date(from: month) else { return "Monthly recap" }
+    formatter.dateFormat = "MMMM yyyy"
+    return formatter.string(from: date) + " recap"
+  }
+}
+
 struct RecapMenu: View {
   @ObservedObject var controller: RecapController
   var body: some View {

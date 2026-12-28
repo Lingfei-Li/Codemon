@@ -43,6 +43,11 @@ final class RecapTests: XCTestCase {
     XCTAssertNil(Recap.file("../2025-01"))
   }
 
+  func testCardShowsReportMonthEvenWhenGeneratedLater() {
+    let notice = RecapNotice(month: "2024-12", created: date("2025-01-01T08:00:00"), id: UUID())
+    XCTAssertEqual(notice.cardTitle, "December 2024 recap")
+  }
+
   func testInboxMigrationPreservesRecap() {
     let delivered = [InboxNotification.identifier, RecapController.notificationID, "legacy-reply"]
     XCTAssertEqual(InboxNotification.legacyIdentifiers(delivered), ["legacy-reply"])
