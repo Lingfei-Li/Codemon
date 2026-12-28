@@ -315,13 +315,13 @@ final class Scanner {
     return gravityLimitCache
   }
 
-  func scan(estimateCosts: Bool = false) -> Snapshot {
+  func scan(estimateCosts: Bool = false, quickReply: Bool = false) -> Snapshot {
     var result = Snapshot()
     for p in Provider.allCases {
       do {
         switch p {
         case .mini, .cloud: result.errors[p] = "Connecting…"
-        case .codex: result.sessions += try codex(estimateCosts: estimateCosts)
+        case .codex: result.sessions += try codex(estimateCosts: estimateCosts, quickReply: quickReply)
         case .gravity: result.sessions += try gravity()
         case .claude: result.sessions += try claude()
         }
@@ -331,19 +331,27 @@ final class Scanner {
     }
     return result
   }
-  func codex(estimateCosts: Bool = false) throws -> [Session] {
+  func codex(estimateCosts: Bool = false, quickReply: Bool = false,
+    deliverySession: String? = nil, chatIDs: Set<String>? = nil) throws -> [Session] {
     let state = try DB(home.appendingPathComponent(".codex/state_5.sqlite"))
     let history = try DB(home.appendingPathComponent(".codex/thread_history_1.sqlite"))
     let active = Set(
       try history.rows("SELECT DISTINCT thread_id FROM thread_turns WHERE status='inProgress'").map
       { $0[0] })
+    let targets = deliverySession.map { Set([$0]) } ?? chatIDs
+    let ids = targets?.compactMap { id -> String? in
+      guard id.hasPrefix("Codex/"), UUID(uuidString: String(id.dropFirst(6))) != nil else { return nil }
+      return String(id.dropFirst(6))
+    } ?? []
+    if targets != nil && ids.isEmpty { return [] }
+    let filter = ids.isEmpty ? "" : " AND id IN (" + Array(repeating: "?", count: ids.count).joined(separator: ",") + ")"
     let rows = try state.rows(
       """
       SELECT id,rollout_path,coalesce(nullif(trim(name),''),nullif(title,first_user_message)),
         CASE WHEN first_unread_turn='' THEN coalesce(last_published_turn,revision) ELSE first_unread_turn END,last_published_turn
       FROM threads LEFT JOIN thread_read_receipts ON thread_id=id
       WHERE archived=0 AND source NOT LIKE '%subagent%' AND agent_role IS NULL
-      """)
+      """ + filter, ids)
     var spendURLs = Set<URL>()
     defer { spendRollouts = spendRollouts.filter { spendURLs.contains($0.key) } }
     return try rows.compactMap { r in
@@ -352,10 +360,16 @@ final class Scanner {
         URL(fileURLWithPath: r[1]).deletingPathExtension().lastPathComponent.suffix(36))
       let key = UUID(uuidString: fileID) == nil ? r[0] : fileID
       let running = active.contains(key) || active.contains(r[0])
-      guard running || !r[3].isEmpty else { return nil }
+      // For a submitted reply only, revalidate the exact published turn even if
+      // the user has since opened the thread. Never add it to the unread ledger.
+      if let targets, !targets.contains("Codex/" + r[0]) { return nil }
+      let delivering = quickReply && targets != nil && !r[4].isEmpty
+      guard running || !r[3].isEmpty || delivering else { return nil }
       let rollout = URL(fileURLWithPath: r[1])
       var markers = [String]()
-      if !r[3].isEmpty {
+      if delivering {
+        markers = [r[4]]
+      } else if !r[3].isEmpty {
         markers = try history.rows(
           """
           SELECT turn_id FROM thread_turns WHERE thread_id=?1 AND status='completed'
@@ -373,32 +387,41 @@ final class Scanner {
       }
       let preview = try? history.rows(
         """
-        SELECT substr(json_extract(i.item_json,'$.text'),1,1601)
+        SELECT substr(json_extract(i.item_json,'$.text'),1,1601),t.turn_id,t.status
         FROM thread_turns t JOIN thread_items i ON i.thread_id=t.thread_id AND i.turn_id=t.turn_id
         WHERE t.thread_id=?1 AND i.item_type='agentMessage'
           AND ((t.turn_id=?2 AND i.item_id=t.final_agent_item_id)
             OR (t.status='inProgress' AND json_extract(i.item_json,'$.phase') IN ('commentary','final_answer')))
         ORDER BY (t.turn_id=?2) DESC,i.rollout_ordinal DESC LIMIT 1
         """, [key, markers.isEmpty ? "" : r[4]]
-      ).first?.first
-      let questionMarker: String?
-      if !running, markers.contains(r[4]), CodexQuestion.endsWithQuestion(preview),
-        let latest = try? history.rows(
+      ).first
+      let excerpt = Session.excerpt(preview?.first)
+      var questionMarker: String?
+      var directory: String?
+      let isQuestion = !running && markers.contains(r[4]) && CodexQuestion.endsWithQuestion(preview?.first)
+      let canReply = quickReply && !running && excerpt != nil && markers.last == r[4]
+        && preview?[1] == r[4] && preview?[2] == "completed" && UUID(uuidString: r[0]) != nil
+      if isQuestion || canReply, let latest = try? history.rows(
           "SELECT turn_id FROM thread_turns WHERE thread_id=?1 ORDER BY rollout_ordinal DESC LIMIT 1",
           [key]
         ).first?.first,
         latest == r[4]
       {
-        questionMarker = latest
-      } else {
-        questionMarker = nil
+        if isQuestion { questionMarker = latest }
+        // Some older databases lack cwd. Keep monitoring those as usual.
+        if canReply,
+          let cwd = try? state.rows("SELECT cwd FROM threads WHERE id=?1", [r[0]]).first?.first,
+          cwd.hasPrefix("/") {
+          directory = URL(fileURLWithPath: cwd, isDirectory: true).resolvingSymlinksInPath().path
+        }
       }
       return Session(
         provider: .codex, key: r[0], title: r[2], running: running, markers: markers,
-        preview: Session.excerpt(preview), navigationKey: r[0],
+        preview: excerpt, navigationKey: r[0],
         contextFraction: running ? Self.contextFraction(at: rollout) : nil,
         estimatedSpendUSD: estimatedSpend, spendIsPartial: spendRollouts[rollout]?.isPartial == true,
-        questionMarker: questionMarker)
+        questionMarker: questionMarker, quickReplyDirectory: directory,
+        quickReplyMarker: directory == nil ? nil : r[4])
     }
   }
   // Token-count events report the last request, rather than cumulative billed tokens.
@@ -544,4 +567,87 @@ private extension ISO8601DateFormatter {
     formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
     return formatter
   }()
+}
+
+extension Scanner {
+  // A desktop queue submission can run alongside other user input. Only return
+  // the final answer belonging to our own Codex client message ID.
+  func queuedAnswer(session: Session, requestID: String) throws -> String? {
+    let history = try DB(home.appendingPathComponent(".codex/thread_history_1.sqlite"))
+    let rows = try history.rows(
+      """
+      SELECT t.status, json_extract(answer.item_json,'$.text')
+      FROM thread_turns t JOIN thread_items input
+        ON input.thread_id=t.thread_id AND input.turn_id=t.turn_id
+        AND input.item_id=t.first_user_item_id
+      LEFT JOIN thread_items answer
+        ON answer.thread_id=t.thread_id AND answer.turn_id=t.turn_id
+        AND answer.item_id=t.final_agent_item_id
+      WHERE t.thread_id=?1 AND json_extract(input.item_json,'$.clientId')=?2
+      LIMIT 1
+      """, [session.key, requestID])
+    guard let row = rows.first, row[0] != "inProgress" else { return nil }
+    guard row[0] == "completed", !row[1].isEmpty else { throw CodexReplyRunner.Failure.queueUnconfirmed }
+    return row[1]
+  }
+}
+
+extension Scanner {
+  func chatOffers(_ ids: Set<String>) throws -> [QuickReplyOffer] {
+    guard !ids.isEmpty else { return [] }
+    return try codex(quickReply: true, chatIDs: ids).compactMap { row in
+      guard let marker = row.quickReplyMarker, let text = row.preview else { return nil }
+      return QuickReplyOffer(sessionID: row.id, marker: marker, preview: text, title: row.title)
+    }
+  }
+
+  func nextOffer(after request: QuickReplyRequest, result: String) throws -> QuickReplyOffer? {
+    guard let row = try codex(quickReply: true, deliverySession: request.sessionID).first,
+      let marker = row.quickReplyMarker, marker != request.marker, let preview = row.preview,
+      preview == Session.excerpt(result) else { return nil }
+    let history = try DB(home.appendingPathComponent(".codex/thread_history_1.sqlite"))
+    let match = try history.rows(
+      """
+      SELECT json_extract(input.item_json,'$.clientId'),json_extract(input.item_json,'$.content[0].text')
+      FROM thread_turns t JOIN thread_items input
+        ON input.thread_id=t.thread_id AND input.turn_id=t.turn_id AND input.item_id=t.first_user_item_id
+      WHERE t.thread_id=?1 AND t.turn_id=?2 AND t.status='completed'
+        AND ?3=(SELECT turn_id FROM thread_turns WHERE thread_id=?1 AND rollout_ordinal<t.rollout_ordinal
+                ORDER BY rollout_ordinal DESC LIMIT 1)
+      """, [row.key, marker, request.marker]).first
+    guard let match, match[0] == request.id || (match[0].isEmpty &&
+      match[1].trimmingCharacters(in: .whitespacesAndNewlines) == request.prompt.trimmingCharacters(in: .whitespacesAndNewlines))
+    else { return nil }
+    return QuickReplyOffer(sessionID: row.id, marker: marker, preview: preview, title: row.title)
+  }
+}
+
+extension Scanner {
+  // Only the conversation opened on a paired phone gets a short transcript.
+  func chatWindow(_ window: ChatWindow) throws -> ChatWindow {
+    var result = window
+    result.turns = []
+    let id = String(window.sessionID.dropFirst(6))
+    guard window.sessionID.hasPrefix("Codex/"), UUID(uuidString: id) != nil else { return result }
+    let state = try DB(home.appendingPathComponent(".codex/state_5.sqlite"))
+    guard let path = try state.rows("""
+      SELECT rollout_path FROM threads WHERE id=? AND archived=0
+        AND source NOT LIKE '%subagent%' AND agent_role IS NULL
+      """, [id]).first?.first else { return result }
+    let fileID = String(URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent.suffix(36))
+    let history = try DB(home.appendingPathComponent(".codex/thread_history_1.sqlite"))
+    let rows = try history.rows("""
+      SELECT t.turn_id,t.status,substr(json_extract(u.item_json,'$.content[0].text'),1,1601),
+        substr(json_extract(a.item_json,'$.text'),1,1601)
+      FROM (SELECT * FROM thread_turns WHERE thread_id=? ORDER BY rollout_ordinal DESC LIMIT 6) t
+      LEFT JOIN thread_items u ON u.thread_id=t.thread_id AND u.turn_id=t.turn_id AND u.item_id=t.first_user_item_id
+      LEFT JOIN thread_items a ON a.thread_id=t.thread_id AND a.turn_id=t.turn_id AND a.item_id=t.final_agent_item_id
+      ORDER BY t.rollout_ordinal
+      """, [UUID(uuidString: fileID) == nil ? id : fileID])
+    result.turns = rows.map {
+      ChatTurn(id: $0[0], prompt: QuickReplyEngine.excerpt($0[2], limit: 1200),
+        answer: QuickReplyEngine.excerpt($0[3], limit: 1600), running: $0[1] == "inProgress")
+    }
+    return result
+  }
 }

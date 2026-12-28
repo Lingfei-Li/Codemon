@@ -14,6 +14,7 @@ enum PhoneLaunchMode {
 enum PhoneNotificationConstants {
   static let bannerIdentifier = "codemon.unread"
   static let contextIdentifier = "codemon.context"
+  static let quickReplyIdentifier = "codemon.quickReply"
 }
 
 private extension PhoneNotificationPlanner {
@@ -174,8 +175,28 @@ final class PhoneNotificationManager {
     await previousTask?.value
   }
 
+  func notifyQuickReply(deviceID: String) async {
+    guard !PhoneLaunchMode.isFixture else { return }
+    let content = UNMutableNotificationContent()
+    content.title = "Chat update"
+    content.body = "Open Codemon to see the result."
+    content.sound = .default
+    content.userInfo = ["deviceID": deviceID]
+    try? await UNUserNotificationCenter.current().add(UNNotificationRequest(
+      identifier: PhoneNotificationConstants.quickReplyIdentifier, content: content, trigger: nil))
+  }
+
+  func clearQuickReplyAlert() {
+    guard !PhoneLaunchMode.isFixture else { return }
+    let center = UNUserNotificationCenter.current()
+    let ids = [PhoneNotificationConstants.quickReplyIdentifier]
+    center.removePendingNotificationRequests(withIdentifiers: ids)
+    center.removeDeliveredNotifications(withIdentifiers: ids)
+  }
+
   func clearAll() {
     guard !PhoneLaunchMode.isFixture else { return }
+    clearQuickReplyAlert()
     latestSyncID = UUID()
     let prior = previousTask
     previousTask = Task { @MainActor [weak self] in
@@ -207,7 +228,8 @@ final class PhoneNotificationManager {
     let delivered = await center.deliveredNotifications()
     guard latestSyncID == syncID else { return }
     let legacyIDs = delivered.map(\.request.identifier).filter {
-      $0 != id && $0 != PhoneNotificationConstants.contextIdentifier
+      $0 != id && $0 != PhoneNotificationConstants.contextIdentifier &&
+        $0 != PhoneNotificationConstants.quickReplyIdentifier
     }
     if !legacyIDs.isEmpty {
       center.removeDeliveredNotifications(withIdentifiers: legacyIDs)

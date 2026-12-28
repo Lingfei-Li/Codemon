@@ -189,3 +189,29 @@ final class CodemonPhoneUITests: XCTestCase {
     saveScreenshot(named: "phone-after", pathEnvKey: "CODEMON_SCREENSHOT_AFTER")
   }
 }
+
+extension CodemonPhoneUITests {
+  func testSyntheticActivityShortcuts() {
+    let app = launchFixtureApp()
+    let scroll = app.scrollViews["phone.dashboardScrollView"]
+    let row = app.buttons["dashboard.quickReply.Codex/synth-1"]
+    for name in ["running", "unread"] {
+      let card = app.descendants(matching: .any)["dashboard.\(name)Card"]
+      XCTAssertTrue(card.waitForExistence(timeout: 10))
+      if !card.isHittable { scroll.swipeDown() }
+      if !card.isHittable { scroll.swipeUp(velocity: .slow) }
+      card.tap()
+      XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 5))
+      XCTAssertTrue(row.label.contains("Chat"))
+      let status = app.descendants(matching: .any)["dashboard.statusOnly.Claude/synth-2"]
+      XCTAssertTrue(status.label.contains("Status only"))
+      XCTAssertFalse(app.buttons["dashboard.quickReply.Claude/synth-2"].exists)
+      row.tap()
+      let done = app.buttons["Done"]
+      XCTAssertTrue(done.waitForExistence(timeout: 5))
+      XCTAssertTrue(app.navigationBars["Refactor SQLite connection pool for async readers"].exists)
+      done.tap()
+      XCTAssertTrue(app.buttons["dashboard.clearActivityButton.Codex/synth-1"].waitForExistence(timeout: 4))
+    }
+  }
+}

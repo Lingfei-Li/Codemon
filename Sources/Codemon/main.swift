@@ -1,6 +1,9 @@
 import AppKit
 import SwiftUI
 import UserNotifications
+#if CLOUDKIT_BUILD
+import CloudKit
+#endif
 #if canImport(Sparkle)
 import Sparkle
 
@@ -218,6 +221,7 @@ final class Monitor: ObservableObject {
   private var contextAlarm = ContextAlarm()
   private var phoneAlertsAllowed: Bool?
   private let sync: SyncPublisher
+  let quickReply: MacQuickReply
   var changed: (() -> Void)?
 
   init() {
@@ -231,7 +235,11 @@ final class Monitor: ObservableObject {
     }
     contextAlarm.alerted = Set(defaults.stringArray(forKey: "contextAlarmSessions") ?? [])
     sync = SyncPublisher(defaults: defaults)
+    quickReply = MacQuickReply(deviceID: sync.deviceID, restore: sync.enabled && SyncStore.isLiveCloudKitAvailable)
     syncStatus = sync.status
+    sync.onAccountChange = { [weak self] in
+      self?.quickReply.revoke()
+    }
     sync.onRemoteReports = { [weak self] reports in
       self?.machines.update(reports)
     }
@@ -244,6 +252,7 @@ final class Monitor: ObservableObject {
   }
   func setSyncEnabled(_ enabled: Bool) {
     if enabled { publishSyncReport(phoneAlertsAllowed: MacInputActivity.phoneAlertsAllowed()) }
+    if !enabled, quickReply.enabled { quickReply.revoke() }
     sync.setEnabled(enabled)
   }
   func refresh(manual: Bool = false) {
@@ -285,8 +294,9 @@ final class Monitor: ObservableObject {
     guard !busy else { return }
     busy = true
     let estimateCosts = showSessionCost
+    let allowReplies = sync.enabled && quickReply.enabled
     DispatchQueue.global(qos: .utility).async {
-      let value = self.scanner.scan(estimateCosts: estimateCosts)
+      let value = self.scanner.scan(estimateCosts: estimateCosts, quickReply: allowReplies)
       let usage = self.sampler.sample()
       let limits = self.scanner.codexLimits() + self.scanner.gravityLimits()
       DispatchQueue.main.async {
@@ -372,7 +382,9 @@ final class Monitor: ObservableObject {
       usage: sample,
       agentLimits: agentLimits,
       contextWarningThreshold: ContextAlarm.threshold(defaults),
-      phoneAlertsAllowed: phoneAlertsAllowed
+      phoneAlertsAllowed: phoneAlertsAllowed,
+      quickReplyOffers: sync.enabled ? quickReply.update(snapshot: snapshot, ledger: ledger) : nil,
+      quickReplyFinishedIDs: quickReply.finishedIDs
     )
   }
 }
@@ -1296,6 +1308,9 @@ struct Dashboard: View {
               .font(.callout)
               .foregroundStyle(style.isSystemDefault ? .secondary : style.text.secondary.color)
               .fixedSize(horizontal: false, vertical: true)
+              if icloudSync && SyncStore.isLiveCloudKitAvailable {
+                MacQuickReplySettings(replies: monitor.quickReply) { monitor.refresh(manual: true) }
+              }
             }
             #if canImport(Sparkle)
             styledDivider
@@ -1436,6 +1451,14 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
       .flatMap(AppearanceColorScheme.init(rawValue:)) ?? .system
     applyPopoverAppearance(style.effectiveColorScheme(darkMode: darkMode))
   }
+
+  #if CLOUDKIT_BUILD
+  func application(_ application: NSApplication, didReceiveRemoteNotification userInfo: [String: Any]) {
+    guard let change = CKNotification(fromRemoteNotificationDictionary: userInfo) as? CKQueryNotification,
+      change.recordID?.recordName.hasPrefix(QuickReplyEngine.recordPrefix) == true else { return }
+    monitor.quickReply.receivedChange()
+  }
+  #endif
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     #if canImport(Sparkle)

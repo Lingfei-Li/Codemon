@@ -14,6 +14,13 @@ struct PhoneRootView: View {
   @AppStorage("review.requestedVersion") private var reviewRequestedVersion = ""
   @State private var visitStarted: Date?
   @State private var showingSettings = false
+  @State private var replyTarget: ReplyTarget?
+
+  private struct ReplyTarget: Identifiable {
+    let deviceID: String
+    let activity: Activity?
+    var id: String { deviceID + "/" + (activity?.id ?? "recent") }
+  }
 
   var body: some View {
     NavigationStack {
@@ -50,6 +57,17 @@ struct PhoneRootView: View {
           .accessibilityAddTraits(.isHeader)
         }
 
+        if let report = controller.selectedReport, report.quickReplyEnabled == true, !controller.isFixtureMode {
+          ToolbarItem(placement: .topBarLeading) {
+            Button {
+              replyTarget = ReplyTarget(deviceID: report.id, activity: nil)
+            } label: {
+              Image(systemName: "bubble.left.and.bubble.right")
+            }
+            .accessibilityLabel("Chat")
+            .accessibilityIdentifier("phone.chat")
+          }
+        }
         ToolbarItemGroup(placement: .topBarTrailing) {
           Button {
             Task { await controller.refresh(reason: .manual) }
@@ -76,6 +94,11 @@ struct PhoneRootView: View {
       }
       .sheet(isPresented: $showingSettings) {
         PhoneSettingsView(controller: controller, appearanceID: $appearanceID, darkMode: $darkMode)
+      }
+      .sheet(item: $replyTarget) { target in
+        NavigationStack {
+          QuickReplyView(controller: controller, deviceID: target.deviceID, activity: target.activity, isSheet: true)
+        }
       }
     }
     .onChange(of: scenePhase, initial: true) { _, phase in
@@ -106,7 +129,7 @@ struct PhoneRootView: View {
   }
 
   private var canConsiderReview: Bool {
-    guard scenePhase == .active, !showingSettings, !controller.isFixtureMode,
+    guard scenePhase == .active, !showingSettings, replyTarget == nil, !controller.isFixtureMode,
       let visitStarted, let fetched = controller.lastSuccessfulFetch, fetched >= visitStarted,
       controller.accountStatus == .available, !controller.isRefreshing,
       controller.syncIssue == nil, controller.writeError == nil,
@@ -117,67 +140,85 @@ struct PhoneRootView: View {
   // MARK: - Dashboard Content
 
   private func dashboardScrollView(report: MacReport) -> some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: CGFloat(style.typography.sectionSpacing)) {
-        if controller.isFixtureMode {
-          FixtureModeBanner()
-        }
+    ScrollViewReader { proxy in
+      ScrollView {
+        VStack(alignment: .leading, spacing: CGFloat(style.typography.sectionSpacing)) {
+          if controller.isFixtureMode {
+            FixtureModeBanner()
+          }
 
-        if let writeError = controller.writeError {
-          InlineAlertBanner(
-            systemImage: "exclamationmark.triangle.fill",
-            text: writeError,
-            tint: style.accents.warning.color,
-            ink: style.accents.warningInk.color,
-            fill: style.accents.warningTint.color,
-            actionTitle: "Dismiss",
-            action: { controller.dismissWriteError() }
-          )
-          .accessibilityIdentifier("phone.writeErrorBanner")
-        }
+          if let mac = controller.readyQuickReplyMac {
+            InlineAlertBanner(
+              systemImage: "bubble.left.fill",
+              text: "Chat update from \(mac.name)",
+              tint: style.accents.primary.color,
+              ink: style.accents.primaryInk.color,
+              fill: style.accents.primaryTint.color,
+              actionTitle: "View",
+              action: { replyTarget = ReplyTarget(deviceID: mac.id, activity: nil) }
+            )
+            .accessibilityIdentifier("phone.quickReplyBanner")
+          }
 
-        if let issue = controller.syncIssue {
-          InlineAlertBanner(
-            systemImage: issue.systemImage,
-            text: issue.compactBannerText,
-            tint: style.accents.warning.color,
-            ink: style.accents.warningInk.color,
-            fill: style.accents.warningTint.color,
-            actionTitle: "Retry",
-            action: {
-              Task { await controller.refresh(reason: .manual) }
-            }
-          )
-          .accessibilityIdentifier("phone.syncIssueBanner")
-        }
+          if let writeError = controller.writeError {
+            InlineAlertBanner(
+              systemImage: "exclamationmark.triangle.fill",
+              text: writeError,
+              tint: style.accents.warning.color,
+              ink: style.accents.warningInk.color,
+              fill: style.accents.warningTint.color,
+              actionTitle: "Dismiss",
+              action: { controller.dismissWriteError() }
+            )
+            .accessibilityIdentifier("phone.writeErrorBanner")
+          }
 
-        if controller.sortedDevices.count > 1 {
-          DevicePickerStrip(
+          if let issue = controller.syncIssue {
+            InlineAlertBanner(
+              systemImage: issue.systemImage,
+              text: issue.compactBannerText,
+              tint: style.accents.warning.color,
+              ink: style.accents.warningInk.color,
+              fill: style.accents.warningTint.color,
+              actionTitle: "Retry",
+              action: {
+                Task { await controller.refresh(reason: .manual) }
+              }
+            )
+            .accessibilityIdentifier("phone.syncIssueBanner")
+          }
+
+          if controller.sortedDevices.count > 1 {
+            DevicePickerStrip(
+              devices: controller.sortedDevices,
+              selectedID: report.id,
+              onSelect: { controller.selectDevice($0) }
+            )
+          }
+
+          DeviceHeaderCard(
+            report: report,
             devices: controller.sortedDevices,
-            selectedID: report.id,
-            onSelect: { controller.selectDevice($0) }
+            isRefreshing: controller.isRefreshing,
+            onSelectDevice: { controller.selectDevice($0) }
           )
-        }
 
-        DeviceHeaderCard(
-          report: report,
-          devices: controller.sortedDevices,
-          isRefreshing: controller.isRefreshing,
-          onSelectDevice: { controller.selectDevice($0) }
-        )
-
-        PhoneDashboard(report: report) { ids in
-          controller.markRead(deviceID: report.id, ids: ids)
+          PhoneDashboard(report: report, scroll: proxy, targets: controller.state.chatTargets(for: report),
+            reply: { target in
+              replyTarget = ReplyTarget(deviceID: target.deviceID, activity: target.activity)
+            }) { ids in
+            controller.markRead(deviceID: report.id, ids: ids)
+          }
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
       }
-      .padding(.horizontal, 16)
-      .padding(.vertical, 12)
-      .frame(maxWidth: .infinity, alignment: .leading)
+      .refreshable {
+        await controller.refresh(reason: .manual)
+      }
+      .accessibilityIdentifier("phone.dashboardScrollView")
     }
-    .refreshable {
-      await controller.refresh(reason: .manual)
-    }
-    .accessibilityIdentifier("phone.dashboardScrollView")
   }
 
   // MARK: - Empty / Account / Offline States

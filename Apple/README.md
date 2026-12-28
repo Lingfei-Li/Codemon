@@ -32,14 +32,24 @@ open Codemon.xcodeproj
 
 - Sign in to your Apple Developer account in **Xcode → Settings → Accounts** (never commit credentials, API keys, certificates, or `.mobileprovision` files to the repository).
 - Automatic signing is enabled (`CODE_SIGN_STYLE: Automatic`). If you are building under a different Apple Developer Team, override `DEVELOPMENT_TEAM` locally in Xcode or pass `DEVELOPMENT_TEAM=<YOUR_TEAM_ID>` to `xcodebuild` without committing personal credentials.
-- Ensure the App IDs (`com.lingfei-li.Codemon`, `com.lingfei-li.Codemon.Phone`, `com.lingfei-li.Codemon.Phone.Widget`) have the **iCloud (CloudKit)** capability enabled with container `iCloud.com.lingfei-li.Codemon`, and Push Notifications enabled on the Mac and iPhone apps.
+- Ensure the App IDs (`io.codemon.macos`, `com.lingfei-li.Codemon.Phone`, `com.lingfei-li.Codemon.Phone.Widget`) have the **iCloud (CloudKit)** capability enabled with container `iCloud.com.lingfei-li.Codemon`, and Push Notifications enabled on the Mac and iPhone apps.
 
 ## CloudKit Setup
 
 All three targets share the private CloudKit database in container `iCloud.com.lingfei-li.Codemon`:
-- **Record type:** `CodemonDashboard` (single record `dashboard-v1`, binary `payload` field)
+- **Record type:** `CodemonDashboard` (binary `payload` field). The shared dashboard uses `dashboard-v1`. Chat uses a separate encrypted `reply-v1-…` record for each paired Mac key. No schema changes are required for an existing dashboard deployment.
 - **Subscription:** `codemon-dashboard-changes` (`CKQuerySubscription` with `shouldSendContentAvailable = true` for silent push updates; requires `UIBackgroundModes: remote-notification` in `Apple/Phone.plist`)
 - Sign in to the same iCloud account on both the Mac and the iPhone (or iOS Simulator for live CloudKit testing). In Development environment, CloudKit creates the schema automatically on first save from `CodemonMac`.
+
+## Chat device check
+
+Use signed builds of both apps with the same CloudKit environment. Fixture mode disables Chat. Pair using the [Chat setup](../README.md#chat-v2-preview) and a disposable Git project.
+
+1. Leave a completed local Codex turn unread. Verify that the phone displays the last excerpt only after pairing. Confirm a second local project also supports replies, and an active turn has no reply button.
+2. Cancel device authentication and verify no new turn starts. Then authenticate and send a harmless question. Check that exactly one turn appears in the intended thread and compare the answer in Chat with the Mac.
+3. Queue two messages and check their order. Mark the thread read and send another message from Chat.
+4. Change the thread on the Mac while the composer is open. Verify a stale send is refused. Background the phone during another follow-up and check completion alerts with new reply alerts enabled.
+5. Revoke access on Mac and verify the old key cannot deliver further requests. Confirm normal read receipts still sync.
 
 ## Local Testing
 

@@ -3,6 +3,10 @@ import UIKit
 
 struct PhoneDashboard: View {
   let report: MacReport
+  let scroll: ScrollViewProxy
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  let targets: [String: SyncState.ChatTarget]
+  let reply: (SyncState.ChatTarget) -> Void
   let clear: (Set<String>) -> Void
   @Environment(\.appearanceStyle) private var style
 
@@ -35,7 +39,7 @@ struct PhoneDashboard: View {
       sessionsSection
       agentLimitsSection
       contextWarningsSection
-      activitySection
+      activitySection.id("activity")
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .accessibilityElement(children: .contain)
@@ -49,30 +53,48 @@ struct PhoneDashboard: View {
     let questions = report.activities.lazy.filter(\.hasUnreadQuestion).count
     let hasQuestions = questions > 0
     return HStack(spacing: style.elevation == .crisp ? 10 : 12) {
-      SummaryMetricTile(
-        title: "Running",
-        count: report.running,
-        subtitle: runningSubtitle,
-        systemImage: "bolt.fill",
-        accent: style.accents.primary.color,
-        ink: style.accents.primaryInk.color,
-        tint: style.accents.primaryTint.color,
-        isActive: report.running > 0,
-        accessibilityID: "dashboard.runningCard"
-      )
+      Button {
+        let target = report.activities.first { $0.running }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.32)) {
+          scroll.scrollTo(target?.id ?? "activity", anchor: .top)
+        }
+      } label: {
+        SummaryMetricTile(
+          title: "Running",
+          count: report.running,
+          subtitle: runningSubtitle,
+          systemImage: "bolt.fill",
+          accent: style.accents.primary.color,
+          ink: style.accents.primaryInk.color,
+          tint: style.accents.primaryTint.color,
+          isActive: report.running > 0,
+          accessibilityID: "dashboard.runningCard"
+        )
+      }
+      .buttonStyle(.plain)
+      .accessibilityHint("Jump to running conversations")
 
-      SummaryMetricTile(
-        title: "Unread",
-        count: totalUnread,
-        subtitle: hasQuestions ? "\(questions) \(questions == 1 ? "needs" : "need") a reply" : unreadSubtitle,
-        systemImage: hasQuestions
-          ? "questionmark.bubble.fill" : (totalUnread > 0 ? "bell.badge.fill" : "checkmark.circle.fill"),
-        accent: hasQuestions ? style.accents.info.color : style.accents.warning.color,
-        ink: hasQuestions ? style.accents.infoInk.color : style.accents.warningInk.color,
-        tint: hasQuestions ? style.accents.infoTint.color : style.accents.warningTint.color,
-        isActive: totalUnread > 0,
-        accessibilityID: "dashboard.unreadCard"
-      )
+      Button {
+        let target = report.activities.first { !$0.replies.isEmpty }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.32)) {
+          scroll.scrollTo(target?.id ?? "activity", anchor: .top)
+        }
+      } label: {
+        SummaryMetricTile(
+          title: "Unread",
+          count: totalUnread,
+          subtitle: hasQuestions ? "\(questions) \(questions == 1 ? "needs" : "need") a reply" : unreadSubtitle,
+          systemImage: hasQuestions
+            ? "questionmark.bubble.fill" : (totalUnread > 0 ? "bell.badge.fill" : "checkmark.circle.fill"),
+          accent: hasQuestions ? style.accents.info.color : style.accents.warning.color,
+          ink: hasQuestions ? style.accents.infoInk.color : style.accents.warningInk.color,
+          tint: hasQuestions ? style.accents.infoTint.color : style.accents.warningTint.color,
+          isActive: totalUnread > 0,
+          accessibilityID: "dashboard.unreadCard"
+        )
+      }
+      .buttonStyle(.plain)
+      .accessibilityHint("Jump to unread conversations")
     }
   }
 
@@ -282,9 +304,12 @@ struct PhoneDashboard: View {
               if index > 0 {
                 CardDivider(leadingInset: CGFloat(style.typography.cardPaddingHorizontal))
               }
-              ActivityRow(activity: activity) {
+              ActivityRow(activity: activity, openChat: targets[activity.id].map { target in
+                { reply(target) }
+              }) {
                 clear(Set(activity.replies.keys))
               }
+              .id(activity.id)
             }
           }
         }
@@ -752,6 +777,7 @@ private struct MetricBarRow: View {
 
 private struct ActivityRow: View {
   let activity: Activity
+  let openChat: (() -> Void)?
   let markRead: () -> Void
   @Environment(\.appearanceStyle) private var style
 
@@ -776,6 +802,42 @@ private struct ActivityRow: View {
   }
 
   var body: some View {
+    HStack(spacing: 8) {
+      if let openChat {
+        Button(action: openChat) { rowContent }
+          .buttonStyle(.plain)
+          .accessibilityHint("Open conversation")
+          .accessibilityIdentifier("dashboard.quickReply.\(activity.id)")
+      } else {
+        rowContent
+          .accessibilityElement(children: .combine)
+          .accessibilityIdentifier("dashboard.statusOnly.\(activity.id)")
+      }
+      if hasUnread {
+        Button(action: markRead) {
+          HStack(spacing: 4) {
+            Image(systemName: "checkmark")
+              .font(.caption2.weight(.bold))
+              .accessibilityHidden(true)
+            Text("Mark Read")
+              .font(.caption.weight(.semibold))
+          }
+          .foregroundStyle(style.accents.warningInk.color)
+          .frame(minHeight: 44)
+          .padding(.trailing, CGFloat(style.typography.cardPaddingHorizontal))
+        }
+        .buttonStyle(.plain)
+        .fixedSize(horizontal: true, vertical: false)
+        .contentShape(Rectangle())
+        .accessibilityHint("Marks \(activity.replies.count) replies in \(displayTitle) as read")
+        .accessibilityIdentifier("dashboard.clearActivityButton.\(activity.id)")
+      }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("dashboard.activity.\(activity.id)")
+  }
+
+  private var rowContent: some View {
     HStack(alignment: .top, spacing: 10) {
       RoundedRectangle(cornerRadius: style.typography.usePillIndicators ? 2 : 1, style: .continuous)
         .fill(accentBarColor)
@@ -784,15 +846,36 @@ private struct ActivityRow: View {
         .accessibilityHidden(true)
 
       VStack(alignment: .leading, spacing: 6) {
-        HStack(alignment: .top, spacing: 8) {
-          Text(displayTitle)
-            .font(.subheadline.weight(style.typography.rowTitleWeight.swiftUI))
-            .foregroundStyle(style.text.primary.color)
-            .lineLimit(2)
-            .multilineTextAlignment(.leading)
+        Text(displayTitle)
+          .font(.subheadline.weight(style.typography.rowTitleWeight.swiftUI))
+          .foregroundStyle(style.text.primary.color)
+          .lineLimit(2)
+          .multilineTextAlignment(.leading)
+          .frame(maxWidth: .infinity, alignment: .leading)
 
-          Spacer(minLength: 4)
+        HStack(alignment: .center, spacing: 6) {
+          Text(activity.agent)
+            .font(.caption.weight(.medium))
+            .foregroundStyle(style.text.secondary.color)
+            .lineLimit(1)
 
+          if let latestReplyDate {
+            Text("·")
+              .font(.caption)
+              .foregroundStyle(style.text.tertiary.color)
+              .accessibilityHidden(true)
+
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+              Text(Self.compactTime(latestReplyDate, relativeTo: context.date))
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(style.text.secondary.color)
+                .lineLimit(1)
+            }
+          }
+
+        }
+        HStack(spacing: 6) {
           HStack(spacing: 6) {
             if activity.running {
               Text("Running")
@@ -818,67 +901,25 @@ private struct ActivityRow: View {
                 .foregroundStyle(style.accents.warningInk.color)
             }
           }
-          .fixedSize(horizontal: true, vertical: false)
-        }
-
-        HStack(alignment: .center, spacing: 6) {
-          Text(activity.agent)
-            .font(.caption.weight(.medium))
-            .foregroundStyle(style.text.secondary.color)
-            .lineLimit(1)
-
-          if let latestReplyDate {
-            Text("·")
-              .font(.caption)
-              .foregroundStyle(style.text.tertiary.color)
-              .accessibilityHidden(true)
-
-            TimelineView(.periodic(from: .now, by: 30)) { context in
-              Text(Self.compactTime(latestReplyDate, relativeTo: context.date))
-                .font(.caption)
-                .monospacedDigit()
-                .foregroundStyle(style.text.secondary.color)
-                .lineLimit(1)
-            }
-          } else if activity.running {
-            Text("·")
-              .font(.caption)
-              .foregroundStyle(style.text.tertiary.color)
-              .accessibilityHidden(true)
-
-            Text("Active")
-              .font(.caption.weight(.medium))
+          Spacer(minLength: 4)
+          if openChat != nil {
+            Label("Chat", systemImage: "bubble.left.fill")
+              .font(.caption.weight(.semibold))
               .foregroundStyle(style.accents.primaryInk.color)
-              .lineLimit(1)
-          }
-
-          Spacer(minLength: 6)
-
-          if hasUnread {
-            Button(action: markRead) {
-              HStack(spacing: 4) {
-                Image(systemName: "checkmark")
-                  .font(.caption2.weight(.bold))
-                  .accessibilityHidden(true)
-                Text("Mark Read")
-                  .font(.caption.weight(.semibold))
-              }
-              .foregroundStyle(style.accents.warningInk.color)
-              .padding(.vertical, 3)
-            }
-            .buttonStyle(.plain)
-            .fixedSize(horizontal: true, vertical: false)
-            .contentShape(Rectangle())
-            .accessibilityHint("Marks \(activity.replies.count) replies in \(displayTitle) as read")
-            .accessibilityIdentifier("dashboard.clearActivityButton.\(activity.id)")
+              .fixedSize()
+          } else {
+            Text("Status only")
+              .font(.caption)
+              .foregroundStyle(style.text.secondary.color)
+              .fixedSize()
           }
         }
       }
     }
-    .padding(.horizontal, CGFloat(style.typography.cardPaddingHorizontal))
+    .padding(.leading, CGFloat(style.typography.cardPaddingHorizontal))
+    .padding(.trailing, hasUnread ? 0 : CGFloat(style.typography.cardPaddingHorizontal))
     .padding(.vertical, CGFloat(style.typography.cardPaddingVertical) - 1)
-    .accessibilityElement(children: .contain)
-    .accessibilityIdentifier("dashboard.activity.\(activity.id)")
+    .contentShape(Rectangle())
   }
 
   private static func compactTime(_ date: Date, relativeTo now: Date) -> String {

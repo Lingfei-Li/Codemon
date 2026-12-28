@@ -140,8 +140,23 @@ Install Codemon on your Mac, sign in to the same Apple Account on both devices a
 </p>
 
 - **Multiple Macs.** Switch between reports, check the last update or refresh manually. **Stale** flags a report older than three minutes. Mark one or all conversations read and the change syncs back to Codemon on the Mac.
-- **Away from your desk.** Enable new replies, five-minute reminders and context alerts separately. Phone notifications wait until the reporting Mac has been idle for five minutes and iOS allows a refresh.
+- **Away from your desk.** Enable new replies, five-minute reminders and context alerts separately. Regular phone notifications wait until the reporting Mac has been idle for five minutes and iOS allows a refresh.
 - **At a glance.** Add a small or medium Home Screen widget. Enable **Live Activity** for running and unread counts on the Lock Screen and Dynamic Island on supported devices.
+
+### Chat (v2 preview)
+
+Follow up on an idle **local Codex** conversation from iPhone. Both devices need a CloudKit-enabled v2 build on the same Apple Account. Keep Codemon running on an awake Mac with the Codex CLI installed and signed in.
+
+1. On Mac, open **Settings → iCloud sync**, enable sync, then choose **Chat → Enable Chat**. This covers all local Codex projects.
+2. Choose **Copy pairing key**. On iPhone, select that Mac, open **Settings → Chat**, paste the key and tap **Pair with Mac**. Keep this key private. Codemon stores it in Keychain.
+3. Tap **Running** or **Unread** to jump to the first matching activity. Tap a local Codex row to open Chat. Send with Face ID, Touch ID or your passcode. If Codex is working, your message waits for that turn to finish. **Mark Read** remains a separate action.
+4. Tap the chat icon to reopen recent conversations, including ones marked read. You can send consecutive messages. Each waits for the answer to the previous one. If Codemon cannot verify that answer, it stops the remaining messages. Unclaimed messages expire five minutes after becoming ready.
+
+Codemon uses the signed-in Mac’s Codex CLI with a read-only shell sandbox in the original working directory, including folders without Git. The sandbox does not restrict reads to that directory. Messages use Codex quota and can add to thread history.
+
+If you enable **Allow replies to open sessions** on Mac, authenticating a send on iPhone also authorizes delivery through Codex Desktop when it owns the thread. Codemon chooses the route automatically. Desktop can edit files or run commands with the conversation’s existing permissions. Queued messages may still run after disconnecting the phone.
+
+Opening Chat requests up to six recent turns for that conversation. This encrypted view expires after ten minutes and is refreshed while open. Chat encrypts up to 24 conversation previews (1,600 characters each) and 10 recent exchanges (up to 4,000 characters per message) in a separate private CloudKit record. Exchanges expire from view after 24 hours and are pruned on the next mailbox update. **Revoke access** on Mac disconnects all paired phones and attempts to clear that record. **Forget Pairing** on iPhone removes only its local key. Neither action undoes a turn already submitted to Codex.
 
 ## MCP
 
@@ -164,7 +179,7 @@ The local server exposes **`get_settings`** and **`update_settings`**. They cove
 
 ## Privacy
 
-Codemon requires no Codemon account or backend. It reads agent files without modifying them. Message previews stay in memory on the Mac. **Session titles can appear in notifications and iCloud reports**, so treat titles as potentially sensitive.
+Codemon requires no Codemon account or backend. Monitoring reads agent files without modifying them. Unless you enable Chat, message previews stay in memory on the Mac. **Session titles can appear in notifications and iCloud reports**, so treat titles as potentially sensitive.
 
 | Source | Data access |
 | --- | --- |

@@ -239,16 +239,27 @@ actor SyncRecordEngine {
   private func mutate<T>(
     _ transform: (SyncPayload, Date) -> (payload: SyncPayload, result: T, shouldSave: Bool)
   ) async throws -> T {
+    try await Self.transact(backend: backend, maxAttempts: maxAttempts) { data in
+      let (payload, result, shouldSave) = transform(try decodePayload(from: data), now())
+      return (shouldSave ? try SyncCoding.encode(payload) : nil, result)
+    }
+  }
+
+  // Reapply the mutation to the latest server record on a conflict. A nil
+  // replacement is a read-only operation (including an already claimed reply).
+  static func transact<T>(
+    backend: SyncRecordBackend, maxAttempts: Int = 6,
+    transform: (Data?) throws -> (replacement: Data?, result: T)
+  ) async throws -> T {
     let accountAtStart = try await backend.accountToken()
     var record = try await backend.fetchRecord()
     for attempt in 0..<maxAttempts {
+      try Task.checkCancellation()
       let currentAccount = try await backend.accountToken()
       guard currentAccount == accountAtStart else { throw SyncError.temporarilyUnavailable }
-      let currentPayload = try decodePayload(from: record?.data)
-      let (nextPayload, result, shouldSave) = transform(currentPayload, now())
-      guard shouldSave else { return result }
+      let (replacement, result) = try transform(record?.data)
+      guard let encoded = replacement else { return result }
 
-      let encoded = try SyncCoding.encode(nextPayload)
       var candidate = record ?? SyncStoredRecord(data: nil, token: nil)
       candidate.data = encoded
       do {
@@ -334,16 +345,17 @@ actor FixtureFileStore {
 #endif
 
 #if CLOUDKIT_BUILD
-  private final class CloudKitRecordBackend: SyncRecordBackend {
+  final class CloudKitRecordBackend: SyncRecordBackend {
     private let container: CKContainer
     private var database: CKDatabase { container.privateCloudDatabase }
-    private let recordID = CKRecord.ID(recordName: SyncStore.recordName)
+    private let recordID: CKRecord.ID
     private let lock = NSLock()
     private var cachedAccountID: String?
     private var subscribedAccountID: String?
     private var accountObserver: NSObjectProtocol?
 
-    init() {
+    init(recordName: String = SyncStore.recordName) {
+      self.recordID = CKRecord.ID(recordName: recordName)
       self.container = CKContainer(identifier: SyncStore.containerIdentifier)
       self.accountObserver = NotificationCenter.default.addObserver(
         forName: .CKAccountChanged, object: nil, queue: nil

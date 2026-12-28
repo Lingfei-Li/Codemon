@@ -341,12 +341,18 @@ struct PublishDigest: Equatable {
   let activities: [Activity]
   let agentLimits: [AgentLimit]?
   let phoneAlertsAllowed: Bool?
+  let quickReplyEnabled: Bool?
+  let quickReplyOpenSessions: Bool?
+  let quickReplyFinishedIDs: [String]?
 
   init(report: MacReport) {
     self.agents = report.agents
     self.activities = report.activities
     self.agentLimits = report.agentLimits
     self.phoneAlertsAllowed = report.phoneAlertsAllowed
+    self.quickReplyEnabled = report.quickReplyEnabled
+    self.quickReplyOpenSessions = report.quickReplyOpenSessions
+    self.quickReplyFinishedIDs = report.quickReplyFinishedIDs
   }
 }
 
@@ -386,6 +392,7 @@ final class SyncPublisher {
 
   var onStatusChange: ((SyncStatus) -> Void)?
   var onRemoteReports: (([MacReport]) -> Void)?
+  var onAccountChange: (() -> Void)?
   var onAcknowledge: ((Set<String>) -> Void)?
 
   private var latestReport: MacReport?
@@ -471,6 +478,7 @@ final class SyncPublisher {
   }
 
   func handleAccountChange() {
+    onAccountChange?()
     inFlight?.cancel()
     inFlight = nil
     retryTask?.cancel()
@@ -496,9 +504,11 @@ final class SyncPublisher {
     agentLimits: [AgentLimit] = [],
     contextWarningThreshold: Int = ContextAlarm.standard,
     phoneAlertsAllowed: Bool? = nil,
-    includeMini: Bool = Mini.installed
+    includeMini: Bool = Mini.installed,
+    quickReplyOffers: [QuickReplyOffer]? = nil,
+    quickReplyFinishedIDs: [String] = []
   ) {
-    let report = ReportMapper.makeReport(
+    var report = ReportMapper.makeReport(
       deviceID: deviceID,
       deviceName: deviceName,
       snapshot: snapshot,
@@ -510,6 +520,13 @@ final class SyncPublisher {
       includeMini: includeMini,
       now: clock()
     )
+    report.applyQuickReplyOffers(quickReplyOffers)
+    if quickReplyOffers != nil, UserDefaults.standard.bool(forKey: "quickReply.openSessions") {
+      report.quickReplyOpenSessions = true
+    }
+    if quickReplyOffers != nil && !quickReplyFinishedIDs.isEmpty {
+      report.quickReplyFinishedIDs = quickReplyFinishedIDs
+    }
     latestReport = report
     latestDigest = PublishDigest(report: report)
     evaluateAndSchedule()

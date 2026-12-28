@@ -22,6 +22,20 @@ struct PhoneSettingsView: View {
         syncSection
           .listRowBackground(rowBackground)
           .listRowSeparatorTint(rowSeparator)
+        if !controller.isFixtureMode, let report = controller.selectedReport {
+          Section {
+            NavigationLink {
+              QuickReplyView(controller: controller, deviceID: report.id, activity: nil)
+                .id(report.id)
+            } label: {
+              Label("Chat", systemImage: "arrowshape.turn.up.left")
+            }
+            .accessibilityIdentifier("settings.quickReply")
+          } footer: {
+            Text("Manage pairing and recent replies for \(report.name).")
+          }
+          .listRowBackground(rowBackground)
+        }
         Section {
           NavigationLink("Developer") {
             developerView
@@ -162,7 +176,7 @@ struct PhoneSettingsView: View {
     } footer: {
       if !controller.isFixtureMode {
         Text(
-          "iPhone notifications wait until the reporting Mac has been idle for five minutes and iOS allows Codemon to refresh. Live Activities show running sessions and unread replies on the Lock Screen and Dynamic Island."
+          "Notifications require an iOS refresh. Regular alerts wait until the Mac has been idle for five minutes. With new reply alerts on, Chat can notify you as soon as a result arrives while Codemon is in the background. Live Activities show running sessions and unread replies on the Lock Screen and Dynamic Island."
         )
         .foregroundStyle(style.isSystemDefault ? Color(uiColor: .secondaryLabel) : style.text.secondary.color)
       }
@@ -206,7 +220,7 @@ struct PhoneSettingsView: View {
           Text("Launched with -CodemonFixture using Documents/dashboard.json.")
         } else {
           Text(
-            "Signing out or switching Apple Accounts automatically clears cached Mac reports and notifications on this iPhone."
+            "Signing out or switching Apple Accounts automatically clears cached Mac reports, notifications and saved Chat pairings on this iPhone."
           )
         }
       }
@@ -217,7 +231,7 @@ struct PhoneSettingsView: View {
   private var aboutSection: some View {
     Section {
       Text(
-        "Codemon syncs session status, unread reply markers, Mac resource usage, agent limits, context window warnings, and whether the Mac is idle through your private iCloud database. Marking a reply read sends an exact acknowledgement back to your Mac. No third-party servers or credentials are used."
+        "Codemon syncs session status, unread reply markers, Mac resource usage, agent limits, context window warnings, and whether the Mac is idle through your private iCloud database. Marking a reply read sends an exact acknowledgement back to your Mac. Chat separately encrypts Codex previews, prompts and responses before syncing them. Your Mac sends follow-ups to Codex."
       )
       .font(.footnote)
       .foregroundStyle(style.text.secondary.color)
