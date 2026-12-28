@@ -847,6 +847,41 @@ code {
   }
 }
 
+.press-mention {
+  display: grid;
+  gap: 8px;
+  max-width: 744px;
+  margin: 0 auto;
+  padding: 18px clamp(14px, 4vw, 36px);
+  background: linear-gradient(110deg, var(--violet-tint), var(--teal-tint));
+  border: 2px solid var(--ink);
+  box-shadow: 4px 4px var(--ink);
+  color: var(--ink);
+  text-align: center;
+  text-decoration: none;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.press-source {
+  justify-self: center;
+  padding: 2px 8px;
+  background: var(--pixel-gold);
+  color: #1a1638;
+  font: 700 12px/1.5 var(--font-mono);
+}
+
+.press-link {
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.press-mention:is(:hover, :focus-visible) .press-link {
+  text-decoration-thickness: 3px;
+}
+
 .compat-label {
   font-family: var(--font-mono);
   font-size: 12px;
@@ -914,6 +949,12 @@ code {
 .release-section {
   background-color: var(--ivory-warm);
   border-bottom: 3px solid var(--ink);
+}
+
+.recognition-section {
+  background: var(--ivory-bright);
+  border-bottom: 3px solid var(--ink);
+  text-align: center;
 }
 
 .features-section {
@@ -1967,10 +2008,6 @@ code {
   gap: 22px;
 }
 
-.features-grid.release-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
 .feature-card {
   padding: 24px;
   display: flex;
@@ -2070,18 +2107,6 @@ code {
 
 .release-entry li::marker {
   color: var(--violet);
-}
-
-.release-number {
-  color: var(--violet);
-  font-family: var(--font-pixel);
-  font-size: 32px;
-  line-height: 1;
-}
-
-.release-link {
-  margin: 30px 0 0;
-  font-weight: 700;
 }
 
 /* ==========================================================================
@@ -2689,7 +2714,6 @@ code {
   }
 
   .features-grid,
-  .features-grid.release-grid,
   .steps-grid {
     grid-template-columns: minmax(0, 1fr);
   }
