@@ -221,6 +221,7 @@ final class Monitor: ObservableObject {
   private var contextAlarm = ContextAlarm()
   private var phoneAlertsAllowed: Bool?
   private let sync: SyncPublisher
+  let recap = RecapController()
   let quickReply: MacQuickReply
   var changed: (() -> Void)?
 
@@ -237,6 +238,10 @@ final class Monitor: ObservableObject {
     sync = SyncPublisher(defaults: defaults)
     quickReply = MacQuickReply(deviceID: sync.deviceID, restore: sync.enabled && SyncStore.isLiveCloudKitAvailable)
     syncStatus = sync.status
+    recap.changed = { [weak self] in
+      self?.publishSyncReport(phoneAlertsAllowed: MacInputActivity.phoneAlertsAllowed())
+      self?.changed?()
+    }
     sync.onAccountChange = { [weak self] in
       self?.quickReply.revoke()
     }
@@ -256,6 +261,7 @@ final class Monitor: ObservableObject {
     sync.setEnabled(enabled)
   }
   func refresh(manual: Bool = false) {
+    recap.check()
     let allowsAlerts = MacInputActivity.phoneAlertsAllowed()
     if phoneAlertsAllowed != allowsAlerts {
       publishSyncReport(phoneAlertsAllowed: allowsAlerts)
@@ -384,7 +390,8 @@ final class Monitor: ObservableObject {
       contextWarningThreshold: ContextAlarm.threshold(defaults),
       phoneAlertsAllowed: phoneAlertsAllowed,
       quickReplyOffers: sync.enabled ? quickReply.update(snapshot: snapshot, ledger: ledger) : nil,
-      quickReplyFinishedIDs: quickReply.finishedIDs
+      quickReplyFinishedIDs: quickReply.finishedIDs,
+      recap: recap.notice
     )
   }
 }
@@ -1205,6 +1212,7 @@ struct Dashboard: View {
         if !navigation.preferences && !monitor.machines.reports.isEmpty {
           machinePicker
         }
+        RecapMenu(controller: monitor.recap)
         Button {
           navigation.preferences.toggle()
         } label: {
@@ -1513,6 +1521,7 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
       let unread = Set(monitor.ledger.unread.map(\.session)).count
       let title = NSMutableAttributedString(
         string: " \(running)  \(unread > 0 ? "●":"○") \(unread)")
+      if monitor.recap.unread { title.append(NSAttributedString(string: "  ★ Recap")) }
       let contextCount = ContextAlarm.exceedingCount(
         monitor.snapshot.sessions, threshold: ContextAlarm.threshold(.standard))
       let menuFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
@@ -1683,6 +1692,12 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
       self.pendingReopen?.cancel()
       self.lastNotificationClick = .now
       if self.popover.isShown { self.popover.performClose(nil) }
+      if response.notification.request.identifier == RecapController.notificationID,
+        let key = info["month"] as? String {
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier { self.monitor.recap.open(key) }
+        completionHandler()
+        return
+      }
       guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
         let provider, let bundleID = NotificationAgent.bundleIdentifier(for: provider),
         let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)

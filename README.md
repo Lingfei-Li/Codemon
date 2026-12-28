@@ -128,6 +128,14 @@ Open **Appearance** to change the theme. **Gaming** is the default. Both Gaming 
   <br><sub>Paper &nbsp; · &nbsp; Pulse &nbsp; · &nbsp; Bloom</sub>
 </p>
 
+### Monthly recaps
+
+Open the gift menu in Codemon to generate this month’s recap or the previous month’s. Automatic generation runs at 8 PM local time on the last day of the month. If the Mac is asleep, Codemon catches up on its next refresh. A star in the menu bar marks an unread recap. Open the notification or the gift menu to view it.
+
+Reports stay in `~/Library/Application Support/Codemon/Recaps`. The standalone HTML contains timestamps rounded to the minute and source categories, so share the PNG or GIF if you prefer to keep the underlying activity private. Coverage depends on accessible local history, the configured Mac mini helper and the signed-in Codex Cloud account. Activity gaps are estimates and cannot establish sleep or hours worked.
+
+With iCloud sync enabled, the companion receives the month, generation time and a unique notice ID. Enable **Notify when a Mac recap is ready** in iPhone settings for an alert on the next sync. Open the full report on the Mac.
+
 ### iPhone
 
 [**Download Codemon for iPhone**](https://apps.apple.com/app/codemon/id6850115373) · iOS 17+

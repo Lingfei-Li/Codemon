@@ -24,6 +24,24 @@ targets:
     sources:
       - Sources/Codemon
       - Apple/MacAssets.xcassets
+      - path: scripts/recap/template.html
+        buildPhase: resources
+      - path: scripts/recap/slideshow.js
+        buildPhase: resources
+      - path: scripts/recap/recap.js
+        buildPhase: resources
+      - path: website/recap/catalog.js
+        buildPhase: resources
+      - path: website/art/caravan.png
+        buildPhase: resources
+      - path: website/fonts/jersey-10-latin-400-normal.woff2
+        buildPhase: resources
+      - path: website/fonts/plus-jakarta-sans-latin-wght-normal.woff2
+        buildPhase: resources
+      - path: website/fonts/LICENSE-jersey-10.txt
+        buildPhase: resources
+      - path: website/fonts/LICENSE-plus-jakarta-sans.txt
+        buildPhase: resources
     dependencies:
       - package: Sparkle
     preBuildScripts:

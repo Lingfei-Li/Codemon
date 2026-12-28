@@ -12,6 +12,7 @@ enum PhoneLaunchMode {
 }
 
 enum PhoneNotificationConstants {
+  static let recap = "codemon.recap"
   static let bannerIdentifier = "codemon.unread"
   static let contextIdentifier = "codemon.context"
   static let quickReplyIdentifier = "codemon.quickReply"
@@ -113,6 +114,7 @@ private extension PhoneNotificationPlanner {
 
 @MainActor
 final class PhoneNotificationManager {
+  static let recapKey = "codemon.phone.recapAlerts"
   static let contextAlertsKey = "codemon.phone.contextAlertsEnabled"
   private static let ledgerDefaultsKey = "codemon.phone.notificationLedger"
 
@@ -202,10 +204,11 @@ final class PhoneNotificationManager {
     previousTask = Task { @MainActor [weak self] in
       await prior?.value
       guard let self else { return }
+      defaults.removeObject(forKey: "recap.seen")
       ledger = PhoneNotificationLedger()
       defaults.removeObject(forKey: Self.ledgerDefaultsKey)
       let center = UNUserNotificationCenter.current()
-      let ids = [PhoneNotificationConstants.bannerIdentifier, PhoneNotificationConstants.contextIdentifier]
+      let ids = [PhoneNotificationConstants.recap, PhoneNotificationConstants.bannerIdentifier, PhoneNotificationConstants.contextIdentifier]
       center.removePendingNotificationRequests(withIdentifiers: ids)
       center.removeDeliveredNotifications(withIdentifiers: ids)
     }
@@ -228,11 +231,30 @@ final class PhoneNotificationManager {
     let delivered = await center.deliveredNotifications()
     guard latestSyncID == syncID else { return }
     let legacyIDs = delivered.map(\.request.identifier).filter {
-      $0 != id && $0 != PhoneNotificationConstants.contextIdentifier &&
+      $0 != PhoneNotificationConstants.recap && $0 != id && $0 != PhoneNotificationConstants.contextIdentifier &&
         $0 != PhoneNotificationConstants.quickReplyIdentifier
     }
     if !legacyIDs.isEmpty {
       center.removeDeliveredNotifications(withIdentifiers: legacyIDs)
+    }
+    if authorized && defaults.bool(forKey: Self.recapKey) {
+      var seen = defaults.dictionary(forKey: "recap.seen") as? [String: String] ?? [:]
+      for report in state.devices.values {
+        guard let ready = report.recap,
+          ready.shouldNotify(lastID: seen[report.id], now: Date()) else { continue }
+        let content = UNMutableNotificationContent()
+        content.title = "Your Codemon recap is ready"
+        content.body = "Open the \(ready.month) recap in the menu bar on \(report.name)."
+        content.sound = .default
+        content.userInfo = ["deviceID": report.id]
+        do {
+          try await center.add(UNNotificationRequest(identifier: PhoneNotificationConstants.recap,
+            content: content, trigger: nil))
+          seen[report.id] = ready.id.uuidString
+          defaults.set(seen, forKey: "recap.seen")
+        } catch { continue }
+        guard latestSyncID == syncID else { return }
+      }
     }
     let hasExistingBanner = delivered.contains { $0.request.identifier == id }
 
