@@ -5,7 +5,17 @@ import UserNotifications
 struct PhoneSettingsView: View {
   @ObservedObject var controller: PhoneController
   @Binding var appearanceID: String
+  @State private var showsAllThemes = false
   @Binding var darkMode: AppearanceColorScheme
+  @State private var editingLayout = false
+  @State private var confirmClose = false
+  @State private var draft: [DashboardSection] = []
+  @AppStorage(DashboardSection.storageKey) private var sectionOrder = DashboardSection.defaultOrder
+  @AppStorage(DashboardSection.hiddenKey) private var hiddenSections = ""
+
+  private var savedLayout: [DashboardSection] {
+    DashboardSection.visible(order: sectionOrder, hidden: hiddenSections)
+  }
   @Environment(\.appearanceStyle) private var style
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
@@ -16,6 +26,16 @@ struct PhoneSettingsView: View {
         appearanceSection
           .listRowBackground(rowBackground)
           .listRowSeparatorTint(rowSeparator)
+        Section {
+          Button {
+            draft = savedLayout
+            editingLayout = true
+          } label: {
+            Label("Dashboard Layout", systemImage: "rectangle.3.group")
+          }
+          .accessibilityIdentifier("settings.dashboardLayout")
+        }
+        .listRowBackground(rowBackground)
         notificationsSection
           .listRowBackground(rowBackground)
           .listRowSeparatorTint(rowSeparator)
@@ -64,10 +84,27 @@ struct PhoneSettingsView: View {
         }
       }
     }
+    .sheet(isPresented: $editingLayout, onDismiss: {
+      confirmClose = draft != savedLayout
+    }) {
+      DashboardLayoutEditor(draft: $draft, save: saveLayout)
+    }
+    .alert("Save dashboard changes?", isPresented: $confirmClose) {
+      Button("Save Changes", action: saveLayout)
+      Button("Discard Changes", role: .destructive) { draft = savedLayout }
+      Button("Keep Editing", role: .cancel) { editingLayout = true }
+    }
     .preferredColorScheme(style.effectiveColorScheme(darkMode: darkMode).preferredColorScheme)
     .task {
       await controller.refreshNotificationStatus()
     }
+  }
+
+  private func saveLayout() {
+    sectionOrder = draft.map(\.rawValue).joined(separator: ",")
+    hiddenSections = DashboardSection.allCases.filter { !draft.contains($0) }
+      .map(\.rawValue).joined(separator: ",")
+    editingLayout = false
   }
 
   private var rowBackground: Color? {
@@ -92,11 +129,14 @@ struct PhoneSettingsView: View {
   }
 
   private var appearanceSection: some View {
-    Section {
+    let themes = AppearanceCatalog.all
+    let collapsedCount = 3
+    let visibleThemes = themes.prefix(showsAllThemes ? themes.count : collapsedCount)
+    return Section {
       if style.colorScheme == .system {
         AppearanceDarkModePicker(selection: $darkMode)
       }
-      ForEach(AppearanceCatalog.all) { option in
+      ForEach(visibleThemes) { option in
         AppearanceStyleOptionRow(
           candidate: option,
           activeStyle: style,
@@ -105,6 +145,25 @@ struct PhoneSettingsView: View {
         ) {
           appearanceID = option.id
         }
+      }
+      if themes.count > collapsedCount {
+        Button {
+          showsAllThemes.toggle()
+        } label: {
+          HStack {
+            Text(showsAllThemes ? "Show Fewer Themes" : "Show All Themes")
+            Spacer()
+            if !visibleThemes.contains(where: { $0.id == style.id }) {
+              Text(style.name)
+                .font(.subheadline)
+                .foregroundStyle(style.text.secondary.color)
+            }
+            Image(systemName: showsAllThemes ? "chevron.up" : "chevron.down")
+              .font(.caption.weight(.semibold))
+          }
+          .foregroundStyle(style.accents.primaryInk.color)
+        }
+        .accessibilityIdentifier("settings.toggleThemes")
       }
     } header: {
       sectionHeader("Appearance")
@@ -294,6 +353,116 @@ struct PhoneSettingsView: View {
     case .denied: return "Denied"
     case .notDetermined: return "Not Requested"
     @unknown default: return "Unknown"
+    }
+  }
+}
+
+private struct DashboardLayoutEditor: View {
+  @Environment(\.appearanceStyle) private var style
+  @Environment(\.dismiss) private var dismiss
+  @Binding var draft: [DashboardSection]
+  let save: () -> Void
+
+  var body: some View {
+    NavigationStack { dashboardLayoutView }
+  }
+
+  private static let sampleReport = MacReport(
+    id: "preview", name: "MacBook Pro", updated: .now,
+    metrics: [
+      Metric(label: "CPU", fraction: 0.32, detail: ""),
+      Metric(label: "RAM", fraction: 0.63, detail: "10 / 16 GB"),
+      Metric(label: "SSD", fraction: 0.48, detail: "246 / 512 GB"),
+    ],
+    agents: [AgentCount(name: "Codex", running: 1, unread: 1, issue: nil)],
+    activities: [
+      Activity(id: "build", agent: "Codex", title: "Build the app", running: true,
+               replies: [:], contextWarningPercent: 86),
+      Activity(id: "tests", agent: "Codex", title: "Run tests", running: false,
+               replies: ["result": .now]),
+    ],
+    agentLimits: [
+      AgentLimit(id: "limit", provider: "Codex", window: "5 hours", remaining: 72,
+                 reset: nil, observed: nil)
+    ]
+  )
+
+  private var dashboardLayoutView: some View {
+    let visible = draft
+    let available = DashboardSection.allCases.filter { !visible.contains($0) }
+    return ScrollViewReader { proxy in
+      // Plain rows provide native long-press reordering and edge scrolling.
+      List {
+        Text(visible.isEmpty
+          ? "Add a widget to start your dashboard."
+          : "Drag to reorder, or tap − to hide a widget. This preview uses sample data.")
+          .font(.subheadline)
+          .foregroundStyle(style.text.secondary.color)
+          .padding(.top, 8)
+          .listRowBackground(Color.clear)
+          .listRowSeparator(.hidden)
+
+        ForEach(available) { section in
+          Button {
+            draft.append(section)
+          } label: {
+            Label("Add \(section.title)", systemImage: "plus.circle.fill")
+              .foregroundStyle(style.accents.primaryInk.color)
+          }
+          .listRowBackground(Color.clear)
+          .listRowSeparator(.hidden)
+        }
+
+        ForEach(visible) { section in
+          PhoneDashboard(
+            previewSection: section, report: Self.sampleReport, scroll: proxy,
+            targets: [:], reply: { _ in }, clear: { _ in }
+          )
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.vertical, CGFloat(style.typography.sectionSpacing) / 2)
+          .contentShape(Rectangle())
+          .overlay(alignment: .topLeading) {
+            Button {
+              draft.removeAll { $0 == section }
+            } label: {
+              Image(systemName: "minus.circle.fill")
+                .font(.title2)
+                .foregroundStyle(.white, .red)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Remove \(section.title)")
+            .offset(x: -16, y: 17)
+          }
+          .listRowBackground(Color.clear)
+          .listRowSeparator(.hidden)
+          .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+        }
+        .onMove { source, destination in
+          draft.move(fromOffsets: source, toOffset: destination)
+        }
+
+        Button("Reset") { draft = DashboardSection.allCases }
+          .accessibilityLabel("Reset Dashboard Layout")
+          .disabled(visible == DashboardSection.allCases)
+          .frame(maxWidth: .infinity)
+          .listRowBackground(Color.clear)
+          .listRowSeparator(.hidden)
+      }
+      .listStyle(.plain)
+      .scrollContentBackground(.hidden)
+      .background { AppearanceCanvasBackground(style: style).ignoresSafeArea() }
+    }
+    .navigationTitle("Dashboard Layout")
+    .navigationBarTitleDisplayMode(.inline)
+    .toolbar {
+      ToolbarItem(placement: .cancellationAction) {
+        Button("Cancel") { dismiss() }
+      }
+      ToolbarItem(placement: .confirmationAction) {
+        Button("Done", action: save)
+      }
     }
   }
 }
