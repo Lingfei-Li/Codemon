@@ -37,7 +37,7 @@ struct Session: Identifiable {
   // Native unread IDs for Codex, latest completed turn marker otherwise.
   let markers: [String]
   var receiptsUnavailable = false
-  // Only the activity panel uses this text. Never add it to the ledger or sync payload.
+  // Keep previews out of the ledger and standard iCloud reports.
   var preview: String? = nil
   // Native UI thread ID can differ from the history file ID used for receipts.
   var navigationKey: String? = nil
@@ -46,6 +46,9 @@ struct Session: Identifiable {
   var estimatedSpendUSD: Decimal? = nil
   var spendIsPartial = false
   var questionMarker: String? = nil
+  // Local only. Resolve these again before starting a follow-up.
+  var quickReplyDirectory: String? = nil
+  var quickReplyMarker: String? = nil
 
   static func excerpt(_ text: String?) -> String? {
     guard let text else { return nil }

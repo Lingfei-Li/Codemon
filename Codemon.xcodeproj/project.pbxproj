@@ -23,7 +23,11 @@
 		415C4E1B3430BBDA3A0EE186 /* CodemonActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20E81E8C58AB5BEED34BDC1B /* CodemonActivityAttributes.swift */; };
 		420FC8B76D5390A1F5130D8F /* SyncStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B97CDA83807658A5163A65BC /* SyncStore.swift */; };
 		47E8DE854B7FF16A89E372B5 /* LiveRoundTripSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1129F55CC4221E8C5A5A25D /* LiveRoundTripSupport.swift */; };
+		3AA7A25BF486A42076CB52D6 /* QuickReplyKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4343F3FB8BA1A36B0A12F79 /* QuickReplyKey.swift */; };
+		4069E6541AB98195BAE5E074 /* QuickReply.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84BDBF4F430702EB5C20FF75 /* QuickReply.swift */; };
 		4B0D042E123C30F4D98DDA91 /* SyncModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FED7932A9BA8A5766ED88A31 /* SyncModel.swift */; };
+		1B3081BEC0EC8923BE73449D /* QuickReplyKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4343F3FB8BA1A36B0A12F79 /* QuickReplyKey.swift */; };
+		9730EDCB08803AAE9C820E75 /* QuickReply.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84BDBF4F430702EB5C20FF75 /* QuickReply.swift */; };
 		5069914B3240E295F0375AF1 /* SyncModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FED7932A9BA8A5766ED88A31 /* SyncModel.swift */; };
 		53999A9A96CEB8A5CE98FA53 /* Cloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = 209F602B784BFFDD269A0A7A /* Cloud.swift */; };
 		586791816C9637F70516D48A /* AppearanceStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = B33C267D64692F60C0B33A2E /* AppearanceStyle.swift */; };
@@ -31,13 +35,18 @@
 		5E10F205E1F86A62CEAF4298 /* Monitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A098F80189DE3F7532EEE9 /* Monitor.swift */; };
 		6ABA4EFA165D2ADEA7E7EAF0 /* SyncPublisher.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4EE364239543EEC50698017 /* SyncPublisher.swift */; };
 		6B7D571417BD31632BC4957A /* AppearancePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24A0571EE4300912FB8C8124 /* AppearancePicker.swift */; };
+		5EE7AADF55409345A916DA0A /* MacQuickReply.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72C9EB00A63F39DAF0D3A999 /* MacQuickReply.swift */; };
+		D91B0E215C553B27CD889AF2 /* CodexReplyRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98ADEB68C5E0B0C42248BBF4 /* CodexReplyRunner.swift */; };
 		7013F489FC2C739C8E6E8FA0 /* Scanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = C29F73B2D29F6DC346EDAB5B /* Scanner.swift */; };
 		703944BA3E932CA0E27AE653 /* AppearanceStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = B33C267D64692F60C0B33A2E /* AppearanceStyle.swift */; };
 		76122102A0B16B6F190E6286 /* AppearanceStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = B33C267D64692F60C0B33A2E /* AppearanceStyle.swift */; };
 		89483B5EFA0D087A111F4677 /* SystemUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 737FB73C83DE92E23DAA32F6 /* SystemUsage.swift */; };
 		8FCB7ACA50C71F51692A223B /* CodemonPhoneApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 356ECED722FF5DF422CBE056 /* CodemonPhoneApp.swift */; };
+		17CCFD87601DC15A15C7F92D /* QuickReplyKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4343F3FB8BA1A36B0A12F79 /* QuickReplyKey.swift */; };
+		0ECED3469070C4F9B99C4F4E /* QuickReply.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84BDBF4F430702EB5C20FF75 /* QuickReply.swift */; };
 		93693576EBC90847BADD573A /* SyncModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FED7932A9BA8A5766ED88A31 /* SyncModel.swift */; };
 		9E54002A9E744D10644DACA2 /* PhoneRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98FF2324FD21B152ABBB886E /* PhoneRootView.swift */; };
+		A4AC29C9354E9D130304EAE7 /* QuickReplyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62FC3E1A3B30AC1764B44486 /* QuickReplyView.swift */; };
 		A359C5C87C150396A7F582A9 /* Dashboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB55EAEC74B2101AAAB72BF9 /* Dashboard.swift */; };
 		A47BE704151138216683B319 /* CodemonActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20E81E8C58AB5BEED34BDC1B /* CodemonActivityAttributes.swift */; };
 		A504F185D1BC8E4C9F5EF198 /* CodemonWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66AC9E796122B35AE8651AE5 /* CodemonWidget.swift */; };
@@ -97,10 +106,13 @@
 		B833BC45D18DD67FC230187E /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		B97CDA83807658A5163A65BC /* SyncStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncStore.swift; sourceTree = "<group>"; };
 		BB238C0E2B2B1E1660EF2070 /* MacAssets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = MacAssets.xcassets; sourceTree = "<group>"; };
+		72C9EB00A63F39DAF0D3A999 /* MacQuickReply.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacQuickReply.swift; sourceTree = "<group>"; };
+		98ADEB68C5E0B0C42248BBF4 /* CodexReplyRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexReplyRunner.swift; sourceTree = "<group>"; };
 		C29F73B2D29F6DC346EDAB5B /* Scanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Scanner.swift; sourceTree = "<group>"; };
 		D2A098F80189DE3F7532EEE9 /* Monitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Monitor.swift; sourceTree = "<group>"; };
 		D32698AD7876E31143B9A65F /* PhoneSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneSettingsView.swift; sourceTree = "<group>"; };
 		D7DF4192C3E9C9920AE6DF84 /* CodemonLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodemonLiveActivity.swift; sourceTree = "<group>"; };
+		62FC3E1A3B30AC1764B44486 /* QuickReplyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickReplyView.swift; sourceTree = "<group>"; };
 		DB55EAEC74B2101AAAB72BF9 /* Dashboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dashboard.swift; sourceTree = "<group>"; };
 		F1129F55CC4221E8C5A5A25D /* LiveRoundTripSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveRoundTripSupport.swift; sourceTree = "<group>"; };
 		F4EE364239543EEC50698017 /* SyncPublisher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncPublisher.swift; sourceTree = "<group>"; };
@@ -108,6 +120,8 @@
 		FA55509F223CA4ACA1092953 /* Mini.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mini.swift; sourceTree = "<group>"; };
 		FC2F5D37069C5E27673B990D /* CodemonWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = CodemonWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		FD903337212FF95CF2F5EB60 /* PhoneNotifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneNotifications.swift; sourceTree = "<group>"; };
+		C4343F3FB8BA1A36B0A12F79 /* QuickReplyKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickReplyKey.swift; sourceTree = "<group>"; };
+		84BDBF4F430702EB5C20FF75 /* QuickReply.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickReply.swift; sourceTree = "<group>"; };
 		FED7932A9BA8A5766ED88A31 /* SyncModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncModel.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -149,6 +163,8 @@
 				43349F027F6C79259A562164 /* main.swift */,
 				FA55509F223CA4ACA1092953 /* Mini.swift */,
 				D2A098F80189DE3F7532EEE9 /* Monitor.swift */,
+				72C9EB00A63F39DAF0D3A999 /* MacQuickReply.swift */,
+				98ADEB68C5E0B0C42248BBF4 /* CodexReplyRunner.swift */,
 				C29F73B2D29F6DC346EDAB5B /* Scanner.swift */,
 				F4EE364239543EEC50698017 /* SyncPublisher.swift */,
 				737FB73C83DE92E23DAA32F6 /* SystemUsage.swift */,
@@ -184,6 +200,7 @@
 			children = (
 				8997724C1329F846BFF985CA /* Assets.xcassets */,
 				356ECED722FF5DF422CBE056 /* CodemonPhoneApp.swift */,
+				62FC3E1A3B30AC1764B44486 /* QuickReplyView.swift */,
 				DB55EAEC74B2101AAAB72BF9 /* Dashboard.swift */,
 				06B6B5237E93B447B75D898A /* PhoneController.swift */,
 				35E16F2D48494699C933E452 /* PhoneLiveActivityManager.swift */,
@@ -203,6 +220,8 @@
 				20E81E8C58AB5BEED34BDC1B /* CodemonActivityAttributes.swift */,
 				F1129F55CC4221E8C5A5A25D /* LiveRoundTripSupport.swift */,
 				70F66DE7A2E4708F797954BE /* PhoneNotificationPlanner.swift */,
+				C4343F3FB8BA1A36B0A12F79 /* QuickReplyKey.swift */,
+				84BDBF4F430702EB5C20FF75 /* QuickReply.swift */,
 				FED7932A9BA8A5766ED88A31 /* SyncModel.swift */,
 				B97CDA83807658A5163A65BC /* SyncStore.swift */,
 			);
@@ -374,7 +393,11 @@
 				23F60B73138370511FCD1686 /* Mini.swift in Sources */,
 				5E10F205E1F86A62CEAF4298 /* Monitor.swift in Sources */,
 				2ED48494AAF1FC12BD373ACB /* PhoneNotificationPlanner.swift in Sources */,
+				5EE7AADF55409345A916DA0A /* MacQuickReply.swift in Sources */,
+				D91B0E215C553B27CD889AF2 /* CodexReplyRunner.swift in Sources */,
 				7013F489FC2C739C8E6E8FA0 /* Scanner.swift in Sources */,
+				1B3081BEC0EC8923BE73449D /* QuickReplyKey.swift in Sources */,
+				9730EDCB08803AAE9C820E75 /* QuickReply.swift in Sources */,
 				5069914B3240E295F0375AF1 /* SyncModel.swift in Sources */,
 				6ABA4EFA165D2ADEA7E7EAF0 /* SyncPublisher.swift in Sources */,
 				420FC8B76D5390A1F5130D8F /* SyncStore.swift in Sources */,
@@ -391,6 +414,7 @@
 				586791816C9637F70516D48A /* AppearanceStyle.swift in Sources */,
 				361C864BE7349E879CFDE2C3 /* CodemonActivityAttributes.swift in Sources */,
 				8FCB7ACA50C71F51692A223B /* CodemonPhoneApp.swift in Sources */,
+				A4AC29C9354E9D130304EAE7 /* QuickReplyView.swift in Sources */,
 				A359C5C87C150396A7F582A9 /* Dashboard.swift in Sources */,
 				14E973FC2A72303E6E9F8480 /* LiveRoundTripSupport.swift in Sources */,
 				CA79BF8D7F8D1F9AE28D2720 /* PhoneController.swift in Sources */,
@@ -399,6 +423,8 @@
 				58A93125CC10791EEADBA975 /* PhoneNotifications.swift in Sources */,
 				9E54002A9E744D10644DACA2 /* PhoneRootView.swift in Sources */,
 				2B0D0FA691A90F52945C8F10 /* PhoneSettingsView.swift in Sources */,
+				3AA7A25BF486A42076CB52D6 /* QuickReplyKey.swift in Sources */,
+				4069E6541AB98195BAE5E074 /* QuickReply.swift in Sources */,
 				4B0D042E123C30F4D98DDA91 /* SyncModel.swift in Sources */,
 				CE03C1BB8BFCBC0ABF677894 /* SyncStore.swift in Sources */,
 			);
@@ -415,6 +441,8 @@
 				A504F185D1BC8E4C9F5EF198 /* CodemonWidget.swift in Sources */,
 				2FCF23FEC138B6136128409E /* LiveRoundTripSupport.swift in Sources */,
 				D6405A0F8DED38DBB6BE314D /* PhoneNotificationPlanner.swift in Sources */,
+				17CCFD87601DC15A15C7F92D /* QuickReplyKey.swift in Sources */,
+				0ECED3469070C4F9B99C4F4E /* QuickReply.swift in Sources */,
 				93693576EBC90847BADD573A /* SyncModel.swift in Sources */,
 				D1FEC3AF5B83B1B3AA71048B /* SyncStore.swift in Sources */,
 			);

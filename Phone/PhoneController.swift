@@ -92,6 +92,7 @@ final class PhoneController: ObservableObject {
     static let accountRecordName = "codemon.phone.accountRecordName"
     static let newAlertsEnabled = "codemon.phone.newAlertsEnabled"
     static let remindersEnabled = "codemon.phone.remindersEnabled"
+    static let quickReplies = "codemon.phone.quickReplies"
     static let liveActivityEnabled = "codemon.phone.liveActivityEnabled"
   }
 
@@ -99,6 +100,22 @@ final class PhoneController: ObservableObject {
     let token: UUID
     let deviceID: String
     let ids: Set<String>
+  }
+
+  private struct TrackedReply: Codable, Equatable {
+    let deviceID: String
+    let created: Date
+    var ready = false
+  }
+
+  @Published private var trackedReplies: [String: TrackedReply] = [:] {
+    didSet {
+      if trackedReplies.isEmpty {
+        defaults.removeObject(forKey: DefaultsKey.quickReplies)
+      } else if let data = try? JSONEncoder().encode(trackedReplies) {
+        defaults.set(data, forKey: DefaultsKey.quickReplies)
+      }
+    }
   }
 
   @Published private(set) var state = SyncState()
@@ -159,6 +176,10 @@ final class PhoneController: ObservableObject {
     self.liveActivityEnabled = defaults.object(forKey: DefaultsKey.liveActivityEnabled) as? Bool ?? true
 
     if !fixture {
+      if let data = defaults.data(forKey: DefaultsKey.quickReplies),
+        let saved = try? JSONDecoder().decode([String: TrackedReply].self, from: data) {
+        trackedReplies = saved
+      }
       loadCachedState()
       accountObserver = NotificationCenter.default.addObserver(
         forName: .CKAccountChanged,
@@ -205,6 +226,52 @@ final class PhoneController: ObservableObject {
     guard state.devices[id] != nil else { return }
     selectedDeviceID = id
     updateLiveActivity()
+  }
+
+  // Keep only opaque request IDs and delivery state on disk. The encrypted
+  // mailbox is fetched only when the user opens Chat.
+  func trackQuickReply(_ request: QuickReplyRequest, deviceID: String) {
+    guard !isFixtureMode, state.devices[deviceID] != nil else { return }
+    trackedReplies[request.id] = TrackedReply(deviceID: deviceID, created: request.created)
+  }
+
+  var readyQuickReplyMac: MacReport? {
+    guard !trackedReplies.isEmpty else { return nil }
+    return sortedDevices.first { report in
+      report.quickReplyEnabled == true &&
+        trackedReplies.values.contains { $0.ready && $0.deviceID == report.id }
+    }
+  }
+
+  func clearQuickReplies(deviceID: String, seen: Set<String>? = nil) {
+    let remaining = trackedReplies.filter { id, reply in
+      reply.deviceID != deviceID || seen?.contains(id) == false
+    }
+    guard remaining.count != trackedReplies.count else { return }
+    trackedReplies = remaining
+    if !remaining.values.contains(where: { $0.ready }) {
+      notificationManager.clearQuickReplyAlert()
+    }
+  }
+
+  private func checkQuickReplies() async {
+    guard !trackedReplies.isEmpty else { return }
+    var next = trackedReplies.filter { Date().timeIntervalSince($0.value.created) < 86400 }
+    var finishedDevice: String?
+    for (id, reply) in next {
+      guard let report = state.devices[reply.deviceID], report.quickReplyEnabled == true else {
+        next.removeValue(forKey: id)
+        continue
+      }
+      if !reply.ready, report.quickReplyFinishedIDs?.contains(id) == true {
+        next[id]?.ready = true
+        if !report.stale { finishedDevice = report.id }
+      }
+    }
+    if next != trackedReplies { trackedReplies = next }
+    if let finishedDevice, newReplyAlertsEnabled, UIApplication.shared.applicationState != .active {
+      await notificationManager.notifyQuickReply(deviceID: finishedDevice)
+    }
   }
 
   func setLiveActivityEnabled(_ enabled: Bool) {
@@ -425,6 +492,7 @@ final class PhoneController: ObservableObject {
       recomputeDisplayedState()
       persistCachedState()
 
+      await checkQuickReplies()
       if reason == .remoteNotification {
         await notificationManager.syncAndWait(
           state: state,
@@ -636,6 +704,10 @@ final class PhoneController: ObservableObject {
 
   private func clearAccountScopedCache() {
     liveActivityManager.schedule(report: nil, enabled: false)
+    for deviceID in state.devices.keys {
+      try? QuickReplyKey.remove(deviceID: deviceID)
+    }
+    trackedReplies = [:]
     syncedState = SyncState()
     pendingReads.removeAll()
     state = SyncState()

@@ -41,7 +41,12 @@
           <article class="release-entry">
             <h2>Private iCloud sync</h2>
             <p>Turning on iCloud sync in Codemon for Mac saves dashboard snapshots in your Apple Account’s private iCloud database. Snapshots include your Mac name and device identifier, agent and session titles, activity and unread status, system resource use, agent limit summaries, context warnings, and whether the Mac has been idle long enough for iPhone alerts. Marking a reply as read on iPhone syncs that action through the same database.</p>
-            <p>Conversation bodies and message previews stay on your Mac. Apple CloudKit provides sync. The apps use no Codemon account, developer-operated sync server, advertising SDK, or tracking SDK. Apple handles iCloud data under its <a href="https://www.apple.com/legal/privacy/">privacy policy</a>.</p>
+            <p>Dashboard snapshots exclude conversation bodies and message previews. Apple CloudKit provides sync. The apps use no Codemon account, developer-operated sync server, advertising SDK, or tracking SDK. Apple handles iCloud data under its <a href="https://www.apple.com/legal/privacy/">privacy policy</a>.</p>
+          </article>
+          <article class="release-entry">
+            <h2>Optional Chat in v2</h2>
+            <p>When you enable Chat across local Codex projects, Codemon encrypts eligible Codex conversation titles and previews, follow-up messages and results before saving them in a separate private iCloud record. Pairing keys are stored in Keychain. The dashboard includes delivery IDs so the phone can notify you without displaying message text. Sending a follow-up resumes the conversation through Codex on your Mac and uses that account’s normal processing and history.</p>
+            <p>Opening a conversation requests up to six recent turns, including prompts and answers, in the encrypted record. This view expires after ten minutes and is refreshed while open. Expired data is removed on the next update. Chat retains up to 24 previews and 10 recent exchanges. Exchanges disappear from view after 24 hours and are cleared on the next mailbox update. Revoke access on the Mac to disconnect paired phones and request removal of encrypted messages. Data can remain in iCloud if that request fails. Use Forget Pairing on iPhone to remove its saved key.</p>
           </article>
           <article class="release-entry">
             <h2>Notifications and Lock Screen</h2>

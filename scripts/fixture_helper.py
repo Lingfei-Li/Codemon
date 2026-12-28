@@ -121,6 +121,7 @@ def generate_synthetic(path: Path) -> dict:
                         "windowDuration": 18000,
                     },
                 ],
+                "quickReplyEnabled": True,
                 "activities": [
                     {
                         "id": "Codex/synth-1",

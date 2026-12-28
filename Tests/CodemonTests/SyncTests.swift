@@ -889,3 +889,38 @@ private final class MockSyncBackend: SyncRecordBackend {
     subscribedAccounts.append(accountToken)
   }
 }
+
+extension SyncTests {
+  func testChatRoutesUseExactThreadAndUniqueMac() {
+    let key = UUID().uuidString
+    func row(_ agent: String) -> Activity {
+      Activity(id: agent + "/" + key, agent: agent, title: "Shared title", running: true, replies: [:])
+    }
+    let remote = row("Codex · Mac mini")
+    let local = row("Codex")
+    var monitor = sampleReport()
+    monitor.activities = [remote, row("Claude"), row("Codex · Cloud")]
+    var owner = sampleReport(deviceID: "owner", updated: Date())
+    owner.activities = [local]
+    var state = SyncState()
+    state.devices[owner.id] = owner
+    XCTAssertTrue(state.chatTargets(for: monitor).isEmpty)
+    owner.quickReplyEnabled = true
+    state.devices[owner.id] = owner
+    XCTAssertEqual(state.chatTargets(for: owner)[local.id]?.deviceID, owner.id)
+    let targets = state.chatTargets(for: monitor)
+    XCTAssertEqual(targets.count, 1)
+    XCTAssertEqual(targets[remote.id]?.activity, local)
+    XCTAssertEqual(targets[remote.id]?.deviceID, owner.id)
+    var other = sampleReport(deviceID: "other", updated: Date())
+    other.activities = [local]
+    other.quickReplyEnabled = true
+    state.devices[other.id] = other
+    XCTAssertTrue(state.chatTargets(for: monitor).isEmpty)
+    state.devices[owner.id] = nil
+    other.activities = [Activity(id: "Codex/" + UUID().uuidString, agent: "Codex",
+      title: local.title, running: true, replies: [:])]
+    state.devices[other.id] = other
+    XCTAssertTrue(state.chatTargets(for: monitor).isEmpty)
+  }
+}
