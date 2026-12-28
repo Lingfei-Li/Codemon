@@ -1416,6 +1416,9 @@ extension NSAttributedString {
 final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate, NSPopoverDelegate {
   let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   let popover = NSPopover()
+  private var dashboardWindow: NSWindow?
+  private var pendingReopen: Task<Void, Never>?
+  private var lastNotificationClick: ContinuousClock.Instant?
   let monitor = Monitor()
   let navigation = DashboardNavigation()
   private func applyPopoverAppearance(_ scheme: AppearanceColorScheme) {
@@ -1427,6 +1430,7 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
     case .dark:
       popover.appearance = NSAppearance(named: .darkAqua)
     }
+    dashboardWindow?.appearance = popover.appearance
   }
 
   private func applySavedPopoverAppearance() {
@@ -1562,10 +1566,39 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
   }
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
   {
-    // Notification clicks can also trigger an app reopen. The status item is
-    // the explicit way to open the popover, so reopening must not show it.
+    // Notification responses and reopen events can arrive in either order.
+    if let click = lastNotificationClick, click.duration(to: .now) < .milliseconds(500) {
+      return false
+    }
+    pendingReopen?.cancel()
+    pendingReopen = Task { @MainActor [weak self] in
+      do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
+      self?.showDashboardWindow()
+    }
     return false
   }
+
+  private func showDashboardWindow() {
+    if popover.isShown { popover.close() }
+    if dashboardWindow == nil {
+      let window = NSWindow(contentRect: NSRect(origin: .zero, size: popover.contentSize),
+                            styleMask: [.titled, .closable], backing: .buffered, defer: false)
+      window.title = "Codemon"
+      window.isReleasedWhenClosed = false
+      window.collectionBehavior = [.moveToActiveSpace]
+      dashboardWindow = window
+    }
+    guard let window = dashboardWindow else { return }
+    // Move the existing dashboard so Settings and session state stay in sync.
+    if let host = popover.contentViewController {
+      popover.contentViewController = nil
+      window.contentViewController = host
+    }
+    prepareDashboard()
+    if !window.isVisible { window.center() }
+    window.makeKeyAndOrderFront(nil)
+  }
+
   @objc func toggle() {
     if popover.isShown { popover.performClose(nil) } else { show() }
   }
@@ -1577,21 +1610,35 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
 
   private func resizeDashboard(contentHeight: CGFloat? = nil) {
     if let contentHeight { measuredHeight = contentHeight }
-    let screen = item.button?.window?.screen ?? NSScreen.main
+    let window = dashboardWindow.flatMap { $0.contentViewController == nil ? nil : $0 }
+    let screen = window?.screen ?? item.button?.window?.screen ?? NSScreen.main
     let height = navigation.layout.resolvedHeight(content: measuredHeight, screen: screen?.visibleFrame.height ?? 700)
     if monitor.panelHeight != height { monitor.panelHeight = height }
     let size = NSSize(width: 392, height: height)
-    if popover.contentSize != size { popover.contentSize = size }
+    if let window {
+      if window.contentView?.frame.size != size { window.setContentSize(size) }
+    } else if popover.contentSize != size {
+      popover.contentSize = size
+    }
   }
 
-  func show() {
-    guard let button = item.button else { return }
-    navigation.preferences = false
+  private func prepareDashboard() {
     monitor.permission()
     monitor.refresh()
     applySavedPopoverAppearance()
     NSApp.activate(ignoringOtherApps: true)
     resizeDashboard()
+  }
+
+  func show() {
+    guard let button = item.button else { return }
+    if let host = dashboardWindow?.contentViewController {
+      dashboardWindow?.orderOut(nil)
+      dashboardWindow?.contentViewController = nil
+      popover.contentViewController = host
+    }
+    navigation.preferences = false
+    prepareDashboard()
     popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
   }
   nonisolated func userNotificationCenter(
@@ -1610,12 +1657,14 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
     let provider = info[InboxNotification.providerKey] as? String
     let sessionKey = info[InboxNotification.sessionKey] as? String
     Task { @MainActor in
+      self.pendingReopen?.cancel()
+      self.lastNotificationClick = .now
       if self.popover.isShown { self.popover.performClose(nil) }
       guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
         let provider, let bundleID = NotificationAgent.bundleIdentifier(for: provider),
         let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
       else {
-        self.show()
+        self.showDashboardWindow()
         completionHandler()
         return
       }
@@ -1624,7 +1673,7 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
       NSWorkspace.shared.open(urls, withApplicationAt: appURL, configuration: configuration) {
         _, error in
         Task { @MainActor in
-          if error != nil { self.show() }
+          if error != nil { self.showDashboardWindow() }
           completionHandler()
         }
       }

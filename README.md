@@ -38,6 +38,8 @@ brew install --cask lingfei-li/tap/codemon
 
 Open **Codemon**, allow notifications, then click the waveform in the menu bar. Start a task in any supported agent. Codemon checks local activity every five seconds. Click the refresh arrow for an immediate check.
 
+**Menu bar icon missing?** Open Codemon again from Spotlight or Applications. The dashboard opens in a separate window. Closing the window keeps monitoring active.
+
 Click the version number for [release notes](https://codemon.io/releases/). Builds with Sparkle offer automatic checks and **Check Now** in Settings. This tour covers the current source tree. Some features may be ahead of the packaged release.
 
 ## Feature tour
