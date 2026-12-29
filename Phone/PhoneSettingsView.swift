@@ -6,6 +6,7 @@ struct PhoneSettingsView: View {
   @ObservedObject var controller: PhoneController
   @Binding var appearanceID: String
   @Binding var darkMode: AppearanceColorScheme
+  let reopenRecap: (RecapSelection) -> Void
   @Environment(\.appearanceStyle) private var style
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
@@ -13,6 +14,18 @@ struct PhoneSettingsView: View {
   var body: some View {
     NavigationStack {
       Form {
+        if let notice = controller.selectedReport?.recap, let file = notice.latestFile {
+          Section("Monthly recaps") {
+            Button {
+              reopenRecap(RecapSelection(file: file, history: notice.files ?? [file]))
+            } label: {
+              Label(file.cardTitle, systemImage: "gift")
+            }
+            .accessibilityIdentifier("phone.reopenRecap")
+            .task(id: file.id) { await controller.prepareRecap(file) }
+          }
+          .listRowBackground(rowBackground)
+        }
         appearanceSection
           .listRowBackground(rowBackground)
           .listRowSeparatorTint(rowSeparator)

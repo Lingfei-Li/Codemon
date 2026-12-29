@@ -59,7 +59,9 @@ struct PhoneRecapView: View {
       Group {
         if let loaded, loaded.deletingLastPathComponent().lastPathComponent == file.id.uuidString {
           RecapWebView(
-            url: loaded, share: { export = Export(url: $0) }, failure: { exportError = true }
+            url: loaded, preview: controller.recapPreview,
+            opened: { controller.markRecapOpened(file.id) },
+            share: { export = Export(url: $0) }, failure: { exportError = true }
           )
           .id(loaded)
         } else if failed {
@@ -119,28 +121,82 @@ private struct RecapShareSheet: UIViewControllerRepresentable {
   func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 
-private struct RecapWebView: UIViewRepresentable {
-  let url: URL
-  let share: (URL) -> Void
-  let failure: () -> Void
+// Keep one prepared document. The visible viewer owns it after handoff.
+@MainActor final class RecapPreview {
+  private var prepared: (url: URL, web: WKWebView, delegate: RecapWebView.Coordinator)?
 
-  func makeCoordinator() -> Coordinator { Coordinator(self) }
+  func clear() {
+    prepared?.web.stopLoading()
+    prepared = nil
+  }
 
-  func makeUIView(context: Context) -> WKWebView {
+  func prepare(_ url: URL) {
+    guard prepared?.url != url else { return }
+    clear()
+    let delegate = RecapWebView.Coordinator(url: url)
+    prepared = (url, Self.load(url, delegate: delegate), delegate)
+  }
+
+  fileprivate func take(_ url: URL, delegate: RecapWebView.Coordinator) -> WKWebView {
+    guard let ready = prepared, ready.url == url else { return Self.load(url, delegate: delegate) }
+    prepared = nil
+    ready.web.navigationDelegate = delegate
+    if ready.delegate.finished {
+      Task { @MainActor in delegate.opened() }
+    } else if !ready.web.isLoading {
+      ready.web.loadFileURL(url, allowingReadAccessTo: url)
+    }
+    return ready.web
+  }
+
+  private static func load(_ url: URL, delegate: RecapWebView.Coordinator) -> WKWebView {
     let config = WKWebViewConfiguration()
     config.websiteDataStore = .nonPersistent()
     let web = WKWebView(frame: .zero, configuration: config)
-    web.navigationDelegate = context.coordinator
+    web.navigationDelegate = delegate
     web.loadFileURL(url, allowingReadAccessTo: url)
     return web
+  }
+}
+
+private struct RecapWebView: UIViewRepresentable {
+  let url: URL
+  let preview: RecapPreview
+  let opened: () -> Void
+  let share: (URL) -> Void
+  let failure: () -> Void
+
+  func makeCoordinator() -> Coordinator { Coordinator(url: url, opened: opened, share: share, failure: failure) }
+
+  func makeUIView(context: Context) -> WKWebView {
+    preview.take(url, delegate: context.coordinator)
   }
 
   func updateUIView(_ web: WKWebView, context: Context) {}
 
   @MainActor final class Coordinator: NSObject, WKNavigationDelegate, WKDownloadDelegate {
-    let parent: RecapWebView
+    let url: URL
+    let opened: () -> Void
+    var finished = false
+    let share: (URL) -> Void
+    let failure: () -> Void
     var destinations = [ObjectIdentifier: URL]()
-    init(_ parent: RecapWebView) { self.parent = parent }
+    init(url: URL, opened: @escaping () -> Void = {}, share: @escaping (URL) -> Void = { _ in }, failure: @escaping () -> Void = {}) {
+      self.url = url
+      self.opened = opened
+      self.share = share
+      self.failure = failure
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+      finished = true
+      opened()
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+      finished = false
+      if webView.window != nil { webView.loadFileURL(url, allowingReadAccessTo: url) }
+    }
 
     func webView(
       _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
@@ -150,7 +206,7 @@ private struct RecapWebView: UIViewRepresentable {
         decisionHandler(.cancel)
         return
       }
-      if target == parent.url {
+      if target == url {
         decisionHandler(.allow)
         return
       }
@@ -179,7 +235,7 @@ private struct RecapWebView: UIViewRepresentable {
     ) {
       guard let ext = ["image/png": "png", "image/gif": "gif"][response.mimeType ?? ""] else {
         completionHandler(nil)
-        parent.failure()
+        failure()
         return
       }
       let destination = FileManager.default.temporaryDirectory
@@ -190,13 +246,13 @@ private struct RecapWebView: UIViewRepresentable {
 
     func downloadDidFinish(_ download: WKDownload) {
       if let file = destinations.removeValue(forKey: ObjectIdentifier(download)) {
-        parent.share(file)
+        share(file)
       }
     }
 
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
       destinations.removeValue(forKey: ObjectIdentifier(download))
-      parent.failure()
+      failure()
     }
   }
 }

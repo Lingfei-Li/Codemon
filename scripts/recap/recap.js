@@ -668,14 +668,71 @@ $("save").onclick = () => {
   link.href = $("card").toDataURL();
   link.click();
 };
-// The supplied 1200 × 380 illustration faces right. Keep the reins and the
-// wagon together, then move the legs around the hips and turn the wheel hubs.
+// The camera follows the wagon. Planted hooves travel left at road speed,
+// then swing forward off the ground in a four-beat walk.
+const roadSpeed = 76;
+function hoofPosition(t, offset, front) {
+  const period = 1.04,
+    stance = 0.62;
+  const phase = (t / period + 1 - offset) % 1;
+  const stride = roadSpeed * period * stance;
+  if (phase < stance) return [stride / 2 - phase * period * roadSpeed, 0];
+  const swing = (phase - stance) / (1 - stance);
+  return [
+    stride * (swing * swing * (3 - 2 * swing) - 0.5),
+    (front ? 19 : 14) * Math.sin(Math.PI * swing) ** 2,
+  ];
+}
+
+function walkHorse(ctx, t, y, hips, outline, coat, shade) {
+  // Far hind, far fore, near hind, near fore. Draw far legs behind near legs.
+  hips.forEach((hip, i) => {
+    const front = i % 2 === 1;
+    const [dx, lift] = hoofPosition(t, i / 4, front);
+    const x = hip + dx - (front ? 4 : 10);
+    const sole = y + (i < 2 ? 62 : 66) - lift;
+    const knee = hip + dx * 0.5 + (front ? 4 + lift * 0.8 : -9 - lift * 0.35);
+    const joint = y + 24 - lift * 0.35;
+    const snap = (n) => Math.round(n / 2) * 2;
+    function stroke(color, width, ...points) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineJoin = ctx.lineCap = "round";
+      ctx.beginPath();
+      for (const [a, b] of points) ctx.lineTo(snap(a), snap(b));
+      ctx.stroke();
+    }
+    const upper = [
+      [hip, y - 5],
+      [knee, joint],
+    ];
+    const lower = [
+      [knee, joint],
+      [x - 2, sole - 17],
+      [x, sole - 8],
+    ];
+    stroke(outline, 21, ...upper);
+    stroke(outline, 16, ...lower);
+    const color = i < 2 ? shade : coat;
+    stroke(color, 14, ...upper);
+    stroke(color, 9, ...lower);
+    stroke(i < 2 ? "#b49a86" : "#e1ccb7", 9, [x - 2, sole - 16], [x, sole - 9]);
+    // A flat sole and a short toe pointing in the direction of travel.
+    ctx.fillStyle = "#473632";
+    ctx.fillRect(snap(x) - 8, snap(sole) - 10, 18, 10);
+    ctx.fillRect(snap(x) + 10, snap(sole) - 6, 4, 6);
+    ctx.fillStyle = "#92796b";
+    ctx.fillRect(snap(x) - 4, snap(sole) - 8, 10, 4);
+  });
+}
+
 function drawCaravan(ctx, image, t) {
-  const phase = (Math.PI * 2 * t) / 0.84;
   ctx.save();
   ctx.drawImage(image, 0, 0);
   ctx.fillStyle = "#f8f3ea";
   ctx.fillRect(0, 264, 1200, 116);
+  ctx.fillRect(687, 257, 174, 8);
+  ctx.fillRect(920, 249, 180, 16);
   // Restore the undercarriage, tails and hindquarters above the trail.
   ctx.drawImage(image, 48, 264, 365, 77, 48, 264, 365, 77);
   for (const [x, w, h] of [
@@ -686,7 +743,7 @@ function drawCaravan(ctx, image, t) {
     ctx.drawImage(image, x, 264, w, h, x, 264, w, h);
   }
   for (let i = 0; i < 47; i++) {
-    const x = (((i * 173 - t * 284) % 1200) + 1200) % 1200;
+    const x = (((i * 173 - t * roadSpeed) % 1200) + 1200) % 1200;
     const y = 329 + Math.sin(i * 13) * 8 - 0.012 * x;
     ctx.fillStyle = ["#dabb93", "#dfd3bc", "#c6b597"][i % 3];
     ctx.fillRect(Math.round(x), Math.round(y), 7 + (i % 6) * 3, 4);
@@ -696,7 +753,7 @@ function drawCaravan(ctx, image, t) {
     ctx.beginPath();
     ctx.ellipse(
       x,
-      x < 300 ? 340 : 341 - x * 0.018,
+      x < 300 ? 340 : 348 - x * 0.032,
       x < 300 ? 45 : 90,
       6,
       0,
@@ -708,47 +765,32 @@ function drawCaravan(ctx, image, t) {
   for (const x of [101, 259]) {
     ctx.save();
     ctx.translate(x, 294);
-    ctx.rotate((t * 284) / 43);
+    ctx.rotate((t * roadSpeed) / 43);
     ctx.beginPath();
     ctx.arc(0, 0, 38, 0, Math.PI * 2);
     ctx.clip();
     ctx.drawImage(image, -x, -294);
     ctx.restore();
   }
-  // Each leg is clipped independently so diagonal pairs can step in unison.
-  const legs = [
-    [478, 453, 493, 332, 0],
-    [505, 493, 538, 329, 1],
-    [560, 540, 582, 330, 1],
-    [587, 582, 623, 322, 0],
-    [706, 687, 726, 325, 0],
-    [739, 726, 771, 320, 1],
-    [803, 777, 818, 322, 1],
-    [831, 818, 858, 316, 0],
-    [937, 920, 958, 319, 0],
-    [971, 958, 1004, 314, 1],
-    [1030, 1011, 1055, 316, 1],
-    [1086, 1055, 1097, 310, 0],
-  ];
-  legs.forEach(([hip, left, right, bottom, pair], i) => {
-    const step = phase + Math.floor(i / 4) * 2.1 + pair * Math.PI;
-    ctx.save();
-    ctx.translate(hip, 264);
-    ctx.rotate(0.22 * Math.sin(step));
-    ctx.scale(1, 1 - 0.21 * Math.max(0, Math.cos(step)));
-    ctx.drawImage(
-      image,
-      left,
-      262,
-      right - left,
-      bottom - 262,
-      left - hip,
-      -2,
-      right - left,
-      bottom - 262,
-    );
-    ctx.restore();
-  });
+  walkHorse(ctx, t, 264, [509, 568, 480, 586], "#493937", "#695758", "#574747");
+  walkHorse(
+    ctx,
+    t + 0.17,
+    257,
+    [744, 805, 714, 828],
+    "#56372c",
+    "#9a5e40",
+    "#774332",
+  );
+  walkHorse(
+    ctx,
+    t + 0.33,
+    249,
+    [978, 1040, 946, 1063],
+    "#594440",
+    "#d6c2b6",
+    "#938078",
+  );
   for (let i = 0; i < 9; i++) {
     const age = (t * 1.6 + i / 9) % 1;
     ctx.fillStyle = "rgba(178,135,86," + 0.53 * (1 - age) + ")";
@@ -784,7 +826,6 @@ function animateCaravan() {
       const t = performance.now() / 1000;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, 1200, 380);
-      ctx.translate(7 * Math.sin(t * 2), 3 * Math.sin(t * 15));
       drawCaravan(ctx, image, t);
     };
     draw();

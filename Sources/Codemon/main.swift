@@ -1216,7 +1216,6 @@ struct Dashboard: View {
         if !navigation.preferences && !monitor.machines.reports.isEmpty {
           machinePicker
         }
-        RecapMenu(controller: monitor.recap)
         Button {
           navigation.preferences.toggle()
         } label: {
@@ -1234,6 +1233,8 @@ struct Dashboard: View {
       if navigation.preferences {
         dashboardScroll {
           VStack(alignment: .leading, spacing: 11) {
+            RecapMenu(controller: monitor.recap)
+            styledDivider
             settingsSection("Home layout", isExpanded: $homeOpen) {
               HomeLayoutEditor(layout: $navigation.layout)
             }

@@ -272,7 +272,7 @@ async function slideshow() {
     for (let j = 0; j < times[i]; j++, tick++) {
       if (i === 0) {
         ctx.save();
-        ctx.translate(8, 334 + Math.sin(j * 0.75));
+        ctx.translate(8, 334);
         ctx.scale(416 / 1200, 132 / 380);
         drawCaravan(ctx, document.querySelector(".caravan"), j * 0.05);
         ctx.restore();

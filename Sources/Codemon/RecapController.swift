@@ -180,7 +180,7 @@ struct RecapCard: View {
   let style: AppearanceStyle
 
   var body: some View {
-    if let notice = controller.notice {
+    if controller.unread, let notice = controller.notice {
       let accent = style.isSystemDefault ? Color.accentColor : style.accents.primaryInk.color
       let shape = RoundedRectangle(
         cornerRadius: style.isSystemDefault ? 12 : CGFloat(style.radii.compactCard),
@@ -249,7 +249,7 @@ struct RecapMenu: View {
       }.disabled(controller.running)
       Toggle("Auto-generate at 8 PM on the last day", isOn: $controller.automatic)
     } label: {
-      Image(systemName: controller.running ? "hourglass" : controller.unread ? "gift.fill" : "gift")
+      Label("Monthly recaps", systemImage: controller.running ? "hourglass" : "gift")
     }
     .menuStyle(.borderlessButton)
     .fixedSize()
