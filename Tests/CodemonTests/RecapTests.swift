@@ -43,6 +43,32 @@ final class RecapTests: XCTestCase {
     XCTAssertNil(Recap.file("../2025-01"))
   }
 
+  func testRecapFilesSurviveCloudKitCodingAndRegeneration() throws {
+    let old = RecapFile(id: UUID(), month: "2025-12")
+    let jan = RecapFile(id: UUID(), month: "2026-01")
+    let replacement = RecapFile(id: UUID(), month: old.month)
+    let files = replacement.replacingMonth(in: [old, jan])
+    XCTAssertEqual(files, [jan, replacement])
+    let alert = RecapNotice(
+      month: replacement.month, created: Date(), id: replacement.id, files: files)
+    var mac = MacReport(
+      id: "mac", name: "Mac", updated: Date(), metrics: [], agents: [], activities: [])
+    mac.recap = alert
+    let payload = SyncPayload().mergingReport(mac).payload
+    let result = try SyncCoding.decode(SyncPayload.self, from: SyncCoding.encode(payload))
+    XCTAssertEqual(result.devices["mac"]?.recap?.latestFile, replacement)
+    XCTAssertEqual(result.devices["mac"]?.recap?.files, files)
+  }
+
+  func testOldRecapNoticesAndUnsafeFilenames() throws {
+    let old = RecapNotice(month: "2025-12", created: Date(), id: UUID())
+    let decoded = try JSONDecoder().decode(RecapNotice.self, from: JSONEncoder().encode(old))
+    XCTAssertNil(decoded.latestFile)
+    XCTAssertFalse(RecapFile(id: UUID(), month: "../2026-01").validMonth)
+    XCTAssertFalse(RecapFile(id: UUID(), month: "2026-13").validMonth)
+    XCTAssertEqual(RecapFile(id: UUID(), month: "2026-01").filename, "Codemon-2026-01.html")
+  }
+
   func testCardShowsReportMonthEvenWhenGeneratedLater() {
     let notice = RecapNotice(month: "2024-12", created: date("2025-01-01T08:00:00"), id: UUID())
     XCTAssertEqual(notice.cardTitle, "December 2024 recap")

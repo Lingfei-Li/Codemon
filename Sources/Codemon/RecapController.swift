@@ -31,6 +31,70 @@ final class RecapController: ObservableObject {
     }
   }
 
+  // Only advertise files after their private CloudKit save has completed.
+  private(set) var syncedNotice: RecapNotice?
+  @Published private(set) var syncError: String?
+  private var upload: Task<Void, Never>?
+  private var retryAfter = Date.distantPast
+
+  func resetSync() {
+    upload?.cancel()
+    upload = nil
+    syncedNotice = nil
+    syncError = nil
+    retryAfter = .distantPast
+  }
+
+  func syncFiles(enabled: Bool) {
+    #if CLOUDKIT_BUILD
+      guard enabled else {
+        resetSync()
+        return
+      }
+      guard let notice, syncedNotice?.id != notice.id, upload == nil, Date() >= retryAfter else {
+        return
+      }
+      upload = Task {
+        defer { if !Task.isCancelled { upload = nil } }
+        do {
+          let account = try await RecapCloud.account()
+          try Task.checkCancellation()
+          let key = "recap.catalog." + account
+          var catalog =
+            defaults.data(forKey: key).flatMap {
+              try? JSONDecoder().decode([RecapFile].self, from: $0)
+            } ?? []
+          let current = RecapFile(id: notice.id, month: notice.month)
+          let pending = current.replacingMonth(in: notice.files ?? [])
+          for file in pending where !catalog.contains(file) {
+            guard let url = Recap.file(file.month),
+              let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]
+              ),
+              values.isRegularFile == true, values.isSymbolicLink == false
+            else {
+              if file == current { throw CocoaError(.fileReadNoSuchFile) }
+              continue
+            }
+            try await RecapCloud.upload(file, from: url, accountID: account)
+            try Task.checkCancellation()
+            catalog = file.replacingMonth(in: catalog)
+            defaults.set(try JSONEncoder().encode(catalog), forKey: key)
+          }
+          guard self.notice?.id == notice.id else { return }
+          var ready = notice
+          ready.files = catalog
+          syncedNotice = ready
+          syncError = nil
+          changed?()
+        } catch {
+          guard !Task.isCancelled else { return }
+          retryAfter = Date().addingTimeInterval(60)
+          syncError = "Recap sync will retry. " + error.localizedDescription
+        }
+      }
+    #endif
+  }
+
   func check(now: Date = Date()) {
     guard automatic, !running, now >= nextCheck else { return }
     nextCheck = now.addingTimeInterval(60)
@@ -75,8 +139,14 @@ final class RecapController: ObservableObject {
           error = "No recorded activity for \(period.key)"
           return
         }
-        let ready = RecapNotice(month: period.key, created: Date(), id: UUID())
+        var ready = RecapNotice(month: period.key, created: Date(), id: UUID())
+        // Keep unsynced months across offline generation and app restarts.
+        if let previous = notice {
+          ready.files = RecapFile(id: previous.id, month: previous.month)
+            .replacingMonth(in: previous.files ?? []).filter { $0.month != ready.month }
+        }
         defaults.set(try JSONEncoder().encode(ready), forKey: "recap.latest")
+        resetSync()
         notice = ready
         unread = true
         let content = UNMutableNotificationContent()
@@ -113,7 +183,8 @@ struct RecapCard: View {
     if let notice = controller.notice {
       let accent = style.isSystemDefault ? Color.accentColor : style.accents.primaryInk.color
       let shape = RoundedRectangle(
-        cornerRadius: style.isSystemDefault ? 12 : CGFloat(style.radii.compactCard), style: .continuous)
+        cornerRadius: style.isSystemDefault ? 12 : CGFloat(style.radii.compactCard),
+        style: .continuous)
       Button {
         controller.open(notice.month)
       } label: {
@@ -131,15 +202,20 @@ struct RecapCard: View {
               .font(.caption.bold())
               .foregroundStyle(accent)
               .padding(.horizontal, 7).padding(.vertical, 3)
-              .background(style.isSystemDefault ? accent.opacity(0.12) : style.accents.primaryTint.color, in: Capsule())
+              .background(
+                style.isSystemDefault ? accent.opacity(0.12) : style.accents.primaryTint.color,
+                in: Capsule())
           }
           Image(systemName: "arrow.up.right").foregroundStyle(accent).accessibilityHidden(true)
         }
         .padding(.horizontal, 12)
         .frame(minHeight: 48)
-        .background(style.isSystemDefault ? accent.opacity(0.06) : style.surfaces.card.color, in: shape)
+        .background(
+          style.isSystemDefault ? accent.opacity(0.06) : style.surfaces.card.color, in: shape
+        )
         .overlay {
-          shape.strokeBorder(style.isSystemDefault ? accent.opacity(0.3) : style.borders.subtle.color,
+          shape.strokeBorder(
+            style.isSystemDefault ? accent.opacity(0.3) : style.borders.subtle.color,
             lineWidth: style.isSystemDefault ? 1 : CGFloat(style.borders.width))
         }
         .contentShape(shape)
@@ -148,17 +224,6 @@ struct RecapCard: View {
       .accessibilityIdentifier("mac.openRecap")
       .help("Open your monthly recap")
     }
-  }
-}
-
-extension RecapNotice {
-  var cardTitle: String {
-    let formatter = DateFormatter()
-    formatter.locale = Locale(identifier: "en_US_POSIX")
-    formatter.dateFormat = "yyyy-MM"
-    guard let date = formatter.date(from: month) else { return "Monthly recap" }
-    formatter.dateFormat = "MMMM yyyy"
-    return formatter.string(from: date) + " recap"
   }
 }
 
@@ -171,6 +236,7 @@ struct RecapMenu: View {
         Button("Show all recaps") { NSWorkspace.shared.open(Recap.directory) }
         Divider()
       }
+      if let message = controller.syncError { Text(message) }
       if let error = controller.error { Text(error) }
       Button(controller.running ? "Generating recap…" : "Generate this month") {
         let now = Date()

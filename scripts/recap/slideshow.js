@@ -154,7 +154,7 @@ async function slideshow() {
     async () => {
       print(title("period"), 184, 25, violet);
       print(document.querySelector("#night h1").textContent, 256, 51);
-      ctx.drawImage(document.querySelector(".caravan"), 8, 334, 416, 132);
+
       print("prepared by codemon.io", 560, 27);
     },
     async () => {
@@ -270,6 +270,13 @@ async function slideshow() {
     rect(bg, 0, 0, W, H);
     await slide();
     for (let j = 0; j < times[i]; j++, tick++) {
+      if (i === 0) {
+        ctx.save();
+        ctx.translate(8, 334 + Math.sin(j * 0.75));
+        ctx.scale(416 / 1200, 132 / 380);
+        drawCaravan(ctx, document.querySelector(".caravan"), j * 0.05);
+        ctx.restore();
+      }
       const tip = 60 + Math.round((216 * tick) / (total - 1));
       rect(bg, 0, 728, W, 100);
       rect("#554f70", 36, 752, 360, 46);
@@ -287,7 +294,8 @@ async function slideshow() {
       );
       ctx.restore();
       rect("#ffffff", tip - 1, top + 4, 2, 4);
-      frame(j ? 728 : 0, j ? 100 : H, 5);
+      const from = !j ? 0 : i === 0 ? 332 : 728;
+      frame(from, H - from, 5);
       if (tick % 20 === 0)
         await new Promise((resolve) => setTimeout(resolve, 0));
     }

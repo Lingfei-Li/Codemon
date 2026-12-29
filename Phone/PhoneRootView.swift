@@ -92,6 +92,12 @@ struct PhoneRootView: View {
           .accessibilityIdentifier("phone.settingsButton")
         }
       }
+      .onChange(of: controller.openRecap?.id) {
+        if controller.openRecap != nil { showingSettings = false; replyTarget = nil }
+      }
+      .fullScreenCover(item: $controller.openRecap) { selection in
+        PhoneRecapView(controller: controller, selection: selection)
+      }
       .sheet(isPresented: $showingSettings) {
         PhoneSettingsView(controller: controller, appearanceID: $appearanceID, darkMode: $darkMode)
       }
@@ -202,6 +208,12 @@ struct PhoneRootView: View {
             isRefreshing: controller.isRefreshing,
             onSelectDevice: { controller.selectDevice($0) }
           )
+
+          if let notice = report.recap, let file = notice.latestFile {
+            PhoneRecapCard(file: file) {
+              controller.openRecap = RecapSelection(file: file, history: notice.files ?? [file])
+            }
+          }
 
           PhoneDashboard(report: report, scroll: proxy, targets: controller.state.chatTargets(for: report),
             reply: { target in

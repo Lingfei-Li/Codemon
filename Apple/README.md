@@ -37,7 +37,8 @@ open Codemon.xcodeproj
 ## CloudKit Setup
 
 All three targets share the private CloudKit database in container `iCloud.com.lingfei-li.Codemon`:
-- **Record type:** `CodemonDashboard` (binary `payload` field). The shared dashboard uses `dashboard-v1`. Chat uses a separate encrypted `reply-v1-…` record for each paired Mac key. No schema changes are required for an existing dashboard deployment.
+- **Record type:** `CodemonDashboard` (binary `payload` field). The shared dashboard uses `dashboard-v1`. Chat uses a separate encrypted `reply-v1-…` record for each paired Mac key. The dashboard stores references to monthly recap files.
+- **Recap files** use a separate `CodemonRecap` record type with an `html` field of type Asset. Before releasing, deploy that schema from Development to Production in the CloudKit console. No query indexes are needed because the companion fetches each record by its ID. Use matching build configurations across devices. Debug uses Development and Release uses Production.
 - **Subscription:** `codemon-dashboard-changes` (`CKQuerySubscription` with `shouldSendContentAvailable = true` for silent push updates; requires `UIBackgroundModes: remote-notification` in `Apple/Phone.plist`)
 - Sign in to the same iCloud account on both the Mac and the iPhone (or iOS Simulator for live CloudKit testing). In Development environment, CloudKit creates the schema automatically on first save from `CodemonMac`.
 

@@ -11,6 +11,7 @@
 		125A1454D8C063A6EB9E423E /* CodexSessionSpend.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07528B48ACC07E70CF4F447D /* CodexSessionSpend.swift */; };
 		14E973FC2A72303E6E9F8480 /* LiveRoundTripSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1129F55CC4221E8C5A5A25D /* LiveRoundTripSupport.swift */; };
 		15B27D28E4A133C9FA73962E /* Recap.swift in Sources */ = {isa = PBXBuildFile; fileRef = E69A2B24C9F571390BB931FB /* Recap.swift */; };
+		1BA59328BAD77DB9369C3FFD /* PhoneRecap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BD02E3709DF9FC1E6C81597 /* PhoneRecap.swift */; };
 		1C6CE7052BEF62F239143EB0 /* QuickReplyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CEC7ABF0BB664A2A136209D /* QuickReplyView.swift */; };
 		1D37485FCC31A22C6F162C2B /* MacQuickReply.swift in Sources */ = {isa = PBXBuildFile; fileRef = 183AD4B04C36B989D680A5C7 /* MacQuickReply.swift */; };
 		201F500AB9975B0B992AAE88 /* PhoneNotificationPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70F66DE7A2E4708F797954BE /* PhoneNotificationPlanner.swift */; };
@@ -104,6 +105,7 @@
 /* Begin PBXFileReference section */
 		06B6B5237E93B447B75D898A /* PhoneController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneController.swift; sourceTree = "<group>"; };
 		07528B48ACC07E70CF4F447D /* CodexSessionSpend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexSessionSpend.swift; sourceTree = "<group>"; };
+		0BD02E3709DF9FC1E6C81597 /* PhoneRecap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneRecap.swift; sourceTree = "<group>"; };
 		183AD4B04C36B989D680A5C7 /* MacQuickReply.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacQuickReply.swift; sourceTree = "<group>"; };
 		1CEE1D7CC7338A9653B911FC /* caravan.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = caravan.png; sourceTree = "<group>"; };
 		209F602B784BFFDD269A0A7A /* Cloud.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cloud.swift; sourceTree = "<group>"; };
@@ -280,6 +282,7 @@
 				06B6B5237E93B447B75D898A /* PhoneController.swift */,
 				35E16F2D48494699C933E452 /* PhoneLiveActivityManager.swift */,
 				FD903337212FF95CF2F5EB60 /* PhoneNotifications.swift */,
+				0BD02E3709DF9FC1E6C81597 /* PhoneRecap.swift */,
 				98FF2324FD21B152ABBB886E /* PhoneRootView.swift */,
 				D32698AD7876E31143B9A65F /* PhoneSettingsView.swift */,
 				B833BC45D18DD67FC230187E /* PrivacyInfo.xcprivacy */,
@@ -510,6 +513,7 @@
 				C5B14113EC67353681F2F569 /* PhoneLiveActivityManager.swift in Sources */,
 				201F500AB9975B0B992AAE88 /* PhoneNotificationPlanner.swift in Sources */,
 				58A93125CC10791EEADBA975 /* PhoneNotifications.swift in Sources */,
+				1BA59328BAD77DB9369C3FFD /* PhoneRecap.swift in Sources */,
 				9E54002A9E744D10644DACA2 /* PhoneRootView.swift in Sources */,
 				2B0D0FA691A90F52945C8F10 /* PhoneSettingsView.swift in Sources */,
 				396E4A81395E77DB87110B7C /* QuickReply.swift in Sources */,
@@ -628,6 +632,7 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODEMON_ICLOUD_ENVIRONMENT = Development;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 6;
@@ -715,6 +720,7 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODEMON_ICLOUD_ENVIRONMENT = Production;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 6;

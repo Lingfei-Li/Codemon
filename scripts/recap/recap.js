@@ -668,6 +668,141 @@ $("save").onclick = () => {
   link.href = $("card").toDataURL();
   link.click();
 };
+// The supplied 1200 × 380 illustration faces right. Keep the reins and the
+// wagon together, then move the legs around the hips and turn the wheel hubs.
+function drawCaravan(ctx, image, t) {
+  const phase = (Math.PI * 2 * t) / 0.84;
+  ctx.save();
+  ctx.drawImage(image, 0, 0);
+  ctx.fillStyle = "#f8f3ea";
+  ctx.fillRect(0, 264, 1200, 116);
+  // Restore the undercarriage, tails and hindquarters above the trail.
+  ctx.drawImage(image, 48, 264, 365, 77, 48, 264, 365, 77);
+  for (const [x, w, h] of [
+    [414, 39, 38],
+    [652, 35, 28],
+    [889, 31, 20],
+  ]) {
+    ctx.drawImage(image, x, 264, w, h, x, 264, w, h);
+  }
+  for (let i = 0; i < 47; i++) {
+    const x = (((i * 173 - t * 284) % 1200) + 1200) % 1200;
+    const y = 329 + Math.sin(i * 13) * 8 - 0.012 * x;
+    ctx.fillStyle = ["#dabb93", "#dfd3bc", "#c6b597"][i % 3];
+    ctx.fillRect(Math.round(x), Math.round(y), 7 + (i % 6) * 3, 4);
+  }
+  for (const x of [101, 259, 533, 771, 1007]) {
+    ctx.fillStyle = "#965b3428";
+    ctx.beginPath();
+    ctx.ellipse(
+      x,
+      x < 300 ? 340 : 341 - x * 0.018,
+      x < 300 ? 45 : 90,
+      6,
+      0,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
+  }
+  for (const x of [101, 259]) {
+    ctx.save();
+    ctx.translate(x, 294);
+    ctx.rotate((t * 284) / 43);
+    ctx.beginPath();
+    ctx.arc(0, 0, 38, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(image, -x, -294);
+    ctx.restore();
+  }
+  // Each leg is clipped independently so diagonal pairs can step in unison.
+  const legs = [
+    [478, 453, 493, 332, 0],
+    [505, 493, 538, 329, 1],
+    [560, 540, 582, 330, 1],
+    [587, 582, 623, 322, 0],
+    [706, 687, 726, 325, 0],
+    [739, 726, 771, 320, 1],
+    [803, 777, 818, 322, 1],
+    [831, 818, 858, 316, 0],
+    [937, 920, 958, 319, 0],
+    [971, 958, 1004, 314, 1],
+    [1030, 1011, 1055, 316, 1],
+    [1086, 1055, 1097, 310, 0],
+  ];
+  legs.forEach(([hip, left, right, bottom, pair], i) => {
+    const step = phase + Math.floor(i / 4) * 2.1 + pair * Math.PI;
+    ctx.save();
+    ctx.translate(hip, 264);
+    ctx.rotate(0.22 * Math.sin(step));
+    ctx.scale(1, 1 - 0.21 * Math.max(0, Math.cos(step)));
+    ctx.drawImage(
+      image,
+      left,
+      262,
+      right - left,
+      bottom - 262,
+      left - hip,
+      -2,
+      right - left,
+      bottom - 262,
+    );
+    ctx.restore();
+  });
+  for (let i = 0; i < 9; i++) {
+    const age = (t * 1.6 + i / 9) % 1;
+    ctx.fillStyle = "rgba(178,135,86," + 0.53 * (1 - age) + ")";
+    ctx.fillRect(
+      Math.round(65 - age * 67),
+      Math.round(329 - age * (26 + (i % 3) * 12)),
+      9,
+      5,
+    );
+  }
+  ctx.restore();
+}
+
+function animateCaravan() {
+  const image = document.querySelector(".caravan");
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const canvas = document.createElement("canvas");
+  canvas.width = 1200;
+  canvas.height = 380;
+  canvas.className = "caravan-motion";
+  canvas.setAttribute("aria-hidden", "true");
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  image.after(canvas);
+  let visible = false,
+    timer;
+  function update() {
+    clearInterval(timer);
+    image.style.opacity = motion.matches ? "1" : "0";
+    canvas.hidden = motion.matches;
+    if (motion.matches || !visible || document.hidden) return;
+    const draw = () => {
+      const t = performance.now() / 1000;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, 1200, 380);
+      ctx.translate(7 * Math.sin(t * 2), 3 * Math.sin(t * 15));
+      drawCaravan(ctx, image, t);
+    };
+    draw();
+    timer = setInterval(draw, 1000 / 24);
+  }
+  motion.addEventListener("change", update);
+  document.addEventListener("visibilitychange", update);
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    update();
+  }).observe(image);
+}
+document
+  .querySelector(".caravan")
+  .decode()
+  .then(animateCaravan)
+  .catch(() => {});
+
 // SLIDESHOW
 $("movie").onclick = async () => {
   const button = $("movie");

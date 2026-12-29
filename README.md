@@ -132,9 +132,11 @@ Open **Appearance** to change the theme. **Gaming** is the default. Both Gaming 
 
 Open the gift menu in Codemon to generate this month’s recap or the previous month’s. Automatic generation runs at 8 PM local time on the last day of the month. If the Mac is asleep, Codemon catches up on its next refresh. A star in the menu bar marks an unread recap. Open the notification or the gift menu to view it.
 
-Reports stay in `~/Library/Application Support/Codemon/Recaps`. The standalone HTML contains timestamps rounded to the minute and source categories, so share the PNG or GIF if you prefer to keep the underlying activity private. Coverage depends on accessible local history, the configured Mac mini helper and the signed-in Codex Cloud account. Activity gaps are estimates and cannot establish sleep or hours worked.
+The Mac saves reports in `~/Library/Application Support/Codemon/Recaps`. The standalone HTML contains timestamps rounded to the minute and source categories, so share the PNG or GIF if you prefer to keep the underlying activity private. Coverage depends on accessible local history, the configured Mac mini helper and the signed-in Codex Cloud account. Activity gaps are estimates and cannot establish sleep or hours worked.
 
-With iCloud sync enabled, the companion receives the month, generation time and a unique notice ID. Enable **Notify when a Mac recap is ready** in iPhone settings for an alert on the next sync. Open the full report on the Mac.
+When iCloud sync is enabled, the Mac uploads each standalone HTML report to your Apple Account’s private CloudKit database. The dashboard lists the report after the upload succeeds. Tap the recap card on iPhone or turn on **Notify when a Mac recap is ready** in the companion settings and tap the alert. The first download requires a connection. Opened reports are cached for offline use until iOS clears the cache or you switch accounts.
+
+Use the history menu to revisit synced months. The latest version of each month is shown. The toolbar share button exports the full HTML, including the activity data. Use PNG or GIF on the last slide for a visual summary. The cover animation follows Reduce Motion.
 
 ### iPhone
 
