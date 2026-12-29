@@ -1438,7 +1438,7 @@ extension NSAttributedString {
 
 @MainActor
 final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate, NSPopoverDelegate {
-  let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+  private var item: NSStatusItem?
   let popover = NSPopover()
   private var dashboardWindow: NSWindow?
   private var pendingReopen: Task<Void, Never>?
@@ -1473,6 +1473,20 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
   }
   #endif
 
+  private func installStatusItem() {
+    // A stale status item can still report itself as visible after a reopen.
+    // Replace it before restoring badges so the icon gets a slot first.
+    if let item { NSStatusBar.system.removeStatusItem(item) }
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    item.isVisible = true
+    item.button?.target = self
+    item.button?.action = #selector(toggle)
+    item.button?.image = NSImage(
+      systemSymbolName: "waveform.path.ecg", accessibilityDescription: "Codemon")
+    item.button?.imagePosition = .imageLeading
+    self.item = item
+  }
+
   func applicationDidFinishLaunching(_ notification: Notification) {
     #if canImport(Sparkle)
     _ = AppUpdater.shared
@@ -1500,11 +1514,7 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
       }
       }
     }
-    item.button?.target = self
-    item.button?.action = #selector(toggle)
-    item.button?.image = NSImage(
-      systemSymbolName: "waveform.path.ecg", accessibilityDescription: "Codemon")
-    item.button?.imagePosition = .imageLeading
+    installStatusItem()
     popover.animates = false
     popover.behavior = .transient
     popover.delegate = self
@@ -1579,10 +1589,10 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
       title.addAttribute(
         .font, value: menuFont,
         range: NSRange(location: 0, length: title.length))
-      if let button = item.button, title.canReplaceMenuTitle(button.attributedTitle, popoverShown: popover.isShown) {
+      if let button = item?.button, title.canReplaceMenuTitle(button.attributedTitle, popoverShown: popover.isShown) {
         button.attributedTitle = title
       }
-      item.button?.toolTip = "Codemon · \(running) running · \(unread) unread"
+      item?.button?.toolTip = "Codemon · \(running) running · \(unread) unread"
         + " · \(contextCount) sessions at or above context limit" + suffix.string
         + (monitor.networkMonitoring ? " · Network ↑ \(monitor.usage?.network.map { NetworkRates.format($0.upload) } ?? "—") ↓ \(monitor.usage?.network.map { NetworkRates.format($0.download) } ?? "—")" : "")
     }
@@ -1607,13 +1617,14 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
     pendingReopen?.cancel()
     pendingReopen = Task { @MainActor [weak self] in
       do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
-      self?.showDashboardWindow()
+      self?.showDashboardWindow(restoreStatusItem: true)
     }
     return false
   }
 
-  private func showDashboardWindow() {
+  private func showDashboardWindow(restoreStatusItem: Bool = false) {
     if popover.isShown { popover.close() }
+    if restoreStatusItem { installStatusItem() }
     if dashboardWindow == nil {
       let window = NSWindow(contentRect: NSRect(origin: .zero, size: popover.contentSize),
                             styleMask: [.titled, .closable], backing: .buffered, defer: false)
@@ -1659,7 +1670,7 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
 
   private func resizeDashboard() {
     let window = dashboardWindow.flatMap { $0.contentViewController == nil ? nil : $0 }
-    let screen = window?.screen ?? item.button?.window?.screen ?? NSScreen.main
+    let screen = window?.screen ?? item?.button?.window?.screen ?? NSScreen.main
     let height = navigation.layout.resolvedHeight(content: measuredHeight, screen: screen?.visibleFrame.height ?? 700)
     if monitor.panelHeight != height { monitor.panelHeight = height }
     let size = NSSize(width: 392, height: height)
@@ -1679,7 +1690,7 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
   }
 
   func show() {
-    guard let button = item.button else { return }
+    guard let button = item?.button else { return }
     if let host = dashboardWindow?.contentViewController {
       dashboardWindow?.orderOut(nil)
       dashboardWindow?.contentViewController = nil
@@ -1807,6 +1818,6 @@ if CommandLine.arguments.contains("--mcp") {
     let app = NSApplication.shared
     let delegate = Delegate()
     app.delegate = delegate
-    app.run()
+    withExtendedLifetime(delegate) { app.run() }
   }
 }
