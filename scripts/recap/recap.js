@@ -668,6 +668,182 @@ $("save").onclick = () => {
   link.href = $("card").toDataURL();
   link.click();
 };
+// The camera follows the wagon. Planted hooves travel left at road speed,
+// then swing forward off the ground in a four-beat walk.
+const roadSpeed = 76;
+function hoofPosition(t, offset, front) {
+  const period = 1.04,
+    stance = 0.62;
+  const phase = (t / period + 1 - offset) % 1;
+  const stride = roadSpeed * period * stance;
+  if (phase < stance) return [stride / 2 - phase * period * roadSpeed, 0];
+  const swing = (phase - stance) / (1 - stance);
+  return [
+    stride * (swing * swing * (3 - 2 * swing) - 0.5),
+    (front ? 19 : 14) * Math.sin(Math.PI * swing) ** 2,
+  ];
+}
+
+function walkHorse(ctx, t, y, hips, outline, coat, shade) {
+  // Far hind, far fore, near hind, near fore. Draw far legs behind near legs.
+  hips.forEach((hip, i) => {
+    const front = i % 2 === 1;
+    const [dx, lift] = hoofPosition(t, i / 4, front);
+    const x = hip + dx - (front ? 4 : 10);
+    const sole = y + (i < 2 ? 62 : 66) - lift;
+    const knee = hip + dx * 0.5 + (front ? 4 + lift * 0.8 : -9 - lift * 0.35);
+    const joint = y + 24 - lift * 0.35;
+    const snap = (n) => Math.round(n / 2) * 2;
+    function stroke(color, width, ...points) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineJoin = ctx.lineCap = "round";
+      ctx.beginPath();
+      for (const [a, b] of points) ctx.lineTo(snap(a), snap(b));
+      ctx.stroke();
+    }
+    const upper = [
+      [hip, y - 5],
+      [knee, joint],
+    ];
+    const lower = [
+      [knee, joint],
+      [x - 2, sole - 17],
+      [x, sole - 8],
+    ];
+    stroke(outline, 21, ...upper);
+    stroke(outline, 16, ...lower);
+    const color = i < 2 ? shade : coat;
+    stroke(color, 14, ...upper);
+    stroke(color, 9, ...lower);
+    stroke(i < 2 ? "#b49a86" : "#e1ccb7", 9, [x - 2, sole - 16], [x, sole - 9]);
+    // A flat sole and a short toe pointing in the direction of travel.
+    ctx.fillStyle = "#473632";
+    ctx.fillRect(snap(x) - 8, snap(sole) - 10, 18, 10);
+    ctx.fillRect(snap(x) + 10, snap(sole) - 6, 4, 6);
+    ctx.fillStyle = "#92796b";
+    ctx.fillRect(snap(x) - 4, snap(sole) - 8, 10, 4);
+  });
+}
+
+function drawCaravan(ctx, image, t) {
+  ctx.save();
+  ctx.drawImage(image, 0, 0);
+  ctx.fillStyle = "#f8f3ea";
+  ctx.fillRect(0, 264, 1200, 116);
+  ctx.fillRect(687, 257, 174, 8);
+  ctx.fillRect(920, 249, 180, 16);
+  // Restore the undercarriage, tails and hindquarters above the trail.
+  ctx.drawImage(image, 48, 264, 365, 77, 48, 264, 365, 77);
+  for (const [x, w, h] of [
+    [414, 39, 38],
+    [652, 35, 28],
+    [889, 31, 20],
+  ]) {
+    ctx.drawImage(image, x, 264, w, h, x, 264, w, h);
+  }
+  for (let i = 0; i < 47; i++) {
+    const x = (((i * 173 - t * roadSpeed) % 1200) + 1200) % 1200;
+    const y = 329 + Math.sin(i * 13) * 8 - 0.012 * x;
+    ctx.fillStyle = ["#dabb93", "#dfd3bc", "#c6b597"][i % 3];
+    ctx.fillRect(Math.round(x), Math.round(y), 7 + (i % 6) * 3, 4);
+  }
+  for (const x of [101, 259, 533, 771, 1007]) {
+    ctx.fillStyle = "#965b3428";
+    ctx.beginPath();
+    ctx.ellipse(
+      x,
+      x < 300 ? 340 : 348 - x * 0.032,
+      x < 300 ? 45 : 90,
+      6,
+      0,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
+  }
+  for (const x of [101, 259]) {
+    ctx.save();
+    ctx.translate(x, 294);
+    ctx.rotate((t * roadSpeed) / 43);
+    ctx.beginPath();
+    ctx.arc(0, 0, 38, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(image, -x, -294);
+    ctx.restore();
+  }
+  walkHorse(ctx, t, 264, [509, 568, 480, 586], "#493937", "#695758", "#574747");
+  walkHorse(
+    ctx,
+    t + 0.17,
+    257,
+    [744, 805, 714, 828],
+    "#56372c",
+    "#9a5e40",
+    "#774332",
+  );
+  walkHorse(
+    ctx,
+    t + 0.33,
+    249,
+    [978, 1040, 946, 1063],
+    "#594440",
+    "#d6c2b6",
+    "#938078",
+  );
+  for (let i = 0; i < 9; i++) {
+    const age = (t * 1.6 + i / 9) % 1;
+    ctx.fillStyle = "rgba(178,135,86," + 0.53 * (1 - age) + ")";
+    ctx.fillRect(
+      Math.round(65 - age * 67),
+      Math.round(329 - age * (26 + (i % 3) * 12)),
+      9,
+      5,
+    );
+  }
+  ctx.restore();
+}
+
+function animateCaravan() {
+  const image = document.querySelector(".caravan");
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const canvas = document.createElement("canvas");
+  canvas.width = 1200;
+  canvas.height = 380;
+  canvas.className = "caravan-motion";
+  canvas.setAttribute("aria-hidden", "true");
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  image.after(canvas);
+  let visible = false,
+    timer;
+  function update() {
+    clearInterval(timer);
+    image.style.opacity = motion.matches ? "1" : "0";
+    canvas.hidden = motion.matches;
+    if (motion.matches || !visible || document.hidden) return;
+    const draw = () => {
+      const t = performance.now() / 1000;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, 1200, 380);
+      drawCaravan(ctx, image, t);
+    };
+    draw();
+    timer = setInterval(draw, 1000 / 24);
+  }
+  motion.addEventListener("change", update);
+  document.addEventListener("visibilitychange", update);
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    update();
+  }).observe(image);
+}
+document
+  .querySelector(".caravan")
+  .decode()
+  .then(animateCaravan)
+  .catch(() => {});
+
 // SLIDESHOW
 $("movie").onclick = async () => {
   const button = $("movie");

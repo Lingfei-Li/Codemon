@@ -243,6 +243,7 @@ final class Monitor: ObservableObject {
       self?.changed?()
     }
     sync.onAccountChange = { [weak self] in
+      self?.recap.resetSync()
       self?.quickReply.revoke()
     }
     sync.onRemoteReports = { [weak self] reports in
@@ -259,9 +260,11 @@ final class Monitor: ObservableObject {
     if enabled { publishSyncReport(phoneAlertsAllowed: MacInputActivity.phoneAlertsAllowed()) }
     if !enabled, quickReply.enabled { quickReply.revoke() }
     sync.setEnabled(enabled)
+    recap.syncFiles(enabled: enabled)
   }
   func refresh(manual: Bool = false) {
     recap.check()
+    recap.syncFiles(enabled: sync.enabled)
     let allowsAlerts = MacInputActivity.phoneAlertsAllowed()
     if phoneAlertsAllowed != allowsAlerts {
       publishSyncReport(phoneAlertsAllowed: allowsAlerts)
@@ -391,7 +394,7 @@ final class Monitor: ObservableObject {
       phoneAlertsAllowed: phoneAlertsAllowed,
       quickReplyOffers: sync.enabled ? quickReply.update(snapshot: snapshot, ledger: ledger) : nil,
       quickReplyFinishedIDs: quickReply.finishedIDs,
-      recap: recap.notice
+      recap: recap.syncedNotice
     )
   }
 }
@@ -1213,7 +1216,6 @@ struct Dashboard: View {
         if !navigation.preferences && !monitor.machines.reports.isEmpty {
           machinePicker
         }
-        RecapMenu(controller: monitor.recap)
         Button {
           navigation.preferences.toggle()
         } label: {
@@ -1231,6 +1233,8 @@ struct Dashboard: View {
       if navigation.preferences {
         dashboardScroll {
           VStack(alignment: .leading, spacing: 11) {
+            RecapMenu(controller: monitor.recap)
+            styledDivider
             settingsSection("Home layout", isExpanded: $homeOpen) {
               HomeLayoutEditor(layout: $navigation.layout)
             }

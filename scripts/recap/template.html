@@ -4,6 +4,7 @@
     name="viewport"
     content="width=device-width, initial-scale=1"
   />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'" />
   <title>Your @month@ Recap — prepared by codemon.io</title>
   <style>
     @font-face {
@@ -1199,8 +1200,14 @@
       display: block;
       color: #50377c;
     }
-    .caravan {
-      display: block;
+    .caravan-motion, .caravan {
+      grid-area: 1 / 1;
+      width: 100%;
+      height: auto;
+      min-width: 0;
+    }
+    .caravan-stage {
+      display: grid;
       width: min(100%, 88dvh, 830px);
       height: auto;
       mask-image:
@@ -1254,7 +1261,7 @@
       #night #period {
         margin: 0 0 8px;
       }
-      .caravan {
+      .caravan-stage {
         width: min(94%, 115dvh);
       }
     }
@@ -1265,13 +1272,13 @@
         <div id="period" class="eyebrow"></div>
         <h1>Your @month@ <span>Recap</span></h1>
       </div>
-      <img
+      <div class="caravan-stage"><img
         class="caravan"
         src="data:image/png;base64,@caravan@"
         alt="A pixel-art computer driving Codemon’s three-horse caravan"
         width="1200"
         height="380"
-      />
+      /></div>
 
       <div class="recap-brand">prepared by codemon.io</div>
     </div>

@@ -136,6 +136,9 @@ final class PhoneController: ObservableObject {
   @Published private(set) var syncIssue: SyncIssue?
   @Published private(set) var writeError: String?
   @Published private(set) var notificationStatus: UNAuthorizationStatus = .notDetermined
+  @Published var openRecap: RecapSelection?
+  @Published private(set) var openedRecaps: Set<String> = []
+
   @Published private(set) var recapAlertsEnabled: Bool
   @Published private(set) var newReplyAlertsEnabled: Bool
   @Published private(set) var remindersEnabled: Bool
@@ -167,6 +170,7 @@ final class PhoneController: ObservableObject {
     self.reviewGate = ReviewGate(defaults: defaults)
     self.isFixtureMode = fixture
     self.defaults = defaults
+    if !fixture { openedRecaps = Set(defaults.stringArray(forKey: "recap.openedIDs") ?? []) }
     self.notificationManager = notificationManager ?? PhoneNotificationManager(defaults: defaults)
     self.accountStatus = fixture ? .fixture : .checking
     self.hasVerifiedAccountThisLaunch = fixture
@@ -388,12 +392,57 @@ final class PhoneController: ObservableObject {
     return syncedState != before ? .newData : .noData
   }
 
-  func handleNotificationTap(deviceID: String?) {
+  let recapPreview = RecapPreview()
+  private var recapDownloads = [UUID: Task<URL, Error>]()
+
+  private var recapDirectory: URL {
+    FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+      .appendingPathComponent("CodemonRecaps", isDirectory: true)
+  }
+
+  func markRecapOpened(_ id: UUID) {
+    guard openedRecaps.insert(id.uuidString).inserted else { return }
+    if !isFixtureMode { defaults.set(Array(openedRecaps), forKey: "recap.openedIDs") }
+  }
+
+  func prepareRecap(_ file: RecapFile) async {
+    guard openRecap == nil, let url = try? await localRecap(file),
+      !Task.isCancelled, openRecap == nil else { return }
+    recapPreview.prepare(url)
+  }
+
+  func localRecap(_ file: RecapFile) async throws -> URL {
+    guard file.validMonth else { throw SyncError.corruptPayload }
+    let url = recapDirectory.appendingPathComponent(file.id.uuidString).appendingPathComponent(file.filename)
+    if FileManager.default.fileExists(atPath: url.path) { return url }
+    guard let account = defaults.string(forKey: DefaultsKey.accountRecordName), !isFixtureMode
+    else { throw SyncError.noAccount }
+    if let pending = recapDownloads[file.id] { return try await pending.value }
+    let task = Task {
+      try await RecapCloud.download(file, to: url, accountID: account)
+      return url
+    }
+    recapDownloads[file.id] = task
+    defer {
+      if recapDownloads[file.id] == task { recapDownloads[file.id] = nil }
+    }
+    return try await task.value
+  }
+
+  func handleNotificationTap(deviceID: String?, recapID: UUID? = nil) {
     if let deviceID, state.devices[deviceID] != nil {
       selectedDeviceID = deviceID
     }
+    func presentRecap() -> Bool {
+      guard let recapID, let deviceID, let files = state.devices[deviceID]?.recap?.files,
+        let file = files.first(where: { $0.id == recapID }) else { return false }
+      openRecap = RecapSelection(file: file, history: files)
+      return true
+    }
+    let opened = presentRecap()
     Task { @MainActor in
       await refresh(reason: .foreground)
+      if !opened { _ = presentRecap() }
     }
   }
 
@@ -503,6 +552,11 @@ final class PhoneController: ObservableObject {
       recomputeDisplayedState()
       persistCachedState()
 
+      // Start the transfer during sync, including background notification wakes.
+      // Opening the same month joins this task. Alerts never wait on the file.
+      if let file = selectedReport?.recap?.latestFile {
+        Task { _ = try? await self.localRecap(file) }
+      }
       await checkQuickReplies()
       if reason == .remoteNotification {
         await notificationManager.syncAndWait(
@@ -714,6 +768,13 @@ final class PhoneController: ObservableObject {
   }
 
   private func clearAccountScopedCache() {
+    openRecap = nil
+    for task in recapDownloads.values { task.cancel() }
+    recapDownloads.removeAll()
+    recapPreview.clear()
+    openedRecaps.removeAll()
+    defaults.removeObject(forKey: "recap.openedIDs")
+    try? FileManager.default.removeItem(at: recapDirectory)
     liveActivityManager.schedule(report: nil, enabled: false)
     for deviceID in state.devices.keys {
       try? QuickReplyKey.remove(deviceID: deviceID)

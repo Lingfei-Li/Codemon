@@ -13,6 +13,7 @@ struct PhoneRootView: View {
   @AppStorage("review.lastActiveDay") private var reviewLastActiveDay = 0.0
   @AppStorage("review.requestedVersion") private var reviewRequestedVersion = ""
   @State private var visitStarted: Date?
+  @State private var settingsRecap: RecapSelection?
   @State private var showingSettings = false
   @State private var replyTarget: ReplyTarget?
 
@@ -92,14 +93,29 @@ struct PhoneRootView: View {
           .accessibilityIdentifier("phone.settingsButton")
         }
       }
-      .sheet(isPresented: $showingSettings) {
-        PhoneSettingsView(controller: controller, appearanceID: $appearanceID, darkMode: $darkMode)
+      .onChange(of: controller.openRecap?.id) {
+        if controller.openRecap != nil { showingSettings = false; replyTarget = nil }
+      }
+      .fullScreenCover(item: $controller.openRecap) { selection in
+        PhoneRecapView(controller: controller, selection: selection)
+      }
+      .sheet(isPresented: $showingSettings, onDismiss: {
+        if let settingsRecap, controller.openRecap == nil { controller.openRecap = settingsRecap }
+        settingsRecap = nil
+      }) {
+        PhoneSettingsView(controller: controller, appearanceID: $appearanceID, darkMode: $darkMode) {
+          settingsRecap = $0
+          showingSettings = false
+        }
       }
       .sheet(item: $replyTarget) { target in
         NavigationStack {
           QuickReplyView(controller: controller, deviceID: target.deviceID, activity: target.activity, isSheet: true)
         }
       }
+    }
+    .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+      controller.recapPreview.clear()
     }
     .onChange(of: scenePhase, initial: true) { _, phase in
       guard !controller.isFixtureMode else { return }
@@ -202,6 +218,14 @@ struct PhoneRootView: View {
             isRefreshing: controller.isRefreshing,
             onSelectDevice: { controller.selectDevice($0) }
           )
+
+          if let notice = report.recap, let file = notice.latestFile,
+            !controller.openedRecaps.contains(file.id.uuidString) {
+            PhoneRecapCard(file: file) {
+              controller.openRecap = RecapSelection(file: file, history: notice.files ?? [file])
+            }
+            .task(id: file.id) { await controller.prepareRecap(file) }
+          }
 
           PhoneDashboard(report: report, scroll: proxy, targets: controller.state.chatTargets(for: report),
             reply: { target in

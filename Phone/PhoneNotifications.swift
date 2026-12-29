@@ -244,9 +244,12 @@ final class PhoneNotificationManager {
           ready.shouldNotify(lastID: seen[report.id], now: Date()) else { continue }
         let content = UNMutableNotificationContent()
         content.title = "Your Codemon recap is ready"
-        content.body = "Open the \(ready.month) recap in the menu bar on \(report.name)."
+        content.body = ready.latestFile == nil
+          ? "Open the \(ready.month) recap in the menu bar on \(report.name)."
+          : "Tap to view your \(ready.cardTitle)."
         content.sound = .default
         content.userInfo = ["deviceID": report.id]
+        if let file = ready.latestFile { content.userInfo["recapID"] = file.id.uuidString }
         do {
           try await center.add(UNNotificationRequest(identifier: PhoneNotificationConstants.recap,
             content: content, trigger: nil))

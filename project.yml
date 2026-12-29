@@ -4,6 +4,11 @@ options:
     iOS: "17.0"
     macOS: "14.0"
 settings:
+  configs:
+    Debug:
+      CODEMON_ICLOUD_ENVIRONMENT: Development
+    Release:
+      CODEMON_ICLOUD_ENVIRONMENT: Production
   base:
     DEVELOPMENT_TEAM: 5672L74FQG
     CODE_SIGN_STYLE: Automatic

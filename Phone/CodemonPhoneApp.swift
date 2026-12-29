@@ -75,8 +75,9 @@ final class PhoneAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
     let deviceID = response.notification.request.content.userInfo["deviceID"] as? String
+    let recapID = (response.notification.request.content.userInfo["recapID"] as? String).flatMap(UUID.init(uuidString:))
     Task { @MainActor in
-      PhoneController.shared.handleNotificationTap(deviceID: deviceID)
+      PhoneController.shared.handleNotificationTap(deviceID: deviceID, recapID: recapID)
       completionHandler()
     }
   }
